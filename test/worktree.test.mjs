@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { parseWorktreeList, realGitPath } from '../suite/git-porcelain.js';
 import {
   planWorktreeCreation,
   listWorktrees,
@@ -408,6 +409,11 @@ check('用户改动按约定不自动清理：保留改动的工作树需明确�
 
 // ---------- 真实临时仓库验证（git 不可用时跳过，如实记录） ----------
 
+process.env.GIT_CONFIG_GLOBAL = process.platform === 'win32' ? 'NUL' : '/dev/null';
+process.env.GIT_CONFIG_NOSYSTEM = '1';
+process.env.GIT_TERMINAL_PROMPT = '0';
+process.env.HOME = process.env.XDG_CONFIG_HOME = path.join(os.tmpdir(), 'empty-git-test-home-' + process.pid);
+
 let gitAvailable = true;
 try {
   execFileSync('git', ['--version'], { stdio: 'pipe' });
@@ -446,6 +452,7 @@ function parsePorcelain(porcelain) {
 check('真实临时仓库：同文件部分暂存、未跟踪勾选、创建工作树、原分支未动', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-wt-'));
   let wtDir = null;
+  let created = false;
   try {
     git(dir, ['init', '-b', 'main']);
     git(dir, ['config', 'user.email', 'test@example.com']);
@@ -491,23 +498,24 @@ check('真实临时仓库：同文件部分暂存、未跟踪勾选、创建工�
     // 真实独立检出：从基准提交创建工作树，原分支未动，源目录状态保留。
     wtDir = path.join(os.tmpdir(), `${path.basename(dir)}-wt`);
     git(dir, ['worktree', 'add', wtDir, '-b', 'fork-test-branch', head]);
+    created = true;
     assert.ok(fs.existsSync(wtDir));
     assert.equal(git(dir, ['branch', '--show-current']).trim(), 'main'); // 原分支未动
-    const wtList = git(dir, ['worktree', 'list', '--porcelain']);
-    // git 输出会规范化路径大小写（如 OpenAI.Codex 与 openai.codex），按小写比较。
-    const wtListLower = wtList.toLowerCase();
-    assert.ok(
-      wtListLower.includes(wtDir.replace(/\\/g, '/').toLowerCase()) ||
-      wtListLower.includes(wtDir.toLowerCase()),
-    );
+    const wtList = parseWorktreeList(git(dir, ['worktree', 'list', '--porcelain', '-z']));
+    const matches = wtList.filter(row => realGitPath(row.directory) === realGitPath(wtDir));
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0].isMain, false);
+    assert.equal(matches[0].branch, 'fork-test-branch');
+    assert.equal(matches[0].head, head);
     const after = parsePorcelain(git(dir, ['status', '--porcelain']));
     const notesAfter = after.changes.find((c) => c.path === 'notes.md');
     assert.ok(notesAfter && notesAfter.staged && notesAfter.unstaged); // 源目录改动保留
   } finally {
-    if (wtDir) {
-      try { git(dir, ['worktree', 'remove', wtDir, '--force']); } catch { /* 清理尽力而为 */ }
-      try { git(dir, ['branch', '-D', 'fork-test-branch']); } catch { /* 同上 */ }
+    if (created) {
+      if (fs.existsSync(wtDir)) git(dir, ['worktree', 'remove', '--', wtDir]);
     }
-    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* 同上 */ }
+    assert.equal(realGitPath(path.dirname(dir)), realGitPath(os.tmpdir()));
+    assert.match(path.basename(dir), /^dsh-wt-[a-z0-9]{6}$/i);
+    fs.rmSync(dir, { recursive: true, maxRetries: 3 });
   }
 }, gitAvailable ? {} : { skip: 'git 不可用，真实仓库验证受阻' });

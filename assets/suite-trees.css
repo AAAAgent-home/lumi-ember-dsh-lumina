@@ -1,0 +1,48 @@
+/* Single-target inspection and confirmation, using the suite's native dialog scale. */
+dialog.lm-dialog.lm-trees-dialog { width:624px }
+.lm-dialog [data-lm-trees] [hidden] { display:none !important }
+.lm-dialog [data-lm-trees] > *, .lm-dialog .lm-tree-entry > * { min-width:0; overflow-wrap:anywhere }
+.lm-dialog .lm-tree-status:empty { display:none }
+.lm-dialog .lm-tree-retention, .lm-dialog .lm-tree-warnings, .lm-dialog .lm-tree-protected {
+  display:grid; gap:4px; align-items:baseline; padding:10px 12px; border-radius:9px; background:var(--lm-soft); font-size:13px;
+}
+.lm-dialog .lm-tree-retention strong { font-weight:600 }
+.lm-dialog .lm-tree-warnings { border-left:3px solid var(--lm-tone); border-radius:4px 9px 9px 4px; user-select:text }
+.lm-dialog .lm-tree-retention + .lm-tree-warnings { margin-top:8px }
+.lm-dialog .lm-tree-protected { grid-template-columns:auto minmax(0,1fr); gap:8px }
+.lm-dialog .lm-tree-protected strong, .lm-dialog .lm-tree-risk { font-weight:600; color:var(--lm-tone) }
+.lm-dialog .lm-tree-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:8px }
+.lm-dialog .lm-tree-toolbar input { user-select:text; width:100% }
+.lm-dialog .lm-tree-list { display:grid; grid-template-columns:minmax(0,1fr); gap:18px }
+.lm-dialog .lm-tree-entry { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:0 0 18px; border-bottom:1px solid var(--lm-br) }
+.lm-dialog .lm-tree-entry:last-child { border:none; padding-bottom:0 }
+.lm-dialog .lm-tree-heading { display:flex; gap:12px; align-items:baseline; justify-content:space-between }
+.lm-dialog .lm-tree-heading strong { font-size:15px; font-weight:600; user-select:text }
+.lm-dialog .lm-tree-size { flex:none; font-size:13px; font-variant-numeric:tabular-nums }
+.lm-dialog .lm-tree-directory, .lm-dialog .lm-tree-session code {
+  display:block; user-select:text; background:none; font:13px/1.5 Consolas,monospace; overflow-wrap:anywhere; unicode-bidi:plaintext;
+}
+.lm-dialog .lm-tree-counts { display:flex; gap:4px 16px; flex-wrap:wrap; font-size:13px; color:var(--lm-dim); font-variant-numeric:tabular-nums }
+.lm-dialog .lm-tree-counts span { white-space:nowrap }
+.lm-dialog .lm-tree-facts { display:grid; grid-template-columns:auto minmax(0,1fr); gap:7px 16px; margin:0; font-size:13px }
+.lm-dialog .lm-tree-facts dt { color:var(--lm-dim) }
+.lm-dialog .lm-tree-facts dd { margin:0; min-width:0; user-select:text; overflow-wrap:anywhere; unicode-bidi:plaintext }
+.lm-dialog [data-lm-trees] summary { width:fit-content; color:var(--lm-tone); cursor:pointer; font-size:13px; padding-block:3px; font-weight:550 }
+.lm-dialog [data-lm-trees] summary:focus-visible { outline:2px solid var(--lm-tone); outline-offset:2px }
+.lm-dialog .lm-tree-details .lm-tree-facts { padding:7px 0 }
+.lm-dialog .lm-tree-links, .lm-dialog .lm-tree-sessions .lm-review { max-height:min(26dvh,210px); overflow:auto; padding:4px }
+.lm-dialog .lm-tree-session { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px; align-items:baseline; padding-block:6px }
+.lm-dialog .lm-tree-session + .lm-tree-session { border-top:1px solid var(--lm-br) }
+.lm-dialog .lm-tree-session code { grid-column:1/-1; color:var(--lm-dim); font-size:12px }
+.lm-dialog .lm-tree-session .lm-tree-link { padding:0; border:none; min-height:24px; overflow-wrap:anywhere; justify-self:start; text-align:left; color:var(--lm-tone) }
+.lm-dialog .lm-tree-review { justify-self:start; color:var(--lm-tone); min-height:32px }
+.lm-dialog .lm-tree-nav { display:flex; justify-content:space-between; gap:10px }
+.lm-dialog [data-lm-trees=confirm] .lm-tree-facts dd:first-of-type { font-weight:600; font-size:14px }
+@media(max-width:510px) {
+  .lm-dialog .lm-tree-toolbar { grid-template-columns:minmax(0,1fr) auto }
+  .lm-dialog .lm-tree-toolbar input, .lm-dialog .lm-tree-session code { grid-column:1/-1 }
+  .lm-dialog .lm-tree-facts, .lm-dialog .lm-tree-session { grid-template-columns:minmax(0,1fr); gap:2px }
+  .lm-dialog .lm-tree-facts dd:not(:last-child) { margin-bottom:6px }
+  .lm-dialog .lm-tree-counts { gap:4px 12px }
+}
+@media(pointer:coarse) { .lm-dialog [data-lm-trees] summary, .lm-dialog .lm-tree-review, .lm-dialog .lm-tree-session .lm-tree-link { min-height:38px } }

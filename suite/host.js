@@ -1,9 +1,5 @@
-// 流眄 DSH 综合增强套件 · 主机集成层
-// 把 A/B/C 的纯函数模块接到 DSH 宿主服务上，形成可试用的统一入口。
-// host 需提供：record(id)、events(id)、sessions.list()、workspaceRegistry、
-// workingDirectory.set、flush（隔离 Host 模拟即满足；真实宿主由适配层提供同一接口）。
-// 真实宿主 UI（DOM 渲染、跨窗、设置服务映射）另行联调，本层只保证数据/服务接线。
-
+// Shared controller. Real DSH adapters return effects verified by the service.
+// The standalone planning interface below remains available for logic tests only.
 import { normalizeSession } from './model.js';
 import { searchSessions } from './search.js';
 import { buildManagerView } from './manager.js';
@@ -20,6 +16,15 @@ import { coordinateWindows } from './window.js';
 import { planWorktreeCreation, listWorktrees, proposeCleanup, applyCleanup } from './worktree.js';
 
 export function createSuite(host, options = {}) {
+  if(host.data){
+    const {data,prefs,forks,deletion}=host;
+    if(!prefs||!forks||!deletion)throw new TypeError('实际宿主缺少适配器');
+    return {
+      data,prefs,
+      forkOptions:forks.options,gitPreview:forks.gitPreview,forkSession:forks.fork,
+      planDelete:deletion.plan,executeDelete:deletion.execute,
+    };
+  }
   const registry = createRegistry(options.registryOverrides);
 
   function recordOf(id) {
@@ -46,6 +51,7 @@ export function createSuite(host, options = {}) {
 
   return {
     registry,
+    data: host.data,
     moduleMenuEntries: () => moduleMenuEntries(registry),
     presets,
 
@@ -84,10 +90,10 @@ export function createSuite(host, options = {}) {
     },
 
     deleteTargets: (selectedIds) => collectDeleteTargets(host, selectedIds),
-    precheck: (selectedIds) => precheckDelete(host, collectDeleteTargets(host, selectedIds)),
+    precheck: (selectedIds) => precheckDelete(host, selectedIds),
     planDelete: (selectedIds) => planBatchDelete(host, selectedIds),
     executeDelete: (selectedIds, deleteOptions = {}) =>
-      executeBatchDelete(host, collectDeleteTargets(host, selectedIds), deleteOptions),
+      executeBatchDelete(host, selectedIds, deleteOptions),
 
     windows: (windowState = {}) => coordinateWindows(windowState),
 

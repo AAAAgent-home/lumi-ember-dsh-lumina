@@ -1,14 +1,15 @@
 {
-  "name": "@local/dsh-client-ui-skin-lumina-amber",
-  "version": "0.8.0-dev.2",
-  "description": "流眄 · 琥珀回路：独立启停、银灰琥珀玻璃界面、归档正文与图像预览、安全删除维护",
+  "name": "@lumi-ember/dsh-lumina",
+  "version": "0.0.1",
+  "description": "流眄 · DSH 会话管理、项目与分区、搜索、分叉和琥珀回路外观",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
     "./skin.json": "./skin.json",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
   },
   "dsh": {
     "bundle": {
@@ -16,18 +17,31 @@
     },
     "client": {
       "inject": [
-        "@deepseek-ai/dsh-client-ui-layout"
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-workspace",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-context-menu",
+        "@deepseek-ai/dsh-client-connection"
       ],
       "platform": "web"
     }
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.1",
-    "@deepseek-ai/dsh": ">=0.2.2-rc.1 <0.4.0-0"
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh": "0.4.0-rc.1"
   },
   "files": [
     "lib/index.js",
     "lib/client.js",
+    "lib/archive-v2.js",
+    "lib/resource.js",
+    "suite/*.js",
+    "suite/dsh-window.ps1",
+    "assets/boot/*.mp4",
+    "assets/boot/*.webp",
+    "assets/everyday.webp",
+    "assets/wide.webp",
+    "assets/circuit.webp",
     "assets/everyday-mascot-energetic.webp",
     "assets/everyday-mascot-energetic-loop.webp",
     "assets/everyday-mascot-normal.webp",
@@ -35,7 +49,6 @@
     "assets/everyday-mascot-tired.webp",
     "assets/everyday-mascot-tired-loop.webp",
     "assets/everyday-observatory.webp",
-    "assets/everyday-observatory.mp4",
     "assets/field-portrait.webp",
     "assets/field-mascot-energetic.webp",
     "assets/field-mascot-energetic-loop.webp",
@@ -44,10 +57,8 @@
     "assets/field-mascot-tired.webp",
     "assets/field-mascot-tired-loop.webp",
     "assets/field-observatory.webp",
-    "assets/field-observatory.mp4",
     "assets/field-wide.webp",
-    "assets/field-wide.mp4",
-    "assets/shared-circuit-remotion.mp4",
+    "assets/suite.css",
     "assets/skin.css",
     "assets/lumina-icon.png",
     "assets/plugins.svg",
@@ -62,37 +73,19 @@
     "assets/trash.svg",
     "assets/close.svg",
     "assets/lumina.ico",
-    "assets/boot/everyday-awakening.mp4",
-    "assets/boot/everyday-awakening-remotion.mp4",
-    "assets/boot/everyday-poster.webp",
-    "assets/boot/field-awakening.mp4",
-    "assets/boot/field-awakening-remotion.mp4",
-    "assets/boot/field-poster.webp",
-    "preview/light.png",
-    "preview/dark.png",
-    "preview/mobile.png",
-    "preview/settings.png",
-    "preview/field.png",
     "skin.json",
     "cordis.patch.yml",
-    "README.md",
-    "PROVENANCE.json",
-    "PROVENANCE_DYNAMIC.json",
-    "ACCEPTANCE.json",
-    "AUTHORITATIVE_DESIGN.md",
-    "USABILITY_RESULTS.json",
-    "USABILITY_REPORT.md",
-    "GLASS_RESULTS.json",
-    "lib/standalone.js",
-    "lib/archive-v2.js",
-    "lib/resource.js",
-    "assets/redesign.css",
-    "tools/archive-maintenance.py",
-    "assets/everyday.webp",
-    "assets/wide.webp",
-    "assets/circuit.webp",
-    "ACCEPTANCE_V08.md",
-    "preview/v08-light.png",
-    "preview/v08-dark.png"
-  ]
+    "README.md"
+  ],
+  "author": "Lumi-Ember / Codex",
+  "engines": {
+    "dsh": "0.4.0-rc.1"
+  },
+  "icon": "./assets/lumina-icon.png",
+  "scripts": {
+    "build": "python build.py",
+    "check": "python build.py --check",
+    "test": "node tools/regression.mjs",
+    "motion": "node tools/motion/build.mjs"
+  }
 }

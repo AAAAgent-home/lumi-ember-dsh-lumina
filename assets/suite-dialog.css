@@ -1,0 +1,50 @@
+/* The confirmation foreground is opaque. Candidate labels and IDs stay readable at 320px. */
+dialog.lm-dialog{
+  --lm-page:var(--lumina-paper,#fff);--lm-fg:var(--lumina-ink,#23232d);
+  --lm-dim:var(--lumina-muted,#555767);--lm-br:var(--lumina-border,#d9dce2);
+  --lm-tone:var(--lumina-accent,#82512b);--lm-soft:color-mix(in srgb,var(--lm-fg) 6%,var(--lm-page));
+  --lm-red:#a22d32;--lm-strong:#75461f;
+  background:var(--lm-page)!important;color:var(--lm-fg)!important;
+  border:1px solid var(--lm-br)!important;border-radius:18px!important;
+  box-shadow:0 20px 75px #090a1d45!important;max-width:calc(100vw - 24px);width:520px;
+  margin:auto;position:fixed;inset:0;padding:0;max-height:min(88dvh,800px);overflow:hidden;
+  color-scheme:light;font:14px/1.55 'Segoe UI','Microsoft YaHei',sans-serif;text-align:left;
+  -webkit-app-region:no-drag;accent-color:var(--lm-tone);letter-spacing:normal;
+}
+dialog.lm-dialog[open]{display:flex;flex-direction:column}
+body:is([data-ds-dark-theme],[data-lumina-theme=dark]) dialog.lm-dialog,html[data-theme=dark] dialog.lm-dialog{
+ --lm-page:var(--lumina-paper,#22242e);--lm-fg:var(--lumina-ink,#f6f6fb);
+ --lm-dim:var(--lumina-muted,#bdc2ce);--lm-br:var(--lumina-border,#404453);
+ --lm-tone:var(--lumina-accent,#ffcb92);--lm-strong:#865124;--lm-red:#ad343d;color-scheme:dark
+}
+.lm-dialog::backdrop{background:rgba(10,12,20,.44)}
+.lm-dialog,.lm-dialog *{box-sizing:border-box}
+.lm-dialog :is(h2,p,ul){margin:0;padding:0;text-align:left}
+.lm-dialog-head{padding:22px 24px 8px}
+.lm-dialog-head h2{font-size:19px;line-height:1.38;font-weight:650;color:inherit}
+.lm-dialog-head p,.lm-dialog-note,.lm-dialog small{font-size:13px;color:var(--lm-dim);overflow-wrap:anywhere}
+.lm-dialog-head p{margin-top:6px}
+.lm-dialog-body{padding:10px 24px 20px;min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px}
+.lm-dialog-actions{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 24px;border-top:1px solid var(--lm-br)}
+.lm-dialog .lm-dialog-message{margin:0 24px 16px;color:var(--lumina-danger,#b83140);overflow-wrap:anywhere}
+.lm-dialog .lm-control,.lm-dialog :is(select,input:not([type=checkbox],[type=radio]),textarea){
+  appearance:auto;font:inherit;color:var(--lm-fg);background:var(--lm-page);border:1px solid var(--lm-br);padding:7px 12px;border-radius:9px;min-height:36px;min-width:0;max-width:100%;line-height:1.4;
+}
+.lm-dialog .lm-control{cursor:pointer;font-weight:500;white-space:normal}
+.lm-dialog .lm-control:enabled:not(.lm-submit,.lm-destructive):hover{background:var(--lm-soft)}
+.lm-dialog .lm-control:disabled{opacity:.55;cursor:default}
+.lm-dialog .lm-control.lm-submit{background:var(--lm-strong);color:white;border-color:transparent}
+.lm-dialog .lm-control.lm-destructive{background:var(--lm-red);color:white;border-color:transparent}
+.lm-dialog :is(.lm-destructive,.lm-submit):enabled:hover{box-shadow:inset 0 0 0 100px #0001}
+.lm-dialog :is(input,select,button,textarea):focus-visible{outline:2px solid var(--lm-tone);outline-offset:2px}
+.lm-dialog .lm-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lm-dialog .lm-options .lm-control{text-align:left;padding:12px}
+.lm-dialog .lm-field{min-width:0;display:grid;gap:5px;overflow-wrap:anywhere}
+.lm-dialog .lm-dialog-check{display:flex;align-items:flex-start;gap:9px;cursor:pointer}
+.lm-dialog input[type=checkbox]{appearance:auto;width:16px;height:16px;flex-shrink:0;margin:3px 0 0;cursor:pointer}
+.lm-dialog .lm-review{list-style:none}
+.lm-dialog .lm-review li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 10px;padding-block:10px;border-bottom:1px solid var(--lm-br);overflow-wrap:anywhere}
+.lm-review-type{font-size:12px;color:var(--lm-tone)}
+.lm-dialog .lm-review strong{font-weight:550}
+.lm-dialog .lm-review code{grid-column:1/-1;font:12px/1.5 Consolas,monospace;color:var(--lm-dim);background:none}
+@media(max-width:480px){.lm-dialog-head,.lm-dialog-body,.lm-dialog-actions{padding-inline:16px}.lm-dialog .lm-review li{grid-template-columns:minmax(0,1fr)}.lm-dialog .lm-options{grid-template-columns:1fr}}

@@ -1,0 +1,75 @@
+/* Only the registry-owned workspace list body is switched. Existing rows stay mounted.
+   Global navigation, pinned state, other injected actions, search and the footer stay native. */
+[data-sidebar-list-area]:has(> .lm-side[data-show-lumina]) > :not(.lm-side):is([role=tree],:has([role=tree]),:has([data-row-key])) { display:none !important }
+.lm-side {
+  --lm-side-ink:var(--lumina-ink,var(--dsw-alias-label-primary,#222435));
+  --lm-side-muted:var(--lumina-muted,var(--dsw-alias-label-secondary,#494e62));
+  --lm-side-paper:var(--lumina-paper,var(--dsw-alias-bg-layer-1,#fafdff));
+  --lm-side-border:var(--lumina-border,var(--dsw-alias-border-l2,#d3dee4));
+  --lm-side-danger:var(--lumina-danger,var(--dsw-alias-state-error-primary,#a4262c));
+  --lm-side-accent:var(--lumina-accent,#895027);
+  --lm-side-hover:color-mix(in srgb,var(--lm-side-ink) 7%,transparent);
+  --lm-side-picked:color-mix(in srgb,var(--lm-side-accent) 13%,var(--lm-side-paper));
+  --lm-side-padding:var(--dsh-sidebar-inline-padding,8px);
+  min-width:0; margin:0; padding:4px 4px 16px; color:var(--lm-side-ink);
+  font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif; text-align:left; -webkit-app-region:no-drag;
+}
+body[data-ds-dark-theme] .lm-side, html[data-theme=dark] .lm-side {
+  --lm-side-ink:var(--lumina-ink,var(--dsw-alias-label-primary,#f6fbfd));
+  --lm-side-muted:var(--lumina-muted,var(--dsw-alias-label-secondary,#b1c0c8));
+  --lm-side-paper:var(--lumina-paper,var(--dsw-alias-bg-layer-1,#11121f));
+  --lm-side-border:var(--lumina-border,var(--dsw-alias-border-l2,#35394c));
+  --lm-side-danger:var(--lumina-danger,var(--dsw-alias-state-error-primary,#ffb4ab));
+  --lm-side-accent:var(--lumina-accent,#e4d08b);
+}
+.lm-side[hidden], .lm-side [hidden] { display:none !important }
+.lm-side, .lm-side * { box-sizing:border-box; min-width:0 }
+.lm-side :is(input,select,button) { border:0; margin:0; padding:0; color:inherit; font:inherit; background:none; outline-offset:-2px }
+.lm-side :is(select,input) { display:block; width:100%; height:30px; padding:4px 8px; border:1px solid var(--lm-side-border); border-radius:8px; background:var(--lm-side-paper); user-select:text }
+.lm-side input::placeholder { color:var(--lm-side-muted); opacity:1 }
+.lm-side :focus-visible { outline:2px solid var(--lm-side-accent); outline-offset:-2px }
+.lm-side .lm-side-button { display:inline-flex; flex:none; align-items:center; justify-content:center; min-height:28px; padding:4px 8px; gap:6px; border-radius:6px; cursor:pointer; white-space:nowrap; font-weight:500 }
+.lm-side .lm-side-button:disabled { cursor:not-allowed; opacity:.5 }
+.lm-side .lm-side-button:not(:disabled):hover { background:var(--lm-side-hover) }
+.lm-side :is(.lm-side-inline,.lm-side-heading,.lm-side-tabs,.lm-side-tools,.lm-side-line) { display:flex; align-items:center; gap:4px }
+.lm-side .lm-side-tabs { gap:2px; margin-bottom:6px }
+.lm-side .lm-side-tabs button:not(.lm-side-icon) { flex:1; padding-inline:4px; font-size:12px }
+.lm-side .lm-side-button[aria-pressed=true] { background:var(--lm-side-picked); font-weight:600; color:var(--lm-side-accent) }
+.lm-side .lm-side-tools { margin-bottom:8px }
+.lm-side .lm-side-tools input { font-size:12px; flex:1; background:var(--lm-side-hover); border-color:transparent }
+.lm-side .lm-side-icon { padding:0; width:26px; color:var(--lm-side-muted) }
+.lm-side svg { display:block; flex:none; width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+.lm-side .lm-side-text { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.lm-side .lm-side-line { min-height:32px; gap:0; border-radius:8px; padding-inline-start:calc(var(--lm-side-level,0) * 12px); position:relative }
+.lm-side .lm-side-line:hover, .lm-side .lm-side-line:focus-within { background:var(--lm-side-hover) }
+.lm-side .lm-side-line:has([aria-current=page]) { background:var(--lm-side-picked); box-shadow:inset 3px 0 var(--lm-side-accent) }
+.lm-side .lm-side-line:has([aria-current=page]) .lm-side-open { color:var(--lm-side-accent); font-weight:600 }
+.lm-side .lm-side-line .lm-side-open { flex:1; min-height:32px; justify-content:start; padding-inline:6px; font-weight:400 }
+.lm-side .lm-side-line .lm-side-open:hover { background:none }
+.lm-side .lm-side-group .lm-side-open { font-weight:600; gap:4px }
+.lm-side .lm-side-group .lm-side-open[aria-expanded=true] > svg:first-child { transform:rotate(90deg) }
+.lm-side .lm-side-group .lm-side-open > svg:first-child { width:12px; height:12px; color:var(--lm-side-muted) }
+.lm-side .lm-side-group .lm-side-open > svg:nth-child(2) { color:var(--lm-side-accent) }
+.lm-side .lm-side-state, .lm-side .lm-side-total { margin-left:auto; color:var(--lm-side-muted); font-size:11px; font-weight:400; font-variant-numeric:tabular-nums }
+.lm-side .lm-side-state svg { width:12px; height:12px }
+.lm-side .lm-side-session .lm-side-open { padding-inline-start:12px }
+.lm-side .lm-side-more { margin-inline-start:calc(var(--lm-side-level,0)*12px); font-size:12px; color:var(--lm-side-muted) }
+.lm-side .lm-side-label, .lm-side .lm-side-error { margin:0; padding:8px; font-size:12px; color:var(--lm-side-muted); overflow-wrap:anywhere }
+.lm-side .lm-side-error, .lm-side .lm-side-danger { color:var(--lm-side-danger) }
+.lm-side .lm-side-form { margin:4px 0 8px; padding:8px; display:grid; gap:8px; background:var(--lm-side-hover); border-radius:8px }
+.lm-side .lm-side-form p { margin:0; overflow-wrap:anywhere }
+.lm-side .lm-side-form .lm-side-heading { justify-content:space-between }
+.lm-side .lm-side-inline { flex-wrap:wrap; gap:2px }
+.lm-side .lm-side-inline button { font-size:12px; padding-inline:6px }
+.lm-side .lm-side-save { color:var(--lm-side-paper); background:var(--lm-side-accent) }
+.lm-side .lm-side-save.lm-side-danger { background:var(--lm-side-danger) }
+.lm-side .lm-side-save:not(:disabled):hover { background:var(--lm-side-ink) }
+.lm-side[data-view=native] { padding-bottom:0 }
+@media (hover:hover) {
+  .lm-side .lm-side-line:not(:hover,:focus-within) .lm-side-row-action { position:absolute; right:0; opacity:0; pointer-events:none }
+  .lm-side .lm-side-line:is(:hover,:focus-within) :is(.lm-side-state,.lm-side-total) { display:none }
+}
+@media (pointer:coarse) {
+  .lm-side .lm-side-button { min-height:36px }
+  .lm-side .lm-side-icon { width:32px }
+}

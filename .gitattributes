@@ -13,3 +13,5 @@
 *.ico binary
 *.tgz binary
 *.svg text
+*.ps1 -text
+*.cmd text eol=crlf

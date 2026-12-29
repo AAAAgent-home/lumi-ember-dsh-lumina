@@ -1,0 +1,5 @@
+/* Preserve host interaction and typography when amber is disabled. */
+.lm-launch,.lm-launch:focus{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;border:0;inline-size:30px;block-size:30px;padding:0;background:transparent;color:var(--dsw-alias-label-secondary,CanvasText);font:inherit;border-radius:8px;cursor:pointer;-webkit-app-region:no-drag}
+.lm-launch:hover,.lm-launch:focus-visible{background:var(--dsw-alias-interactive-bg-hover,color-mix(in srgb,currentColor 10%,transparent));color:var(--lumina-ink,CanvasText)}
+.lm-launch:focus-visible{outline:2px solid var(--lumina-accent,Highlight);outline-offset:1px}
+.lm-toast-status{position:fixed;z-index:2147483000;inset:auto 50% 32px auto;transform:translateX(50%);padding:12px 16px;background:var(--lumina-paper,Canvas);color:var(--lumina-ink,CanvasText);border:1px solid var(--lumina-border,ButtonBorder);box-shadow:0 6px 24px #0002;border-radius:12px;max-width:min(90vw,540px);overflow-wrap:anywhere;font:14px/1.55 'Segoe UI','Microsoft YaHei',sans-serif;pointer-events:none}

@@ -1,0 +1,45 @@
+/* Native dialog owns focus and buttons. Every file list stays local to a single bounded page. */
+dialog.lm-dialog.lm-fork-dialog { width:610px }
+.lm-dialog [data-lm-fork] [hidden] { display:none !important }
+.lm-dialog [data-lm-fork] { gap:13px }
+.lm-dialog [data-lm-fork] > * { min-width:0; overflow-wrap:anywhere }
+.lm-dialog [data-lm-fork] :is(select,input:not([type=checkbox])) { width:100%; text-overflow:ellipsis }
+.lm-dialog .lm-fork-source { display:grid; gap:3px; padding:11px 14px; border-radius:10px; background:var(--lm-soft) }
+.lm-dialog .lm-fork-source strong { font-size:14px; font-weight:600 }
+.lm-dialog .lm-fork-source code, .lm-dialog .lm-fork-paths code { color:var(--lm-dim); font:12px/1.5 Consolas,monospace; background:none; user-select:text; overflow-wrap:anywhere }
+.lm-dialog .lm-fork-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:12px }
+.lm-dialog .lm-fork-pair > * { min-width:0 }
+.lm-dialog .lm-fork-facts { display:grid; grid-template-columns:auto minmax(0,1fr); gap:7px 16px; margin:0; font-size:13px }
+.lm-dialog .lm-fork-facts + .lm-fork-facts { padding-top:12px; border-top:1px solid var(--lm-br) }
+.lm-dialog .lm-fork-facts dt { color:var(--lm-dim) }
+.lm-dialog .lm-fork-facts dd { margin:0; min-width:0; user-select:text; overflow-wrap:anywhere }
+.lm-dialog .lm-fork-warnings { display:grid; gap:5px; padding:10px 12px; font-size:13px; white-space:pre-line; user-select:text; border-left:3px solid var(--lm-tone); background:var(--lm-soft); border-radius:4px 10px 10px 4px }
+.lm-dialog .lm-fork-history, .lm-dialog .lm-fork-content { display:grid; grid-template-columns:minmax(0,1fr); gap:7px }
+.lm-dialog .lm-fork-find { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.lm-dialog .lm-fork-find input { flex:1 1 130px }
+.lm-dialog .lm-fork-find .lm-control, .lm-dialog .lm-fork-link { font-size:13px; padding:5px 10px; min-height:30px }
+.lm-dialog .lm-fork-link { justify-self:start; color:var(--lm-tone) }
+.lm-dialog .lm-fork-heading { font-size:14px; font-weight:600; padding-top:10px; border-top:1px solid var(--lm-br) }
+.lm-dialog .lm-fork-files { border-radius:9px; background:var(--lm-soft); padding:0 12px }
+.lm-dialog .lm-fork-files summary { font-size:13px; font-weight:550; padding:8px 0; cursor:pointer; color:var(--lm-tone) }
+.lm-dialog .lm-fork-files summary:focus-visible { outline:2px solid var(--lm-tone); outline-offset:2px }
+.lm-dialog .lm-fork-content { padding-bottom:10px }
+.lm-dialog .lm-fork-paths { display:grid; gap:8px; padding:4px; max-height:min(25dvh,190px); overflow:auto }
+.lm-dialog .lm-fork-paths .lm-dialog-check { font-size:13px }
+.lm-dialog .lm-fork-paths .lm-dialog-check span { overflow-wrap:anywhere; user-select:text; min-width:0; unicode-bidi:plaintext }
+.lm-dialog .lm-fork-back { margin-right:auto }
+.lm-dialog [data-lm-fork] input:not([type=checkbox]) { user-select:text }
+.lm-dialog.lm-fork-dialog .lm-dialog-message { max-height:15dvh; overflow:auto; font-size:13px }
+@media(max-width:525px) {
+  .lm-dialog .lm-fork-pair { grid-template-columns:minmax(0,1fr); gap:10px }
+  .lm-dialog .lm-fork-facts { gap:6px 12px }
+  .lm-dialog.lm-fork-dialog .lm-dialog-actions { gap:6px; padding-block:10px }
+  .lm-dialog.lm-fork-dialog .lm-dialog-actions .lm-control { padding-inline:10px }
+}
+@media(max-width:360px) {
+  .lm-dialog .lm-fork-facts { grid-template-columns:minmax(0,1fr); gap:2px }
+  .lm-dialog .lm-fork-facts dd:not(:last-child) { margin-bottom:6px }
+}
+@media(pointer:coarse) {
+  .lm-dialog .lm-fork-find .lm-control, .lm-dialog .lm-fork-link, .lm-dialog .lm-fork-files summary { min-height:38px }
+}

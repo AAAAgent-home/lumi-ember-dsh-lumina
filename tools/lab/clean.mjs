@@ -1,0 +1,62 @@
+// Launch only a verified profile installed (or removed) through the Desktop CLI.
+// Neither source files nor seed data are copied into the profile during this check.
+import {launch,wait} from './launch.mjs';
+import {root,pkg} from './environment.mjs';
+import {join} from 'node:path';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const [kind='desktop',name='trialone',action='installed']=process.argv.slice(2);
+const r=await launch({kind,name,options:{preserveProfile:true,fixtures:false,ownedTemp:process.argv.includes('--owned-temp')}});
+const {box,app,page}=r;
+const out=join(root,'evidence/ASTRA/MAIN/install-'+name);
+fs.mkdirSync(out,{recursive:true});
+const shot=async label=>{await wait(490);await page.screenshot({path:join(out,action+'-'+label+'.png'),scale:'css'});};
+const report={action,kind,version:pkg.version,checks:[],errors:[]};
+const check=s=>{report.checks.push(s);console.log('PASS',s);};
+page.on('pageerror',e=>report.errors.push(e.message.slice(0,270)));
+try{
+ page.setDefaultTimeout(12500);
+ const manifest=JSON.parse(fs.readFileSync(join(box.profile,'package.json')));
+ assert.ok(!manifest.dsh.profile.bundles.includes('@local/lumina-synthetic-lab'));
+ await page.getByText('工作区',{exact:true}).first().waitFor({timeout:110000});
+ const launcher=page.locator('[data-lm-launch]');
+ await wait(2500);
+ const intro=page.getByText('预览版说明',{exact:true}).first();
+ await page.addLocatorHandler(intro,async()=>{await page.getByRole('button',{name:'继续',exact:true}).last().click();});
+ await page.addLocatorHandler(page.getByText('开始使用',{exact:true}).first(),async()=>{await page.getByRole('button',{name:'关闭',exact:true}).last().click();});
+ if(action==='removed'){
+   assert.equal(await launcher.count(),0);
+   assert.equal(await page.locator('.lm-side,.lm-manager,link[data-lm-suite],[data-dsh-lumina-amber]').count(),0);
+   await shot('native');check('uninstalled profile starts with no suite or theme');
+ }else{
+   await launcher.waitFor({timeout:50000});await shot('home');
+   await launcher.click();const manager=page.locator('.lm-manager');
+   await manager.locator('.lm-row,.lm-empty').first().waitFor();
+   await shot('manager');check('packed manager opens with no fixture plugin');
+   await manager.getByRole('button',{name:'套件设置',exact:true}).click();
+   const settings=page.locator('.lm-settings');
+   await settings.waitFor();await shot('settings');
+   assert.equal(await settings.getByRole('switch').count(),7);
+   check('native DSH settings shows 7 switches');
+   await page.keyboard.press('Escape');await settings.waitFor({state:'hidden'});
+ }
+ await page.getByText('插件',{exact:true}).first().click();
+ await page.getByText('刷新',{exact:true}).first().waitFor({timeout:18000}).catch(()=>{});
+ await page.waitForFunction(()=>!!document.querySelector('button:not(:disabled)')&&Array.from(document.querySelectorAll('button')).some(b=>b.innerText.trim()==='添加插件'&&!b.disabled),null,{timeout:30000}).catch(()=>{});
+ await wait(1800);
+ const body=await page.locator('body').innerText();
+ report.pluginListing=body.split('\n').filter(x=>/流眄|lumina|lumi-ember|0\.0\.1/i.test(x)).slice(0,12);
+ await shot('plugins');
+ if(action!=='removed'&&!report.pluginListing.some(t=>/流眄|dsh-lumina/.test(t)))throw Error('Missing Lumina entry in loaded plugin manager');
+ await page.getByText('新会话',{exact:true}).first().click().catch(()=>{});
+ await wait(1700);
+ console.log('LISTING',report.pluginListing);
+ assert.deepEqual(report.errors,[]);
+}catch(e){
+ report.errors.push(e.message.slice(0,500));process.exitCode=1;
+ console.log('FAIL',report.errors,(await page.locator('body').innerText({timeout:2000}).catch(()=>'-')).slice(-600));
+ await shot('failure').catch(()=>{});
+}finally{
+ fs.writeFileSync(join(out,action+'.json'),JSON.stringify(report,null,2));
+ await r.finish();
+}

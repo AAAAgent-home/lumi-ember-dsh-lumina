@@ -1,0 +1,132 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, mkdtemp, writeFile, rm, realpath } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import vm from 'node:vm';
+import { checkWindowScript, createDshWindows, windowTranscript } from '../suite/dsh-window.js';
+
+const front=await readFile(new URL('../lib/suite-window.js',import.meta.url),'utf8');
+const message=text=>({type:'user/message',data:{role:'user',source:{kind:'user'},content:[{type:'text',text}]}});
+
+test('只有正式 Desktop 入口能够打开或同步，即使模拟普通 Web owner 也不读取目标',async()=>{
+  let touched=0;
+  const service=createDshWindows({}, {sourceFor(){touched++;}});
+  for (const attempt of [()=>service.open('fake',{}),()=>service.sync({key:'fake'})]) {
+    await assert.rejects(attempt,e=>['windows/desktop','windows/platform'].includes(e.code));
+  }
+  service.dispose();service.dispose();
+  assert.equal(touched,0);
+});
+test('组件随附版本、编码和独立错误提示',async()=>{
+  await checkWindowScript();
+  const parent=await realpath(tmpdir());
+  const tmp=await mkdtemp(join(parent,'lm-window-test-'));
+  try {
+    const path=join(tmp,'dsh-window.js');
+    const source=await readFile(new URL('../suite/dsh-window.js',import.meta.url),'utf8');
+    await writeFile(path,source.replace("'./model.js'",JSON.stringify(new URL('../suite/model.js',import.meta.url).href))
+      .replace("'./copy.js'",JSON.stringify(new URL('../suite/copy.js',import.meta.url).href)));
+    await writeFile(join(tmp,'package.json'),'{"type":"module"}');
+    const service=await import(pathToFileURL(path));
+    await assert.rejects(service.checkWindowScript(),{code:'windows/missing'});
+    await writeFile(join(tmp,'dsh-window.ps1'),'\ufeff# Lumina Native Window/99\n');
+    await assert.rejects(service.checkWindowScript(),{code:'windows/version'});
+    await writeFile(join(tmp,'dsh-window.ps1'),'# Lumina Native Window/1\n');
+    await assert.rejects(service.checkWindowScript(),{code:'windows/version'});
+  } finally {
+    assert.equal(await realpath(tmp),tmp);
+    await rm(tmp,{recursive:true});
+  }
+});
+test('历史页连续、超长消息明确截断，隐藏内部事件和审批内容',()=>{
+  const events=Array.from({length:46},(_,i)=>message('题目 '+i));
+  events.push({type:'approval/asked',data:{id:'one',reason:'hidden-approval-data'}});
+  events.push({type:'approval/asked',data:{id:'two'}});
+  events.push({type:'approval/decided',data:{id:'one'}});
+  events.push({type:'tool/result',data:{text:'hidden-tool-data'}});
+  events.push({type:'user/message',data:{role:'user',source:{kind:'reminder'},content:[{type:'text',text:'hidden-system-text'}]}});
+  const newest=windowTranscript(events);
+  assert.equal(newest.pending,1);
+  assert.equal(newest.earlier,6);
+  assert.match(newest.body,/题目 45$/);
+  assert.doesNotMatch(newest.body,/hidden/);
+  const earlier=windowTranscript(events,newest.earlier);
+  assert.match(earlier.body,/题目 0/);
+  assert.doesNotMatch(earlier.body,/题目 6/);
+  assert.equal(earlier.earlier,0);
+  assert.equal(earlier.history,true);
+  events.push({type:'turn/end',data:{}});
+  assert.equal(windowTranscript(events).pending,0);
+  assert.match(windowTranscript([message('文'.repeat(17000))]).body,/长消息已截断/);
+});
+function desktop(active=true) {
+  const window={dshDesktop:{protocolVersion:1,fileActions:{}}};
+  window.top=window;
+  const sandbox={window,navigator:{userActivation:{isActive:active}},location:{protocol:'dsh-app:',hostname:'app'},
+    AbortSignal,AbortController,setTimeout,clearTimeout};
+  const calls=[];
+  const create=vm.runInNewContext(front+'\ncreateLuminaWindows',sandbox);
+  const client=create({}, {call:async(op,args)=>{
+    calls.push({op,args});
+    return op==='windowOpen'?{sessionId:args.id,key:'synthetic'}:{closed:true};
+  }});
+  return {client,calls,sandbox};
+}
+test('网页、内嵌框架、无明确点击均不能启动，分叉票据只能使用一次',async()=>{
+  const {client,calls,sandbox}=desktop(false);
+  await assert.rejects(()=>client.open('a'),/点击/);
+  sandbox.navigator.userActivation.isActive=true;
+  sandbox.location.protocol='https:';
+  await assert.rejects(()=>client.open('a'),/桌面应用/);
+  sandbox.location.protocol='dsh-app:';
+  sandbox.window.top={};
+  await assert.rejects(()=>client.open('a'),/桌面应用/);
+  assert.deepEqual(calls,[]);
+  sandbox.window.top=sandbox.window;
+  const ticket=client.intent();
+  sandbox.navigator.userActivation.isActive=false;
+  await client.open('a',ticket);
+  await assert.rejects(()=>client.open('b',ticket),/过期/);
+  await assert.rejects(()=>client.open('b',{until:Date.now()+2000}),/过期/);
+  assert.deepEqual(calls.map(c=>c.op),['windowOpen','windowSync']);
+  assert.equal(calls[0].args.id,'a');
+  client.dispose();
+});
+test('主窗只提交一次，失败时释放会话引用，不重发不代替审批', {timeout:3000},async()=>{
+  const {sandbox}=desktop();
+  const create=vm.runInNewContext(front+'\ncreateLuminaWindows',sandbox);
+  const submitted=[],closed=[],acks=[];
+  const queue=[
+    {kind:'send',id:'s1',requestId:'r1',text:'会话甲'},
+    {kind:'send',id:'s1',requestId:'r1',text:'重复反馈'},
+    {kind:'send',id:'s2',requestId:'r2',text:'会话乙'},
+    {kind:'approve',id:'s2',requestId:'r3'},
+    {kind:'create',id:'s2',requestId:'r4',projectId:'p1'},
+  ];
+  const gate=Promise.withResolvers();
+  const client=create({get:()=>({
+    retain(id){
+      return {ready:Promise.resolve({sessionId:id,session:{prompt:async(content,mode,signal,requestId)=>{
+        submitted.push([id,content[0].text,mode,requestId]);
+        if (id==='s2') throw Error('response lost');
+        return {ok:true,value:{accepted:true}};
+      }}}),release:()=>closed.push(id)};
+    },
+    async create({workspaceId}) { return workspaceId==='p1'?'new-session':null; },
+  })},{report(){},call:async(op,args)=>{
+    if(op==='windowOpen')return {key:'fixture',sessionId:'s1'};
+    if(args.ack)acks.push(args.ack);
+    if(!queue.length){gate.resolve();return {closed:true};}
+    return {command:queue.shift()};
+  }});
+  await client.open('s1');
+  await gate.promise;
+  assert.deepEqual(submitted,[['s1','会话甲','queue','r1'],['s2','会话乙','queue','r2']]);
+  assert.deepEqual(closed,['s1','s2']);
+  assert.deepEqual(acks.map(a=>a.ok),[true,false,false,false,true]);
+  assert.equal(acks[4].sessionId,'new-session');
+  client.dispose();
+});
+

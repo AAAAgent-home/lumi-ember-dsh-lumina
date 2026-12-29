@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 const root=process.argv[2]||fileURLToPath(new URL('.',import.meta.url));const load=n=>import(pathToFileURL(join(root,'lib',n)).href);
-const {staticResource}=await load('resource.js');const {previewArchived,queuePermanentDelete,visibleMessages}=await load('archive-v2.js');
+const {staticResource}=await load('resource.js');const {previewArchived,visibleMessages}=await load('archive-v2.js');
 const dir=await mkdtemp(join(tmpdir(),'lumina-v08-'));let passed=0;
 try{
  await writeFile(join(dir,'clip.mp4'),'0123456789');
@@ -23,15 +23,16 @@ try{
  const preview=await previewArchived(services,id);assert.equal(preview.messages.length,2);assert.equal(closed,1);passed++;
  assert.equal(visibleMessages([{data:{role:'system',content:[{type:'text',text:'secret'}]}}]).length,0);passed++;
  await assert.rejects(previewArchived(services,id,-1));passed++;
- await assert.rejects(queuePermanentDelete(services,{sessionId:id,confirm:id,reviewed:false,revision:preview.revision}),/重新查看/);passed++;
- await assert.rejects(queuePermanentDelete({...services,sessions:{get:()=>({})}},{sessionId:id,confirm:id,reviewed:true,revision:preview.revision}),/使用中/);passed++;
- await assert.rejects(queuePermanentDelete(services,{sessionId:id,confirm:id,reviewed:true,revision:preview.revision}),/安全的原始/);passed++;
+ assert.equal('queuePermanentDelete' in await load('archive-v2.js'),false);passed++;
  changed=true;const missing=await previewArchived(services,id);assert.equal(missing.missing,true);passed++;
- const job=await queuePermanentDelete(services,{sessionId:id,confirm:id,reviewed:true,revision:null});assert.equal(job.queued,true);assert.equal(job.deleted,false);passed++;
- assert.equal((await readdir(join(dir,'cache/lumina-maintenance'))).length,1);passed++;
+ await assert.rejects(readdir(join(dir,'cache/lumina-maintenance')),{code:'ENOENT'});passed++;
  const routes=[],commands=[];const {apply,listAllSessions}=await import(pathToFileURL(join(root,'lib/index.js')).href);
  const ctx={webServer:{register:r=>{routes.push(r);return ()=>{};}},connection:{fetch:{register:r=>{commands.push(r);return ()=>{};}}},...services};
  apply({inject(_n,fn){fn({get:n=>ctx[n],effect:f=>f()});}});
+ const obsolete=commands.find(r=>r.path.endsWith('/delete'));
+ const refusal=await obsolete.fetch(new Request('http://localhost/api/dsh/lumina-archive/delete',{method:'POST',headers:{'x-lumina-delete':'confirm'},body:JSON.stringify({sessionId:id,confirm:id,reviewed:true,revision:null})}));
+ assert.equal(refusal.status,409);assert.equal((await refusal.json()).code,'delete/suite-required');passed++;
+ await assert.rejects(readdir(join(dir,'cache/lumina-maintenance')),{code:'ENOENT'});passed++;
  assert.equal(routes.length,2);assert(routes.every(r=>typeof r.resource==='function'&&!r.handler));passed++;
  assert(commands.some(r=>r.path.endsWith('/preview'))&&commands.some(r=>r.path.endsWith('/restore')));passed++;
  // The full listing keeps archived rows visible next to active ones, deduplicated across workspaces.

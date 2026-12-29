@@ -1,0 +1,176 @@
+/* The list and the transcript lead. Context and search coverage support them.
+   One solid opener. The owner-confirmed destructive action remains tertiary here. */
+.lm-manager {
+  --lm-paper: var(--lumina-paper, #fafdff);
+  --lm-ink: var(--lumina-ink, #222435);
+  --lm-muted: var(--lumina-muted, #494e62);
+  --lm-line: var(--lumina-border, #d3dee4);
+  --lm-amber: var(--lumina-accent, #895027);
+  --lm-danger: var(--lumina-danger, #a4262c);
+  --lm-subtle: color-mix(in srgb, var(--lm-ink) 4%, var(--lm-paper));
+  --lm-hover: color-mix(in srgb, var(--lm-ink) 8%, var(--lm-paper));
+  --lm-selected: color-mix(in srgb, var(--lm-amber) 11%, var(--lm-paper));
+  --lm-control: 34px;
+  --lm-edge: 24px;
+  position: fixed; inset: 0; z-index: 2200; isolation: isolate;
+  display: grid; place-items: center; color-scheme: light;
+  padding: var(--lm-edge); background: #090b1366 !important;
+  backdrop-filter: blur(4px); color: var(--lm-ink); accent-color: var(--lm-amber);
+  font: 14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;
+  font-variant-numeric: tabular-nums; text-align: left; letter-spacing: normal;
+  -webkit-app-region: no-drag;
+}
+body:is([data-ds-dark-theme],[data-lumina-theme=dark]) .lm-manager,
+html[data-theme=dark] .lm-manager {
+  color-scheme: dark;
+  --lm-paper: var(--lumina-paper, #11121f);
+  --lm-ink: var(--lumina-ink, #f6fbfd);
+  --lm-muted: var(--lumina-muted, #b1c0c8);
+  --lm-line: var(--lumina-border, #35394c);
+  --lm-amber: var(--lumina-accent, #e4d08b);
+  --lm-danger: var(--lumina-danger, #ffb4ab);
+}
+body[data-lumina-theme=light] .lm-manager { color-scheme: light }
+.lm-manager, .lm-manager * { box-sizing: border-box; min-width: 0 }
+.lm-manager [hidden] { display: none !important }
+.lm-manager :is(h2,h3,p,ul,li,dl,dt,dd) { margin: 0; padding: 0; color: inherit; font: inherit }
+.lm-manager strong { font-weight: 600 }
+.lm-manager .lm-muted, .lm-manager time { color: var(--lm-muted) }
+.lm-manager .lm-warning, .lm-manager .lm-danger { color: var(--lm-danger) }
+.lm-manager .lm-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.lm-manager :is(input,button,select) { margin: 0; padding: 0; color: inherit; font: inherit; letter-spacing: normal; border: 0; background: none; text-align: inherit }
+.lm-manager :is(button,summary,select,input[type=checkbox]) { cursor: pointer }
+.lm-manager :disabled { opacity: .6; cursor: not-allowed }
+.lm-manager :focus-visible { outline: 2px solid var(--lm-amber); outline-offset: 2px }
+.lm-manager .lm-button, .lm-manager .lm-selector {
+  display: inline-flex; flex: none; align-items: center; justify-content: center;
+  min-height: var(--lm-control); padding: 4px 12px; gap: 8px; white-space: nowrap;
+  border: 1px solid var(--lm-line); border-radius: 8px; background: var(--lm-paper);
+  font-size: 13px; font-weight: 500; line-height: 1.5;
+}
+.lm-manager .lm-selector { display: block; max-width: 160px; text-overflow: ellipsis; padding-right: 4px; appearance: auto }
+.lm-manager :is(.lm-quiet,.lm-icon,.lm-read) { background: transparent; border-color: transparent }
+.lm-manager .lm-quiet { padding-inline: 8px }
+.lm-manager .lm-icon { width: var(--lm-control); padding: 0; color: var(--lm-muted) }
+.lm-manager :is(.lm-button,.lm-selector):not(:disabled):hover { background: var(--lm-hover); color: var(--lm-ink) }
+.lm-manager .lm-danger:not(:disabled):hover { color: var(--lm-danger); background: color-mix(in srgb, var(--lm-danger) 10%, var(--lm-paper)) }
+.lm-manager .lm-primary { background: var(--lm-amber); color: var(--lm-paper); border-color: transparent; font-weight: 600 }
+.lm-manager .lm-primary:not(:disabled):hover { color: var(--lm-paper); background: color-mix(in srgb,var(--lm-amber) 85%,var(--lm-ink)) }
+.lm-manager svg { display: block; flex: none; width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8 }
+.lm-manager .lm-check { display: flex; align-items: center; min-height: var(--lm-control); gap: 8px; margin: 0; white-space: nowrap; cursor: pointer; font-size: 13px; color: var(--lm-muted) }
+.lm-manager input[type=checkbox] { flex: none; width: 16px; height: 16px; appearance: auto; accent-color: var(--lm-amber) }
+.lm-manager .lm-check:has(:disabled) { cursor: default }
+.lm-manager .lm-panel {
+  display: flex; flex-direction: column; overflow: hidden; width: min(1200px, 100%); height: min(900px, 100%); min-height: 0;
+  background: var(--lm-paper); color: var(--lm-ink); border-radius: 16px;
+  box-shadow: 0 28px 80px #0005; border: 1px solid var(--lm-line);
+}
+.lm-manager { grid-template: minmax(0,1fr)/minmax(0,1fr) }
+.lm-manager :is(.lm-header,.lm-filters,.lm-filter-details,.lm-group,.lm-list-header,.lm-paging,.lm-row,.lm-meta,.lm-row-head,.lm-preview-top,.lm-author,.lm-actions,.lm-batch) {
+  display: flex; align-items: center; gap: 8px;
+}
+.lm-manager .lm-header { padding: 16px var(--lm-edge) 12px; gap: 4px }
+.lm-manager .lm-header h2 { flex: none; font-size: 18px; font-weight: 600; margin-right: 16px }
+.lm-manager .lm-search { flex: 1; display: flex; align-items: center; gap: 8px; max-width: 540px; margin: 0 auto 0 0; padding: 0 12px; border-radius: 8px; color: var(--lm-muted); background: var(--lm-subtle); border: 1px solid transparent }
+.lm-manager .lm-search:focus-within { border-color: var(--lm-amber); box-shadow: 0 0 0 2px var(--lm-selected) }
+.lm-manager .lm-search input { flex: 1; height: 38px; outline: none; color: var(--lm-ink); user-select: text }
+.lm-manager .lm-search input::placeholder { color: var(--lm-muted); opacity: 1 }
+.lm-manager .lm-filters { flex-wrap: wrap; padding: 0 var(--lm-edge) 16px; gap: 12px; border-bottom: 1px solid var(--lm-line); flex-shrink: 0 }
+.lm-manager .lm-filter-details { flex-wrap: wrap; gap: 12px }
+.lm-manager .lm-toggle, .lm-manager .lm-back { display: none }
+.lm-manager .lm-views { display: flex; flex: none; background: var(--lm-subtle); padding: 3px; border-radius: 8px }
+.lm-manager .lm-views .lm-button { min-height: 30px; color: var(--lm-muted); background: transparent; border: 0; border-radius: 6px }
+.lm-manager .lm-views .lm-button[aria-pressed=true] { background: var(--lm-paper); color: var(--lm-amber); font-weight: 600; box-shadow: 0 1px 4px #11121f22 }
+.lm-manager .lm-notice { flex: none; padding: 8px var(--lm-edge); background: var(--lm-subtle); overflow-wrap: anywhere; max-height: 20vh; overflow: auto }
+.lm-manager .lm-layout { display: grid; flex: 1; min-height: 0; grid-template-columns: clamp(300px,35%,420px) minmax(0,1fr); grid-template-rows: minmax(0,1fr) }
+.lm-manager .lm-results, .lm-manager .lm-preview { display: flex; flex-direction: column; min-height: 0 }
+.lm-manager .lm-results { border-right: 1px solid var(--lm-line); background: var(--lm-subtle) }
+.lm-manager :is(.lm-list,.lm-messages,.lm-preview-head,.lm-options,.lm-popover,.lm-properties) { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--lm-line) transparent }
+.lm-manager .lm-list-header { justify-content: space-between; padding: 8px var(--lm-edge); font-size: 12px; color: var(--lm-muted) }
+.lm-manager .lm-list { flex: 1; list-style: none; padding: 0 8px 8px }
+.lm-manager .lm-row { gap: 0; border-radius: 8px; padding-left: 4px }
+.lm-manager .lm-row:hover { background: var(--lm-hover) }
+.lm-manager .lm-row:has([aria-current=true]) { background: var(--lm-selected); box-shadow: inset 3px 0 var(--lm-amber) }
+.lm-manager .lm-row .lm-check { flex: none; justify-content: center; width: 40px; align-self: stretch; padding: 8px; gap: 0 }
+.lm-manager .lm-row .lm-check span { display: none }
+.lm-manager .lm-row .lm-read { flex: 1; display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; padding: 12px 12px 12px 0; text-align: start; font-size: 14px; font-weight: 400 }
+.lm-manager .lm-row .lm-read:not(:disabled):hover { background: transparent }
+.lm-manager .lm-row-head, .lm-manager .lm-meta, .lm-manager .lm-paging { justify-content: space-between }
+.lm-manager :is(.lm-meta,.lm-status,.lm-snippet,.lm-coverage,.lm-paging,.lm-info) { font-size: 12px; color: var(--lm-muted) }
+.lm-manager .lm-status, .lm-manager time { flex: none }
+.lm-manager :is(.lm-highlight,.lm-status:not(.lm-warning)) { color: var(--lm-amber); font-weight: 600 }
+.lm-manager mark { background: color-mix(in srgb,var(--lm-amber) 24%,var(--lm-paper)); color: var(--lm-ink); border-radius: 2px }
+.lm-manager .lm-paging, .lm-manager .lm-coverage { padding: 8px 16px; border-top: 1px solid var(--lm-line) }
+.lm-manager .lm-coverage { overflow: auto; overflow-wrap: anywhere; max-height: 20% }
+.lm-manager .lm-empty { flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px; color: var(--lm-muted); min-height: 120px }
+.lm-manager .lm-preview-head { flex: none; max-height: 50%; padding: 16px var(--lm-edge) 8px; border-bottom: 1px solid var(--lm-line) }
+.lm-manager .lm-preview-top { justify-content: space-between }
+.lm-manager .lm-preview h3 { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.lm-manager .lm-info summary { padding: 4px 2px; display: list-item }
+.lm-manager .lm-properties { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 4px 16px; padding: 12px; background: var(--lm-subtle); border-radius: 8px; user-select: text }
+.lm-manager .lm-properties dd { overflow-wrap: anywhere; color: var(--lm-ink) }
+.lm-manager .lm-actions { flex-wrap: wrap; gap: 0; margin-left: -8px }
+.lm-manager .lm-messages { flex: 1; min-height: 0; padding: 0 var(--lm-edge) 16px; user-select: text }
+.lm-manager .lm-messages:focus-visible { outline-offset: -2px }
+.lm-manager .lm-message { padding: 16px 0; max-width: 48em; margin: auto }
+.lm-manager .lm-message + .lm-message { border-top: 1px solid var(--lm-line) }
+.lm-manager .lm-author { justify-content: space-between; color: var(--lm-amber); margin-bottom: 4px }
+.lm-manager .lm-author button { min-height: 28px; font-size: 12px; color: var(--lm-muted) }
+.lm-manager .lm-message-text { line-height: 1.8; overflow-wrap: anywhere; white-space: pre-wrap }
+.lm-manager .lm-reading { display: grid; justify-items: start; gap: 8px; padding: 16px 0; overflow-wrap: anywhere }
+.lm-manager .lm-image-button { display: flex; max-width: 100%; margin-top: 12px; padding: 0; overflow: hidden; cursor: zoom-in }
+.lm-manager .lm-image { display: block; width: auto; height: auto; max-width: 100%; max-height: 240px; object-fit: contain }
+.lm-manager .lm-enlarged { cursor: zoom-out }
+.lm-manager .lm-enlarged .lm-image { max-height: none }
+.lm-manager .lm-batch { flex-wrap: wrap; flex: none; max-height: 30%; overflow: auto; background: var(--lm-selected); border-top: 1px solid var(--lm-line); padding: 12px var(--lm-edge) }
+.lm-manager .lm-batch .lm-group { margin-left: auto; flex-wrap: wrap }
+.lm-manager .lm-batch .lm-summary { font-weight: 600 }
+.lm-manager .lm-popover { position: fixed; z-index: 1; display: grid; gap: 12px; background: var(--lm-paper); border: 1px solid var(--lm-line); width: min(300px,calc(100vw - 16px)); max-height: min(420px,calc(100vh - 16px)); padding: 16px; box-shadow: 0 12px 32px #11121f33; border-radius: 12px }
+.lm-manager .lm-options { max-height: 36vh }
+.lm-manager .lm-options .lm-check { padding: 4px; white-space: normal; overflow-wrap: anywhere }
+.lm-manager .lm-popover .lm-group { justify-content: flex-end }
+@media (max-width: 1040px), (max-height: 620px) {
+  .lm-manager { --lm-edge: 16px }
+  .lm-manager .lm-header { padding-block: 12px }
+  .lm-manager .lm-filters { gap: 8px; padding-bottom: 12px }
+  .lm-manager .lm-toggle { display: inline-flex }
+  .lm-manager .lm-filter-details { display: none; order: 5; width: 100%; gap: 8px; max-height: 24vh; overflow: auto }
+  .lm-manager .lm-expanded .lm-filter-details { display: flex }
+}
+@media (max-width: 760px) {
+  .lm-manager { padding: 0; --lm-edge: 12px; --lm-control: 38px }
+  .lm-manager .lm-panel { border: none; border-radius: 0; height: 100% }
+  .lm-manager .lm-header { flex-wrap: wrap; padding-top: 8px }
+  .lm-manager .lm-header h2 { margin-right: auto; font-size: 16px }
+  .lm-manager .lm-search { flex: auto; width: 100%; max-width: none; order: 5 }
+  .lm-manager .lm-layout { grid-template-columns: minmax(0,1fr) }
+  .lm-manager .lm-results { border: none }
+  .lm-manager .lm-preview, .lm-manager.lm-detail :is(.lm-results,.lm-search,.lm-filters,.lm-batch) { display: none }
+  .lm-manager.lm-detail .lm-preview { display: flex }
+  .lm-manager .lm-preview-head { padding-top: 4px }
+  .lm-manager .lm-back { display: inline-flex; margin-bottom: 8px }
+  .lm-manager .lm-list-header { padding-inline: 24px }
+  .lm-manager .lm-batch .lm-group { margin-left: 0 }
+  .lm-manager .lm-batch { padding-block: 8px }
+  .lm-manager :is(.lm-batch,.lm-views,.lm-filters) .lm-button { padding-inline: 8px }
+  .lm-manager .lm-filter-details .lm-selector { max-width: 48% }
+}
+@media (max-height: 480px) {
+  .lm-manager { padding: 0; --lm-control: 30px }
+  .lm-manager .lm-header { padding-block: 4px }
+  .lm-manager .lm-list-header, .lm-manager .lm-paging { padding-block: 0 }
+  .lm-manager .lm-filters { padding-bottom: 4px }
+  .lm-manager .lm-batch { padding-block: 4px }
+}
+/* The original skin styles all role=dialog containers, including this backdrop. */
+body[data-dsh-lumina-amber] .lm-manager[role=dialog] { border: 0; box-shadow: none; background: #090b1366 !important }
+.lm-manager .lm-paging button:disabled { background: var(--lm-subtle); color: var(--lm-muted); opacity: 1; border-color: transparent }
+.lm-manager .lm-check:has(:disabled) span { color: var(--lm-muted) }
+.lm-manager .lm-row .lm-read:focus-visible { outline-offset: -2px }
+.lm-manager .lm-list, .lm-manager .lm-messages, .lm-manager .lm-popover, .lm-manager .lm-info { -webkit-app-region: no-drag }
+.lm-manager .lm-row .lm-warning, .lm-manager .lm-coverage.lm-warning { color: var(--lm-danger) }
+.lm-manager .lm-batch .lm-summary { white-space: normal; max-width: 100% }
+@media (pointer:coarse) {
+  .lm-manager { --lm-control: 44px }
+  .lm-manager .lm-author button, .lm-manager .lm-views .lm-button { min-height: 40px }
+}

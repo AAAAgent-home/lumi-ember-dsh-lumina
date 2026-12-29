@@ -73,7 +73,9 @@ t('全部空闲执行：一次批量删除，宿主收到 4 条', async () => {
   const host = createMockHost(allFixtures());
   const plan = planBatchDelete(host, ['session-A', 'session-B']);
   assert.equal(plan.status, 'ready');
-  const res = await executeBatchDelete(host, plan.targets);
+  const remove = installRemoval(host);
+  host.deleteSessions = remove;
+  const res = await executeBatchDelete(host, plan.targets, {confirm: () => true});
   assert.equal(res.status, 'deleted');
   assert.equal(res.deleteCalls, 1);
   assert.equal(res.deletedIds.length, 4);
@@ -126,7 +128,7 @@ t('锁冲突：整批拒绝，如实报告，保留勾选', async () => {
   const host = createMockHost(allFixtures());
   const plan = planBatchDelete(host, ['session-A', 'session-B']);
   host.deleteSessions = async () => { throw new Error('lock conflict: session-A held by another window'); };
-  const res = await executeBatchDelete(host, plan.targets);
+  const res = await executeBatchDelete(host, plan.targets, {confirm: () => true});
   assert.equal(res.status, 'blocked');
   assert.equal(res.deleteCalls, 1, '尝试过一次，不自动续删');
   assert.match(res.error, /lock conflict/);
@@ -137,12 +139,14 @@ t('锁冲突：整批拒绝，如实报告，保留勾选', async () => {
 t('中途失败：宿主不能整批回滚时报告部分成功', async () => {
   const host = createMockHost(allFixtures());
   const plan = planBatchDelete(host, ['session-A', 'session-B']);
+  const remove = installRemoval(host);
   host.deleteSessions = async (ids) => {
     const err = new Error('midway failure: disk error on third delete');
     err.partialIds = ids.slice(0, 2); // 前两条已删，第三条起失败。
+    remove(err.partialIds);
     throw err;
   };
-  const res = await executeBatchDelete(host, plan.targets);
+  const res = await executeBatchDelete(host, plan.targets, {confirm: () => true});
   assert.equal(res.status, 'partial');
   assert.equal(res.deleteCalls, 1);
   assert.equal(res.deletedIds.length, 2, '报告已删除部分');
@@ -155,3 +159,16 @@ after(() => {
   if (failures > 0) throw new Error(`delete: ${failures} test(s) failed`);
   console.log('DELETE=PASS');
 });
+
+// 旧 mock-host 只计数；在这两个用例中提供能回读已删内容的合成清单。
+function installRemoval(host) {
+  const data = new Map(host.sessions.list().map(rec => [rec.id, rec]));
+  host.sessions.list = () => [...data.values()];
+  host.record = id => data.get(id);
+  return ids => {
+    for (const id of ids) {
+      assert.equal(data.delete(id), true);
+      ++host.calls.delete;
+    }
+  };
+}

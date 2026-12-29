@@ -1,0 +1,113 @@
+/* DSH provides the page frame, navigation and scroll container. Keep this subtree self-contained. */
+.lm-settings {
+  --lm-set-paper:var(--lumina-paper,var(--dsw-alias-bg-layer-2,#fafdff));
+  --lm-set-ink:var(--lumina-ink,var(--dsw-alias-label-primary,#222435));
+  --lm-set-muted:var(--lumina-muted,var(--dsw-alias-label-secondary,#494e62));
+  --lm-set-border:var(--lumina-border,var(--dsw-alias-border-l2,#d3dee4));
+  --lm-set-accent:var(--lumina-accent,var(--dsw-alias-state-business-primary,#3158be));
+  --lm-set-danger:var(--lumina-danger,var(--dsw-alias-state-error-primary,#a4262c));
+  --lm-set-wash:color-mix(in srgb,var(--lm-set-ink) 5%,transparent);
+  --lm-set-selected:color-mix(in srgb,var(--lm-set-accent) 10%,var(--lm-set-paper));
+  --lm-set-contrast:var(--lumina-paper,var(--dsw-alias-label-primary-inverted,#fff));
+  --lm-set-line:1px solid var(--lm-set-border);
+  display:flex; flex-direction:column; container-type:inline-size; width:100%; gap:24px; padding:8px 0 20px;
+  color:var(--lm-set-ink); font:13px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;
+  overflow-wrap:anywhere; text-align:left; color-scheme:light; -webkit-app-region:no-drag;
+}
+body:is([data-ds-dark-theme],[data-lumina-theme=dark]) .lm-settings, html[data-theme=dark] .lm-settings {
+  color-scheme:dark;
+  --lm-set-paper:var(--lumina-paper,var(--dsw-alias-bg-layer-2,#11121f));
+  --lm-set-ink:var(--lumina-ink,var(--dsw-alias-label-primary,#f6fbfd));
+  --lm-set-muted:var(--lumina-muted,var(--dsw-alias-label-secondary,#b1c0c8));
+  --lm-set-border:var(--lumina-border,var(--dsw-alias-border-l2,#35394c));
+  --lm-set-accent:var(--lumina-accent,var(--dsw-alias-state-business-primary,#aac3ff));
+  --lm-set-danger:var(--lumina-danger,var(--dsw-alias-state-error-primary,#ffb4ab));
+  --lm-set-contrast:var(--lumina-paper,var(--dsw-alias-label-primary-inverted,#11121f));
+}
+body[data-lumina-theme=light] .lm-settings { color-scheme:light }
+.lm-settings, .lm-settings * { box-sizing:border-box; min-width:0 }
+.lm-settings :is(h2,h3,p,form,button,select,input) { margin:0; padding:0; font:inherit; color:inherit }
+.lm-settings :is(button,select,input) { border:0; background:none; letter-spacing:inherit; max-width:100% }
+.lm-settings :is(button,select) { cursor:pointer }
+.lm-settings :is(button,select):is(:disabled,[aria-disabled=true]) { cursor:default; opacity:.56 }
+.lm-settings :is(button,select,input):focus-visible { outline:2px solid var(--lm-set-accent); outline-offset:2px }
+.lm-settings h2 { font-size:18px; line-height:28px; font-weight:600 }
+.lm-settings h3 { font-size:14px; line-height:22px; font-weight:600 }
+.lm-settings strong { font-weight:600 }
+.lm-settings .lm-set-muted { color:var(--lm-set-muted); font-size:12px; line-height:19px }
+.lm-settings .lm-set-error, .lm-settings .lm-set-danger { color:var(--lm-set-danger) }
+.lm-settings .lm-set-feedback { color:var(--lm-set-accent) }
+.lm-settings .lm-set-group, .lm-settings .lm-set-editor, .lm-settings .lm-set-presets { display:flex; flex-direction:column; gap:10px }
+.lm-settings .lm-set-heading, .lm-settings .lm-set-row, .lm-settings .lm-set-pick, .lm-settings .lm-set-active {
+  display:flex; align-items:center; gap:10px; justify-content:space-between;
+}
+.lm-settings .lm-set-heading { flex-wrap:wrap; gap:4px 12px }
+.lm-settings .lm-set-active { color:var(--lm-set-muted); gap:8px; font-size:12px }
+.lm-settings .lm-set-active strong { padding:1px 6px; border-radius:4px; color:var(--lm-set-accent); background:var(--lm-set-selected); flex:none }
+.lm-settings .lm-set-pane {
+  background:var(--dsw-alias-settings-card-fill,var(--lm-set-wash));
+  border:1px solid var(--lumina-border,var(--dsw-alias-settings-card-stroke,var(--lm-set-border)));
+  border-radius:var(--dsw-radius-xl,12px); padding:0 16px;
+}
+.lm-settings .lm-set-presets { padding-block:14px }
+.lm-settings :is(select,input[type=text]) { background:var(--lm-set-paper); border:var(--lm-set-line); border-radius:8px; padding:6px 10px; min-height:34px; width:100%; text-overflow:ellipsis }
+.lm-settings select { flex:1 }
+.lm-settings input[type=text] { user-select:text }
+.lm-settings .lm-set-actions, .lm-settings .lm-set-need { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px }
+.lm-settings .lm-set-button {
+  min-height:30px; border-radius:7px; padding:5px 10px; font-weight:500; background:var(--lm-set-wash);
+}
+.lm-settings .lm-set-button:not(:disabled):hover { background:color-mix(in srgb,var(--lm-set-ink) 11%,transparent) }
+.lm-settings .lm-set-primary { min-height:34px; padding-inline:14px; background:var(--lm-set-accent); color:var(--lm-set-contrast); font-weight:600 }
+.lm-settings .lm-set-primary:not(:disabled):hover { background:color-mix(in srgb,var(--lm-set-accent) 80%,var(--lm-set-ink)) }
+.lm-settings .lm-set-primary:disabled { color:var(--lm-set-muted); background:var(--lm-set-wash); opacity:1 }
+.lm-settings .lm-set-link { font-size:12px; padding:1px 6px; min-height:24px; background:none; color:var(--lm-set-accent) }
+.lm-settings .lm-set-need { font-size:12px; color:var(--lm-set-muted); gap:2px }
+.lm-settings .lm-set-destroy { background:var(--lm-set-danger) }
+.lm-settings .lm-set-destroy:not(:disabled):hover { background:color-mix(in srgb,var(--lm-set-danger) 80%,var(--lm-set-ink)) }
+.lm-settings .lm-set-diff { display:grid; gap:4px }
+.lm-settings .lm-set-diff p { display:flex; gap:12px; align-items:baseline }
+.lm-settings .lm-set-diff strong { color:var(--lm-set-accent); flex:none; font-size:12px }
+.lm-settings .lm-set-editor { border-top:var(--lm-set-line); padding-top:12px }
+.lm-settings .lm-set-editor .lm-set-actions { justify-content:flex-end }
+.lm-settings .lm-set-row { padding:12px 0; scroll-margin-block:16px }
+.lm-settings .lm-set-row + .lm-set-row { border-top:var(--lm-set-line) }
+.lm-settings .lm-set-caption { display:flex; flex-direction:column; gap:2px }
+.lm-settings .lm-set-caption strong { font-size:14px }
+.lm-settings .lm-set-toggle { display:grid; place-items:center; flex:none; width:40px; min-height:32px; border-radius:8px }
+.lm-settings .lm-set-track {
+  box-sizing:border-box; width:34px; height:20px; border-radius:12px; padding:3px;
+  background:color-mix(in srgb,var(--lm-set-ink) 26%,var(--lm-set-paper));
+}
+.lm-settings .lm-set-track i { display:block; height:14px; width:14px; border-radius:50%; background:var(--lm-set-paper) }
+.lm-settings .lm-set-toggle[aria-checked=true] .lm-set-track { background:var(--lm-set-accent) }
+.lm-settings .lm-set-toggle[aria-checked=true] i { transform:translateX(14px); background:var(--lm-set-contrast) }
+.lm-settings .lm-set-toggle:hover .lm-set-track { box-shadow:0 0 0 3px var(--lm-set-wash) }
+.lm-settings .lm-set-row[data-lm-target] .lm-set-caption strong { color:var(--lm-set-accent) }
+.lm-settings .lm-set-segments { flex:none; display:flex; padding:3px; gap:2px; border-radius:9px; background:var(--lm-set-wash) }
+.lm-settings .lm-set-segments label { display:flex; position:relative; cursor:pointer }
+.lm-settings .lm-set-segments input { position:absolute; opacity:0; width:1px; height:1px }
+.lm-settings .lm-set-segments span { display:grid; place-items:center; padding:5px 10px; border-radius:7px; color:var(--lm-set-muted) }
+.lm-settings .lm-set-segments input:checked + span { background:var(--lm-set-paper); color:var(--lm-set-accent); font-weight:600; box-shadow:0 1px 3px #171d2f1a }
+.lm-settings .lm-set-segments input:focus-visible + span { outline:2px solid var(--lm-set-accent); outline-offset:-1px }
+.lm-settings .lm-set-links { align-items:stretch; flex-direction:column }
+@container (max-width:420px) {
+  .lm-settings .lm-set-pane { padding-inline:12px }
+  .lm-settings .lm-set-motion { flex-direction:column; align-items:stretch }
+  .lm-settings .lm-set-segments label { flex:1 }
+  .lm-settings .lm-set-segments span { width:100%; padding-inline:4px }
+  .lm-settings .lm-set-actions { gap:6px }
+  .lm-settings .lm-set-diff p { gap:8px }
+}
+@container (max-width:300px) {
+  .lm-settings .lm-set-pick { flex-direction:column; align-items:stretch }
+  .lm-settings .lm-set-presets .lm-set-button { flex:1 1 auto }
+}
+@media (pointer:coarse) {
+  .lm-settings .lm-set-button, .lm-settings .lm-set-toggle, .lm-settings .lm-set-segments span { min-height:40px }
+}
+@media (forced-colors:active) {
+  .lm-settings .lm-set-track, .lm-settings .lm-set-button, .lm-settings .lm-set-segments span { border:1px solid ButtonText }
+  .lm-settings .lm-set-track i { background:ButtonText !important; width:12px; height:12px }
+  .lm-settings .lm-set-segments input:checked + span { outline:2px solid Highlight }
+}

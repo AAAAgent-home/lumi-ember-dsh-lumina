@@ -4,7 +4,7 @@
   "nameEn": "LuminaEmber · Amber Circuit",
   "author": "Lumi-Ember / Codex",
   "tagline": "银灰长发，浅琥珀微光",
-  "description": "独立启停与设置、银灰琥珀玻璃界面、静态背景占位、归档内容查看与安全删除维护",
+  "description": "会话管理、搜索、分区、工作树与可独立开关的琥珀回路外观",
   "tags": [
     "lumina",
     "silver",
@@ -12,17 +12,13 @@
   ],
   "accent": "#b38342",
   "bodyAttr": "data-dsh-lumina-amber",
-  "dshCompatibility": ">=0.2.2-rc.3 <0.3.0",
-  "package": "@local/dsh-client-ui-skin-lumina-amber",
+  "dshCompatibility": "0.4.0-rc.1",
+  "package": "@lumi-ember/dsh-lumina",
   "wiring": {
-    "id": "ui-skin-lumina-amber",
+    "id": "lumina-desktop-suite",
     "bundleWired": true
-  },
-  "preview": {
-    "light": "preview/v08-light.png",
-    "dark": "preview/v08-dark.png"
   },
   "desktopIcon": "assets/lumina.ico",
   "order": 30,
-  "version": "0.8.0-dev.1"
+  "version": "0.0.1"
 }

@@ -1,0 +1,28 @@
+/* Organize forms inherit the default native .lm-dialog layout and its focus indicators. */
+.lm-dialog [data-lm-organize] [hidden] { display:none !important }
+.lm-dialog [data-lm-organize] > * { min-width:0; overflow-wrap:anywhere }
+.lm-dialog:has(> [data-lm-organize]) .lm-dialog-head p { white-space:pre-line; max-height:26dvh; overflow:auto }
+.lm-dialog .lm-org-target { display:grid; gap:3px; padding:11px 14px; border-radius:10px; background:var(--lm-soft) }
+.lm-dialog .lm-org-target strong { font-size:14px; font-weight:600 }
+.lm-dialog .lm-org-target code { color:var(--lm-dim); font:12px/1.5 Consolas,monospace; background:none; user-select:text }
+.lm-dialog .lm-org-list { padding:0; border-bottom:1px solid var(--lm-br) }
+.lm-dialog .lm-org-list summary { color:var(--lm-tone); font-weight:550; padding-block:5px 9px; cursor:pointer }
+.lm-dialog .lm-org-list summary:focus-visible { outline:2px solid var(--lm-tone); outline-offset:2px }
+.lm-dialog .lm-org-list .lm-review { max-height:min(24dvh,208px); overflow:auto }
+.lm-dialog .lm-org-list .lm-review li:last-child { border:0 }
+.lm-dialog .lm-org-meta { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px 16px; margin:0; font-size:13px }
+.lm-dialog .lm-org-meta dt { color:var(--lm-dim) }
+.lm-dialog .lm-org-meta dd { margin:0; user-select:text }
+.lm-dialog .lm-org-entry { display:flex; gap:8px }
+.lm-dialog .lm-org-entry input { flex:1; user-select:text }
+.lm-dialog .lm-org-chips { display:flex; flex-wrap:wrap; align-items:center; gap:6px; max-height:156px; overflow:auto; padding:4px; margin:-4px }
+.lm-dialog .lm-org-chip { display:inline-block; padding:4px 10px; min-height:30px; font-size:13px; overflow-wrap:anywhere }
+.lm-dialog .lm-org-chip.lm-org-picked { color:var(--lm-tone); border-color:transparent; background:color-mix(in srgb,var(--lm-tone) 12%,var(--lm-page)) }
+.lm-dialog .lm-org-chip.lm-org-picked:hover { border-color:var(--lm-tone) }
+.lm-dialog [data-lm-organize] select { text-overflow:ellipsis; width:100% }
+.lm-dialog [data-lm-organize] .lm-dialog-check span { min-width:0; overflow-wrap:anywhere }
+@media(max-width:400px) {
+  .lm-dialog .lm-org-meta { grid-template-columns:minmax(0,1fr); gap:2px }
+  .lm-dialog .lm-org-meta dd:not(:last-child) { margin-bottom:6px }
+}
+@media(pointer:coarse) { .lm-dialog .lm-org-chip { min-height:38px } }

@@ -1,74 +1,54 @@
-// 流眄 DSH 综合增强套件 · 会话检索（任务书 02）
-// 纯函数：消费普通会话记录（会话字段 + events 数组），主机无关。
-// 默认只按 标题/用户消息/助手回复/标签 匹配；工具调用与结果仅在
-// includeTools=true 时计入。按会话 ID 去重（保留首次出现）。
+// 按会话归属确定候选后执行字面匹配。搜索和复制使用同一套用户输入来源判定。
+import { normalizeSession, visibleMessages } from './model.js';
+import { isConversationEvent } from './copy.js';
 
-import { normalizeSession, parseEvents } from './model.js';
-
-const MATCH_FIELDS = ['title', 'user', 'assistant', 'tags', 'tool'];
-
-function contains(haystack, needle, caseInsensitive) {
-  const text = typeof haystack === 'string' ? haystack : '';
-  if (!text) return false;
-  return caseInsensitive
-    ? text.toLowerCase().includes(needle)
-    : text.includes(needle);
+function* toolText(events) {
+  for (const event of events) {
+    const data = event?.data;
+    if (!data) continue;
+    if (event.type === 'tool/call') {
+      yield data.name ?? data.toolName;
+      yield data.arguments;
+    } else if (event.type === 'tool/result') {
+      yield data.text ?? data.result;
+      if (Array.isArray(data.message?.content)) {
+        for (const part of data.message.content) if (part?.type === 'text') yield part.text;
+      }
+      yield data.error?.code;
+      yield data.error?.reason;
+    }
+  }
 }
 
-/**
- * 检索会话记录。
- * @param {Array} records 会话记录数组（夹具或宿主适配层数据）。
- * @param {string} query 关键词；空关键词视为不过滤，返回全部（去重后）。
- * @param {object} options
- *   includeTools: 工具调用/结果是否计入检索（默认 false）。
- *   caseInsensitive: 大小写不敏感（默认 true）。
- * @returns {Array<{session: object, matchedFields: Record<string, boolean>}>}
- *   session 为 normalizeSession 结果；matchedFields 五个字段分别可验证。
- */
 export function searchSessions(records, query, options = {}) {
-  const includeTools = options.includeTools === true;
-  const caseInsensitive = options.caseInsensitive !== false;
-  const rawQuery = typeof query === 'string' ? query.trim() : '';
-  const q = caseInsensitive ? rawQuery.toLowerCase() : rawQuery;
-  const list = Array.isArray(records) ? records : [];
-
-  const results = [];
-  const seen = new Set();
-
-  for (const raw of list) {
-    if (!raw || typeof raw !== 'object') continue; // 缺失/非对象记录不崩溃
+  const fold = options.caseInsensitive === false ? value => value : value => value.toLowerCase();
+  const needle = fold(typeof query === 'string' ? query.trim() : '');
+  const results = [], seen = new Set();
+  for (const raw of Array.isArray(records) ? records : []) {
+    if (!raw || typeof raw !== 'object') continue;
     const session = normalizeSession(raw);
-    if (!session.id) continue; // 无 ID 的记录不参与检索
-    if (seen.has(session.id)) continue; // 按会话 ID 去重，保留首次出现
+    if (!session.id || seen.has(session.id)) continue;
     seen.add(session.id);
-
-    const parsed = parseEvents(Array.isArray(raw.events) ? raw.events : []);
-    const userText = parsed.messages.filter(m => m.role === 'user').map(m => m.text).join('\n');
-    const assistantText = parsed.messages.filter(m => m.role === 'assistant').map(m => m.text).join('\n');
-    const toolText = parsed.toolEvents.map(t => t.text ?? '').join('\n');
-
-    const haystack = {
-      title: session.title,
-      user: userText,
-      assistant: assistantText,
-      tags: session.tags.join('\n'),
-      tool: includeTools ? toolText : '', // 未开启时工具输出不计入
-    };
-
-    const matchedFields = Object.create(null);
-    let any = false;
-    if (q === '') {
-      for (const field of MATCH_FIELDS) matchedFields[field] = false;
-    } else {
-      for (const field of MATCH_FIELDS) {
-        matchedFields[field] = contains(haystack[field], q, caseInsensitive);
-        if (matchedFields[field]) any = true;
-      }
-      if (!any) continue;
+    const matchedFields = {title: false, user: false, assistant: false, tags: false, tool: false};
+    let snippet = '';
+    function match(field, text) {
+      if (matchedFields[field] || typeof text !== 'string') return;
+      const start = fold(text).indexOf(needle);
+      if (start < 0) return;
+      matchedFields[field] = true;
+      if (snippet) return;
+      const from = Math.max(0, start - 36), to = Math.min(text.length, start + 112);
+      snippet = (from > 0 ? '…' : '') + text.slice(from, to).replace(/\s+/gu, ' ') + (to < text.length ? '…' : '');
     }
-
-    results.push({ session, matchedFields });
+    if (needle) {
+      const events = Array.isArray(raw.events) ? raw.events : [];
+      match('title', session.title);
+      for (const tag of session.tags) match('tags', tag);
+      for (const msg of visibleMessages(events.filter(isConversationEvent))) match(msg.role, msg.text);
+      if (options.includeTools === true) for (const text of toolText(events)) match('tool', text);
+      if (!Object.values(matchedFields).some(Boolean)) continue;
+    }
+    results.push({session, matchedFields, snippet});
   }
-
   return results;
 }

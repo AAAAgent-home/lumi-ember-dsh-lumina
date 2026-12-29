@@ -1,0 +1,603 @@
+/* Preserve host interaction and typography when amber is disabled. */
+.lm-launch,.lm-launch:focus{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;border:0;inline-size:30px;block-size:30px;padding:0;background:transparent;color:var(--dsw-alias-label-secondary,CanvasText);font:inherit;border-radius:8px;cursor:pointer;-webkit-app-region:no-drag}
+.lm-launch:hover,.lm-launch:focus-visible{background:var(--dsw-alias-interactive-bg-hover,color-mix(in srgb,currentColor 10%,transparent));color:var(--lumina-ink,CanvasText)}
+.lm-launch:focus-visible{outline:2px solid var(--lumina-accent,Highlight);outline-offset:1px}
+.lm-toast-status{position:fixed;z-index:2147483000;inset:auto 50% 32px auto;transform:translateX(50%);padding:12px 16px;background:var(--lumina-paper,Canvas);color:var(--lumina-ink,CanvasText);border:1px solid var(--lumina-border,ButtonBorder);box-shadow:0 6px 24px #0002;border-radius:12px;max-width:min(90vw,540px);overflow-wrap:anywhere;font:14px/1.55 'Segoe UI','Microsoft YaHei',sans-serif;pointer-events:none}
+/* The list and the transcript lead. Context and search coverage support them.
+   One solid opener. The owner-confirmed destructive action remains tertiary here. */
+.lm-manager {
+  --lm-paper: var(--lumina-paper, #fafdff);
+  --lm-ink: var(--lumina-ink, #222435);
+  --lm-muted: var(--lumina-muted, #494e62);
+  --lm-line: var(--lumina-border, #d3dee4);
+  --lm-amber: var(--lumina-accent, #895027);
+  --lm-danger: var(--lumina-danger, #a4262c);
+  --lm-subtle: color-mix(in srgb, var(--lm-ink) 4%, var(--lm-paper));
+  --lm-hover: color-mix(in srgb, var(--lm-ink) 8%, var(--lm-paper));
+  --lm-selected: color-mix(in srgb, var(--lm-amber) 11%, var(--lm-paper));
+  --lm-control: 34px;
+  --lm-edge: 24px;
+  position: fixed; inset: 0; z-index: 2200; isolation: isolate;
+  display: grid; place-items: center; color-scheme: light;
+  padding: var(--lm-edge); background: #090b1366 !important;
+  backdrop-filter: blur(4px); color: var(--lm-ink); accent-color: var(--lm-amber);
+  font: 14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;
+  font-variant-numeric: tabular-nums; text-align: left; letter-spacing: normal;
+  -webkit-app-region: no-drag;
+}
+body:is([data-ds-dark-theme],[data-lumina-theme=dark]) .lm-manager,
+html[data-theme=dark] .lm-manager {
+  color-scheme: dark;
+  --lm-paper: var(--lumina-paper, #11121f);
+  --lm-ink: var(--lumina-ink, #f6fbfd);
+  --lm-muted: var(--lumina-muted, #b1c0c8);
+  --lm-line: var(--lumina-border, #35394c);
+  --lm-amber: var(--lumina-accent, #e4d08b);
+  --lm-danger: var(--lumina-danger, #ffb4ab);
+}
+body[data-lumina-theme=light] .lm-manager { color-scheme: light }
+.lm-manager, .lm-manager * { box-sizing: border-box; min-width: 0 }
+.lm-manager [hidden] { display: none !important }
+.lm-manager :is(h2,h3,p,ul,li,dl,dt,dd) { margin: 0; padding: 0; color: inherit; font: inherit }
+.lm-manager strong { font-weight: 600 }
+.lm-manager .lm-muted, .lm-manager time { color: var(--lm-muted) }
+.lm-manager .lm-warning, .lm-manager .lm-danger { color: var(--lm-danger) }
+.lm-manager .lm-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.lm-manager :is(input,button,select) { margin: 0; padding: 0; color: inherit; font: inherit; letter-spacing: normal; border: 0; background: none; text-align: inherit }
+.lm-manager :is(button,summary,select,input[type=checkbox]) { cursor: pointer }
+.lm-manager :disabled { opacity: .6; cursor: not-allowed }
+.lm-manager :focus-visible { outline: 2px solid var(--lm-amber); outline-offset: 2px }
+.lm-manager .lm-button, .lm-manager .lm-selector {
+  display: inline-flex; flex: none; align-items: center; justify-content: center;
+  min-height: var(--lm-control); padding: 4px 12px; gap: 8px; white-space: nowrap;
+  border: 1px solid var(--lm-line); border-radius: 8px; background: var(--lm-paper);
+  font-size: 13px; font-weight: 500; line-height: 1.5;
+}
+.lm-manager .lm-selector { display: block; max-width: 160px; text-overflow: ellipsis; padding-right: 4px; appearance: auto }
+.lm-manager :is(.lm-quiet,.lm-icon,.lm-read) { background: transparent; border-color: transparent }
+.lm-manager .lm-quiet { padding-inline: 8px }
+.lm-manager .lm-icon { width: var(--lm-control); padding: 0; color: var(--lm-muted) }
+.lm-manager :is(.lm-button,.lm-selector):not(:disabled):hover { background: var(--lm-hover); color: var(--lm-ink) }
+.lm-manager .lm-danger:not(:disabled):hover { color: var(--lm-danger); background: color-mix(in srgb, var(--lm-danger) 10%, var(--lm-paper)) }
+.lm-manager .lm-primary { background: var(--lm-amber); color: var(--lm-paper); border-color: transparent; font-weight: 600 }
+.lm-manager .lm-primary:not(:disabled):hover { color: var(--lm-paper); background: color-mix(in srgb,var(--lm-amber) 85%,var(--lm-ink)) }
+.lm-manager svg { display: block; flex: none; width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8 }
+.lm-manager .lm-check { display: flex; align-items: center; min-height: var(--lm-control); gap: 8px; margin: 0; white-space: nowrap; cursor: pointer; font-size: 13px; color: var(--lm-muted) }
+.lm-manager input[type=checkbox] { flex: none; width: 16px; height: 16px; appearance: auto; accent-color: var(--lm-amber) }
+.lm-manager .lm-check:has(:disabled) { cursor: default }
+.lm-manager .lm-panel {
+  display: flex; flex-direction: column; overflow: hidden; width: min(1200px, 100%); height: min(900px, 100%); min-height: 0;
+  background: var(--lm-paper); color: var(--lm-ink); border-radius: 16px;
+  box-shadow: 0 28px 80px #0005; border: 1px solid var(--lm-line);
+}
+.lm-manager { grid-template: minmax(0,1fr)/minmax(0,1fr) }
+.lm-manager :is(.lm-header,.lm-filters,.lm-filter-details,.lm-group,.lm-list-header,.lm-paging,.lm-row,.lm-meta,.lm-row-head,.lm-preview-top,.lm-author,.lm-actions,.lm-batch) {
+  display: flex; align-items: center; gap: 8px;
+}
+.lm-manager .lm-header { padding: 16px var(--lm-edge) 12px; gap: 4px }
+.lm-manager .lm-header h2 { flex: none; font-size: 18px; font-weight: 600; margin-right: 16px }
+.lm-manager .lm-search { flex: 1; display: flex; align-items: center; gap: 8px; max-width: 540px; margin: 0 auto 0 0; padding: 0 12px; border-radius: 8px; color: var(--lm-muted); background: var(--lm-subtle); border: 1px solid transparent }
+.lm-manager .lm-search:focus-within { border-color: var(--lm-amber); box-shadow: 0 0 0 2px var(--lm-selected) }
+.lm-manager .lm-search input { flex: 1; height: 38px; outline: none; color: var(--lm-ink); user-select: text }
+.lm-manager .lm-search input::placeholder { color: var(--lm-muted); opacity: 1 }
+.lm-manager .lm-filters { flex-wrap: wrap; padding: 0 var(--lm-edge) 16px; gap: 12px; border-bottom: 1px solid var(--lm-line); flex-shrink: 0 }
+.lm-manager .lm-filter-details { flex-wrap: wrap; gap: 12px }
+.lm-manager .lm-toggle, .lm-manager .lm-back { display: none }
+.lm-manager .lm-views { display: flex; flex: none; background: var(--lm-subtle); padding: 3px; border-radius: 8px }
+.lm-manager .lm-views .lm-button { min-height: 30px; color: var(--lm-muted); background: transparent; border: 0; border-radius: 6px }
+.lm-manager .lm-views .lm-button[aria-pressed=true] { background: var(--lm-paper); color: var(--lm-amber); font-weight: 600; box-shadow: 0 1px 4px #11121f22 }
+.lm-manager .lm-notice { flex: none; padding: 8px var(--lm-edge); background: var(--lm-subtle); overflow-wrap: anywhere; max-height: 20vh; overflow: auto }
+.lm-manager .lm-layout { display: grid; flex: 1; min-height: 0; grid-template-columns: clamp(300px,35%,420px) minmax(0,1fr); grid-template-rows: minmax(0,1fr) }
+.lm-manager .lm-results, .lm-manager .lm-preview { display: flex; flex-direction: column; min-height: 0 }
+.lm-manager .lm-results { border-right: 1px solid var(--lm-line); background: var(--lm-subtle) }
+.lm-manager :is(.lm-list,.lm-messages,.lm-preview-head,.lm-options,.lm-popover,.lm-properties) { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--lm-line) transparent }
+.lm-manager .lm-list-header { justify-content: space-between; padding: 8px var(--lm-edge); font-size: 12px; color: var(--lm-muted) }
+.lm-manager .lm-list { flex: 1; list-style: none; padding: 0 8px 8px }
+.lm-manager .lm-row { gap: 0; border-radius: 8px; padding-left: 4px }
+.lm-manager .lm-row:hover { background: var(--lm-hover) }
+.lm-manager .lm-row:has([aria-current=true]) { background: var(--lm-selected); box-shadow: inset 3px 0 var(--lm-amber) }
+.lm-manager .lm-row .lm-check { flex: none; justify-content: center; width: 40px; align-self: stretch; padding: 8px; gap: 0 }
+.lm-manager .lm-row .lm-check span { display: none }
+.lm-manager .lm-row .lm-read { flex: 1; display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; padding: 12px 12px 12px 0; text-align: start; font-size: 14px; font-weight: 400 }
+.lm-manager .lm-row .lm-read:not(:disabled):hover { background: transparent }
+.lm-manager .lm-row-head, .lm-manager .lm-meta, .lm-manager .lm-paging { justify-content: space-between }
+.lm-manager :is(.lm-meta,.lm-status,.lm-snippet,.lm-coverage,.lm-paging,.lm-info) { font-size: 12px; color: var(--lm-muted) }
+.lm-manager .lm-status, .lm-manager time { flex: none }
+.lm-manager :is(.lm-highlight,.lm-status:not(.lm-warning)) { color: var(--lm-amber); font-weight: 600 }
+.lm-manager mark { background: color-mix(in srgb,var(--lm-amber) 24%,var(--lm-paper)); color: var(--lm-ink); border-radius: 2px }
+.lm-manager .lm-paging, .lm-manager .lm-coverage { padding: 8px 16px; border-top: 1px solid var(--lm-line) }
+.lm-manager .lm-coverage { overflow: auto; overflow-wrap: anywhere; max-height: 20% }
+.lm-manager .lm-empty { flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px; color: var(--lm-muted); min-height: 120px }
+.lm-manager .lm-preview-head { flex: none; max-height: 50%; padding: 16px var(--lm-edge) 8px; border-bottom: 1px solid var(--lm-line) }
+.lm-manager .lm-preview-top { justify-content: space-between }
+.lm-manager .lm-preview h3 { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.lm-manager .lm-info summary { padding: 4px 2px; display: list-item }
+.lm-manager .lm-properties { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 4px 16px; padding: 12px; background: var(--lm-subtle); border-radius: 8px; user-select: text }
+.lm-manager .lm-properties dd { overflow-wrap: anywhere; color: var(--lm-ink) }
+.lm-manager .lm-actions { flex-wrap: wrap; gap: 0; margin-left: -8px }
+.lm-manager .lm-messages { flex: 1; min-height: 0; padding: 0 var(--lm-edge) 16px; user-select: text }
+.lm-manager .lm-messages:focus-visible { outline-offset: -2px }
+.lm-manager .lm-message { padding: 16px 0; max-width: 48em; margin: auto }
+.lm-manager .lm-message + .lm-message { border-top: 1px solid var(--lm-line) }
+.lm-manager .lm-author { justify-content: space-between; color: var(--lm-amber); margin-bottom: 4px }
+.lm-manager .lm-author button { min-height: 28px; font-size: 12px; color: var(--lm-muted) }
+.lm-manager .lm-message-text { line-height: 1.8; overflow-wrap: anywhere; white-space: pre-wrap }
+.lm-manager .lm-reading { display: grid; justify-items: start; gap: 8px; padding: 16px 0; overflow-wrap: anywhere }
+.lm-manager .lm-image-button { display: flex; max-width: 100%; margin-top: 12px; padding: 0; overflow: hidden; cursor: zoom-in }
+.lm-manager .lm-image { display: block; width: auto; height: auto; max-width: 100%; max-height: 240px; object-fit: contain }
+.lm-manager .lm-enlarged { cursor: zoom-out }
+.lm-manager .lm-enlarged .lm-image { max-height: none }
+.lm-manager .lm-batch { flex-wrap: wrap; flex: none; max-height: 30%; overflow: auto; background: var(--lm-selected); border-top: 1px solid var(--lm-line); padding: 12px var(--lm-edge) }
+.lm-manager .lm-batch .lm-group { margin-left: auto; flex-wrap: wrap }
+.lm-manager .lm-batch .lm-summary { font-weight: 600 }
+.lm-manager .lm-popover { position: fixed; z-index: 1; display: grid; gap: 12px; background: var(--lm-paper); border: 1px solid var(--lm-line); width: min(300px,calc(100vw - 16px)); max-height: min(420px,calc(100vh - 16px)); padding: 16px; box-shadow: 0 12px 32px #11121f33; border-radius: 12px }
+.lm-manager .lm-options { max-height: 36vh }
+.lm-manager .lm-options .lm-check { padding: 4px; white-space: normal; overflow-wrap: anywhere }
+.lm-manager .lm-popover .lm-group { justify-content: flex-end }
+@media (max-width: 1040px), (max-height: 620px) {
+  .lm-manager { --lm-edge: 16px }
+  .lm-manager .lm-header { padding-block: 12px }
+  .lm-manager .lm-filters { gap: 8px; padding-bottom: 12px }
+  .lm-manager .lm-toggle { display: inline-flex }
+  .lm-manager .lm-filter-details { display: none; order: 5; width: 100%; gap: 8px; max-height: 24vh; overflow: auto }
+  .lm-manager .lm-expanded .lm-filter-details { display: flex }
+}
+@media (max-width: 760px) {
+  .lm-manager { padding: 0; --lm-edge: 12px; --lm-control: 38px }
+  .lm-manager .lm-panel { border: none; border-radius: 0; height: 100% }
+  .lm-manager .lm-header { flex-wrap: wrap; padding-top: 8px }
+  .lm-manager .lm-header h2 { margin-right: auto; font-size: 16px }
+  .lm-manager .lm-search { flex: auto; width: 100%; max-width: none; order: 5 }
+  .lm-manager .lm-layout { grid-template-columns: minmax(0,1fr) }
+  .lm-manager .lm-results { border: none }
+  .lm-manager .lm-preview, .lm-manager.lm-detail :is(.lm-results,.lm-search,.lm-filters,.lm-batch) { display: none }
+  .lm-manager.lm-detail .lm-preview { display: flex }
+  .lm-manager .lm-preview-head { padding-top: 4px }
+  .lm-manager .lm-back { display: inline-flex; margin-bottom: 8px }
+  .lm-manager .lm-list-header { padding-inline: 24px }
+  .lm-manager .lm-batch .lm-group { margin-left: 0 }
+  .lm-manager .lm-batch { padding-block: 8px }
+  .lm-manager :is(.lm-batch,.lm-views,.lm-filters) .lm-button { padding-inline: 8px }
+  .lm-manager .lm-filter-details .lm-selector { max-width: 48% }
+}
+@media (max-height: 480px) {
+  .lm-manager { padding: 0; --lm-control: 30px }
+  .lm-manager .lm-header { padding-block: 4px }
+  .lm-manager .lm-list-header, .lm-manager .lm-paging { padding-block: 0 }
+  .lm-manager .lm-filters { padding-bottom: 4px }
+  .lm-manager .lm-batch { padding-block: 4px }
+}
+/* The original skin styles all role=dialog containers, including this backdrop. */
+body[data-dsh-lumina-amber] .lm-manager[role=dialog] { border: 0; box-shadow: none; background: #090b1366 !important }
+.lm-manager .lm-paging button:disabled { background: var(--lm-subtle); color: var(--lm-muted); opacity: 1; border-color: transparent }
+.lm-manager .lm-check:has(:disabled) span { color: var(--lm-muted) }
+.lm-manager .lm-row .lm-read:focus-visible { outline-offset: -2px }
+.lm-manager .lm-list, .lm-manager .lm-messages, .lm-manager .lm-popover, .lm-manager .lm-info { -webkit-app-region: no-drag }
+.lm-manager .lm-row .lm-warning, .lm-manager .lm-coverage.lm-warning { color: var(--lm-danger) }
+.lm-manager .lm-batch .lm-summary { white-space: normal; max-width: 100% }
+@media (pointer:coarse) {
+  .lm-manager { --lm-control: 44px }
+  .lm-manager .lm-author button, .lm-manager .lm-views .lm-button { min-height: 40px }
+}
+/* Only the registry-owned workspace list body is switched. Existing rows stay mounted.
+   Global navigation, pinned state, other injected actions, search and the footer stay native. */
+[data-sidebar-list-area]:has(> .lm-side[data-show-lumina]) > :not(.lm-side):is([role=tree],:has([role=tree]),:has([data-row-key])) { display:none !important }
+.lm-side {
+  --lm-side-ink:var(--lumina-ink,var(--dsw-alias-label-primary,#222435));
+  --lm-side-muted:var(--lumina-muted,var(--dsw-alias-label-secondary,#494e62));
+  --lm-side-paper:var(--lumina-paper,var(--dsw-alias-bg-layer-1,#fafdff));
+  --lm-side-border:var(--lumina-border,var(--dsw-alias-border-l2,#d3dee4));
+  --lm-side-danger:var(--lumina-danger,var(--dsw-alias-state-error-primary,#a4262c));
+  --lm-side-accent:var(--lumina-accent,#895027);
+  --lm-side-hover:color-mix(in srgb,var(--lm-side-ink) 7%,transparent);
+  --lm-side-picked:color-mix(in srgb,var(--lm-side-accent) 13%,var(--lm-side-paper));
+  --lm-side-padding:var(--dsh-sidebar-inline-padding,8px);
+  min-width:0; margin:0; padding:4px 4px 16px; color:var(--lm-side-ink);
+  font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif; text-align:left; -webkit-app-region:no-drag;
+}
+body[data-ds-dark-theme] .lm-side, html[data-theme=dark] .lm-side {
+  --lm-side-ink:var(--lumina-ink,var(--dsw-alias-label-primary,#f6fbfd));
+  --lm-side-muted:var(--lumina-muted,var(--dsw-alias-label-secondary,#b1c0c8));
+  --lm-side-paper:var(--lumina-paper,var(--dsw-alias-bg-layer-1,#11121f));
+  --lm-side-border:var(--lumina-border,var(--dsw-alias-border-l2,#35394c));
+  --lm-side-danger:var(--lumina-danger,var(--dsw-alias-state-error-primary,#ffb4ab));
+  --lm-side-accent:var(--lumina-accent,#e4d08b);
+}
+.lm-side[hidden], .lm-side [hidden] { display:none !important }
+.lm-side, .lm-side * { box-sizing:border-box; min-width:0 }
+.lm-side :is(input,select,button) { border:0; margin:0; padding:0; color:inherit; font:inherit; background:none; outline-offset:-2px }
+.lm-side :is(select,input) { display:block; width:100%; height:30px; padding:4px 8px; border:1px solid var(--lm-side-border); border-radius:8px; background:var(--lm-side-paper); user-select:text }
+.lm-side input::placeholder { color:var(--lm-side-muted); opacity:1 }
+.lm-side :focus-visible { outline:2px solid var(--lm-side-accent); outline-offset:-2px }
+.lm-side .lm-side-button { display:inline-flex; flex:none; align-items:center; justify-content:center; min-height:28px; padding:4px 8px; gap:6px; border-radius:6px; cursor:pointer; white-space:nowrap; font-weight:500 }
+.lm-side .lm-side-button:disabled { cursor:not-allowed; opacity:.5 }
+.lm-side .lm-side-button:not(:disabled):hover { background:var(--lm-side-hover) }
+.lm-side :is(.lm-side-inline,.lm-side-heading,.lm-side-tabs,.lm-side-tools,.lm-side-line) { display:flex; align-items:center; gap:4px }
+.lm-side .lm-side-tabs { gap:2px; margin-bottom:6px }
+.lm-side .lm-side-tabs button:not(.lm-side-icon) { flex:1; padding-inline:4px; font-size:12px }
+.lm-side .lm-side-button[aria-pressed=true] { background:var(--lm-side-picked); font-weight:600; color:var(--lm-side-accent) }
+.lm-side .lm-side-tools { margin-bottom:8px }
+.lm-side .lm-side-tools input { font-size:12px; flex:1; background:var(--lm-side-hover); border-color:transparent }
+.lm-side .lm-side-icon { padding:0; width:26px; color:var(--lm-side-muted) }
+.lm-side svg { display:block; flex:none; width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+.lm-side .lm-side-text { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.lm-side .lm-side-line { min-height:32px; gap:0; border-radius:8px; padding-inline-start:calc(var(--lm-side-level,0) * 12px); position:relative }
+.lm-side .lm-side-line:hover, .lm-side .lm-side-line:focus-within { background:var(--lm-side-hover) }
+.lm-side .lm-side-line:has([aria-current=page]) { background:var(--lm-side-picked); box-shadow:inset 3px 0 var(--lm-side-accent) }
+.lm-side .lm-side-line:has([aria-current=page]) .lm-side-open { color:var(--lm-side-accent); font-weight:600 }
+.lm-side .lm-side-line .lm-side-open { flex:1; min-height:32px; justify-content:start; padding-inline:6px; font-weight:400 }
+.lm-side .lm-side-line .lm-side-open:hover { background:none }
+.lm-side .lm-side-group .lm-side-open { font-weight:600; gap:4px }
+.lm-side .lm-side-group .lm-side-open[aria-expanded=true] > svg:first-child { transform:rotate(90deg) }
+.lm-side .lm-side-group .lm-side-open > svg:first-child { width:12px; height:12px; color:var(--lm-side-muted) }
+.lm-side .lm-side-group .lm-side-open > svg:nth-child(2) { color:var(--lm-side-accent) }
+.lm-side .lm-side-state, .lm-side .lm-side-total { margin-left:auto; color:var(--lm-side-muted); font-size:11px; font-weight:400; font-variant-numeric:tabular-nums }
+.lm-side .lm-side-state svg { width:12px; height:12px }
+.lm-side .lm-side-session .lm-side-open { padding-inline-start:12px }
+.lm-side .lm-side-more { margin-inline-start:calc(var(--lm-side-level,0)*12px); font-size:12px; color:var(--lm-side-muted) }
+.lm-side .lm-side-label, .lm-side .lm-side-error { margin:0; padding:8px; font-size:12px; color:var(--lm-side-muted); overflow-wrap:anywhere }
+.lm-side .lm-side-error, .lm-side .lm-side-danger { color:var(--lm-side-danger) }
+.lm-side .lm-side-form { margin:4px 0 8px; padding:8px; display:grid; gap:8px; background:var(--lm-side-hover); border-radius:8px }
+.lm-side .lm-side-form p { margin:0; overflow-wrap:anywhere }
+.lm-side .lm-side-form .lm-side-heading { justify-content:space-between }
+.lm-side .lm-side-inline { flex-wrap:wrap; gap:2px }
+.lm-side .lm-side-inline button { font-size:12px; padding-inline:6px }
+.lm-side .lm-side-save { color:var(--lm-side-paper); background:var(--lm-side-accent) }
+.lm-side .lm-side-save.lm-side-danger { background:var(--lm-side-danger) }
+.lm-side .lm-side-save:not(:disabled):hover { background:var(--lm-side-ink) }
+.lm-side[data-view=native] { padding-bottom:0 }
+@media (hover:hover) {
+  .lm-side .lm-side-line:not(:hover,:focus-within) .lm-side-row-action { position:absolute; right:0; opacity:0; pointer-events:none }
+  .lm-side .lm-side-line:is(:hover,:focus-within) :is(.lm-side-state,.lm-side-total) { display:none }
+}
+@media (pointer:coarse) {
+  .lm-side .lm-side-button { min-height:36px }
+  .lm-side .lm-side-icon { width:32px }
+}
+/* The confirmation foreground is opaque. Candidate labels and IDs stay readable at 320px. */
+dialog.lm-dialog{
+  --lm-page:var(--lumina-paper,#fff);--lm-fg:var(--lumina-ink,#23232d);
+  --lm-dim:var(--lumina-muted,#555767);--lm-br:var(--lumina-border,#d9dce2);
+  --lm-tone:var(--lumina-accent,#82512b);--lm-soft:color-mix(in srgb,var(--lm-fg) 6%,var(--lm-page));
+  --lm-red:#a22d32;--lm-strong:#75461f;
+  background:var(--lm-page)!important;color:var(--lm-fg)!important;
+  border:1px solid var(--lm-br)!important;border-radius:18px!important;
+  box-shadow:0 20px 75px #090a1d45!important;max-width:calc(100vw - 24px);width:520px;
+  margin:auto;position:fixed;inset:0;padding:0;max-height:min(88dvh,800px);overflow:hidden;
+  color-scheme:light;font:14px/1.55 'Segoe UI','Microsoft YaHei',sans-serif;text-align:left;
+  -webkit-app-region:no-drag;accent-color:var(--lm-tone);letter-spacing:normal;
+}
+dialog.lm-dialog[open]{display:flex;flex-direction:column}
+body:is([data-ds-dark-theme],[data-lumina-theme=dark]) dialog.lm-dialog,html[data-theme=dark] dialog.lm-dialog{
+ --lm-page:var(--lumina-paper,#22242e);--lm-fg:var(--lumina-ink,#f6f6fb);
+ --lm-dim:var(--lumina-muted,#bdc2ce);--lm-br:var(--lumina-border,#404453);
+ --lm-tone:var(--lumina-accent,#ffcb92);--lm-strong:#865124;--lm-red:#ad343d;color-scheme:dark
+}
+.lm-dialog::backdrop{background:rgba(10,12,20,.44)}
+.lm-dialog,.lm-dialog *{box-sizing:border-box}
+.lm-dialog :is(h2,p,ul){margin:0;padding:0;text-align:left}
+.lm-dialog-head{padding:22px 24px 8px}
+.lm-dialog-head h2{font-size:19px;line-height:1.38;font-weight:650;color:inherit}
+.lm-dialog-head p,.lm-dialog-note,.lm-dialog small{font-size:13px;color:var(--lm-dim);overflow-wrap:anywhere}
+.lm-dialog-head p{margin-top:6px}
+.lm-dialog-body{padding:10px 24px 20px;min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px}
+.lm-dialog-actions{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 24px;border-top:1px solid var(--lm-br)}
+.lm-dialog .lm-dialog-message{margin:0 24px 16px;color:var(--lumina-danger,#b83140);overflow-wrap:anywhere}
+.lm-dialog .lm-control,.lm-dialog :is(select,input:not([type=checkbox],[type=radio]),textarea){
+  appearance:auto;font:inherit;color:var(--lm-fg);background:var(--lm-page);border:1px solid var(--lm-br);padding:7px 12px;border-radius:9px;min-height:36px;min-width:0;max-width:100%;line-height:1.4;
+}
+.lm-dialog .lm-control{cursor:pointer;font-weight:500;white-space:normal}
+.lm-dialog .lm-control:enabled:not(.lm-submit,.lm-destructive):hover{background:var(--lm-soft)}
+.lm-dialog .lm-control:disabled{opacity:.55;cursor:default}
+.lm-dialog .lm-control.lm-submit{background:var(--lm-strong);color:white;border-color:transparent}
+.lm-dialog .lm-control.lm-destructive{background:var(--lm-red);color:white;border-color:transparent}
+.lm-dialog :is(.lm-destructive,.lm-submit):enabled:hover{box-shadow:inset 0 0 0 100px #0001}
+.lm-dialog :is(input,select,button,textarea):focus-visible{outline:2px solid var(--lm-tone);outline-offset:2px}
+.lm-dialog .lm-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lm-dialog .lm-options .lm-control{text-align:left;padding:12px}
+.lm-dialog .lm-field{min-width:0;display:grid;gap:5px;overflow-wrap:anywhere}
+.lm-dialog .lm-dialog-check{display:flex;align-items:flex-start;gap:9px;cursor:pointer}
+.lm-dialog input[type=checkbox]{appearance:auto;width:16px;height:16px;flex-shrink:0;margin:3px 0 0;cursor:pointer}
+.lm-dialog .lm-review{list-style:none}
+.lm-dialog .lm-review li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 10px;padding-block:10px;border-bottom:1px solid var(--lm-br);overflow-wrap:anywhere}
+.lm-review-type{font-size:12px;color:var(--lm-tone)}
+.lm-dialog .lm-review strong{font-weight:550}
+.lm-dialog .lm-review code{grid-column:1/-1;font:12px/1.5 Consolas,monospace;color:var(--lm-dim);background:none}
+@media(max-width:480px){.lm-dialog-head,.lm-dialog-body,.lm-dialog-actions{padding-inline:16px}.lm-dialog .lm-review li{grid-template-columns:minmax(0,1fr)}.lm-dialog .lm-options{grid-template-columns:1fr}}
+/* Organize forms inherit the default native .lm-dialog layout and its focus indicators. */
+.lm-dialog [data-lm-organize] [hidden] { display:none !important }
+.lm-dialog [data-lm-organize] > * { min-width:0; overflow-wrap:anywhere }
+.lm-dialog:has(> [data-lm-organize]) .lm-dialog-head p { white-space:pre-line; max-height:26dvh; overflow:auto }
+.lm-dialog .lm-org-target { display:grid; gap:3px; padding:11px 14px; border-radius:10px; background:var(--lm-soft) }
+.lm-dialog .lm-org-target strong { font-size:14px; font-weight:600 }
+.lm-dialog .lm-org-target code { color:var(--lm-dim); font:12px/1.5 Consolas,monospace; background:none; user-select:text }
+.lm-dialog .lm-org-list { padding:0; border-bottom:1px solid var(--lm-br) }
+.lm-dialog .lm-org-list summary { color:var(--lm-tone); font-weight:550; padding-block:5px 9px; cursor:pointer }
+.lm-dialog .lm-org-list summary:focus-visible { outline:2px solid var(--lm-tone); outline-offset:2px }
+.lm-dialog .lm-org-list .lm-review { max-height:min(24dvh,208px); overflow:auto }
+.lm-dialog .lm-org-list .lm-review li:last-child { border:0 }
+.lm-dialog .lm-org-meta { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px 16px; margin:0; font-size:13px }
+.lm-dialog .lm-org-meta dt { color:var(--lm-dim) }
+.lm-dialog .lm-org-meta dd { margin:0; user-select:text }
+.lm-dialog .lm-org-entry { display:flex; gap:8px }
+.lm-dialog .lm-org-entry input { flex:1; user-select:text }
+.lm-dialog .lm-org-chips { display:flex; flex-wrap:wrap; align-items:center; gap:6px; max-height:156px; overflow:auto; padding:4px; margin:-4px }
+.lm-dialog .lm-org-chip { display:inline-block; padding:4px 10px; min-height:30px; font-size:13px; overflow-wrap:anywhere }
+.lm-dialog .lm-org-chip.lm-org-picked { color:var(--lm-tone); border-color:transparent; background:color-mix(in srgb,var(--lm-tone) 12%,var(--lm-page)) }
+.lm-dialog .lm-org-chip.lm-org-picked:hover { border-color:var(--lm-tone) }
+.lm-dialog [data-lm-organize] select { text-overflow:ellipsis; width:100% }
+.lm-dialog [data-lm-organize] .lm-dialog-check span { min-width:0; overflow-wrap:anywhere }
+@media(max-width:400px) {
+  .lm-dialog .lm-org-meta { grid-template-columns:minmax(0,1fr); gap:2px }
+  .lm-dialog .lm-org-meta dd:not(:last-child) { margin-bottom:6px }
+}
+@media(pointer:coarse) { .lm-dialog .lm-org-chip { min-height:38px } }
+/* Native dialog owns focus and buttons. Every file list stays local to a single bounded page. */
+dialog.lm-dialog.lm-fork-dialog { width:610px }
+.lm-dialog [data-lm-fork] [hidden] { display:none !important }
+.lm-dialog [data-lm-fork] { gap:13px }
+.lm-dialog [data-lm-fork] > * { min-width:0; overflow-wrap:anywhere }
+.lm-dialog [data-lm-fork] :is(select,input:not([type=checkbox])) { width:100%; text-overflow:ellipsis }
+.lm-dialog .lm-fork-source { display:grid; gap:3px; padding:11px 14px; border-radius:10px; background:var(--lm-soft) }
+.lm-dialog .lm-fork-source strong { font-size:14px; font-weight:600 }
+.lm-dialog .lm-fork-source code, .lm-dialog .lm-fork-paths code { color:var(--lm-dim); font:12px/1.5 Consolas,monospace; background:none; user-select:text; overflow-wrap:anywhere }
+.lm-dialog .lm-fork-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:12px }
+.lm-dialog .lm-fork-pair > * { min-width:0 }
+.lm-dialog .lm-fork-facts { display:grid; grid-template-columns:auto minmax(0,1fr); gap:7px 16px; margin:0; font-size:13px }
+.lm-dialog .lm-fork-facts + .lm-fork-facts { padding-top:12px; border-top:1px solid var(--lm-br) }
+.lm-dialog .lm-fork-facts dt { color:var(--lm-dim) }
+.lm-dialog .lm-fork-facts dd { margin:0; min-width:0; user-select:text; overflow-wrap:anywhere }
+.lm-dialog .lm-fork-warnings { display:grid; gap:5px; padding:10px 12px; font-size:13px; white-space:pre-line; user-select:text; border-left:3px solid var(--lm-tone); background:var(--lm-soft); border-radius:4px 10px 10px 4px }
+.lm-dialog .lm-fork-history, .lm-dialog .lm-fork-content { display:grid; grid-template-columns:minmax(0,1fr); gap:7px }
+.lm-dialog .lm-fork-find { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.lm-dialog .lm-fork-find input { flex:1 1 130px }
+.lm-dialog .lm-fork-find .lm-control, .lm-dialog .lm-fork-link { font-size:13px; padding:5px 10px; min-height:30px }
+.lm-dialog .lm-fork-link { justify-self:start; color:var(--lm-tone) }
+.lm-dialog .lm-fork-heading { font-size:14px; font-weight:600; padding-top:10px; border-top:1px solid var(--lm-br) }
+.lm-dialog .lm-fork-files { border-radius:9px; background:var(--lm-soft); padding:0 12px }
+.lm-dialog .lm-fork-files summary { font-size:13px; font-weight:550; padding:8px 0; cursor:pointer; color:var(--lm-tone) }
+.lm-dialog .lm-fork-files summary:focus-visible { outline:2px solid var(--lm-tone); outline-offset:2px }
+.lm-dialog .lm-fork-content { padding-bottom:10px }
+.lm-dialog .lm-fork-paths { display:grid; gap:8px; padding:4px; max-height:min(25dvh,190px); overflow:auto }
+.lm-dialog .lm-fork-paths .lm-dialog-check { font-size:13px }
+.lm-dialog .lm-fork-paths .lm-dialog-check span { overflow-wrap:anywhere; user-select:text; min-width:0; unicode-bidi:plaintext }
+.lm-dialog .lm-fork-back { margin-right:auto }
+.lm-dialog [data-lm-fork] input:not([type=checkbox]) { user-select:text }
+.lm-dialog.lm-fork-dialog .lm-dialog-message { max-height:15dvh; overflow:auto; font-size:13px }
+@media(max-width:525px) {
+  .lm-dialog .lm-fork-pair { grid-template-columns:minmax(0,1fr); gap:10px }
+  .lm-dialog .lm-fork-facts { gap:6px 12px }
+  .lm-dialog.lm-fork-dialog .lm-dialog-actions { gap:6px; padding-block:10px }
+  .lm-dialog.lm-fork-dialog .lm-dialog-actions .lm-control { padding-inline:10px }
+}
+@media(max-width:360px) {
+  .lm-dialog .lm-fork-facts { grid-template-columns:minmax(0,1fr); gap:2px }
+  .lm-dialog .lm-fork-facts dd:not(:last-child) { margin-bottom:6px }
+}
+@media(pointer:coarse) {
+  .lm-dialog .lm-fork-find .lm-control, .lm-dialog .lm-fork-link, .lm-dialog .lm-fork-files summary { min-height:38px }
+}
+/* DSH provides the page frame, navigation and scroll container. Keep this subtree self-contained. */
+.lm-settings {
+  --lm-set-paper:var(--lumina-paper,var(--dsw-alias-bg-layer-2,#fafdff));
+  --lm-set-ink:var(--lumina-ink,var(--dsw-alias-label-primary,#222435));
+  --lm-set-muted:var(--lumina-muted,var(--dsw-alias-label-secondary,#494e62));
+  --lm-set-border:var(--lumina-border,var(--dsw-alias-border-l2,#d3dee4));
+  --lm-set-accent:var(--lumina-accent,var(--dsw-alias-state-business-primary,#3158be));
+  --lm-set-danger:var(--lumina-danger,var(--dsw-alias-state-error-primary,#a4262c));
+  --lm-set-wash:color-mix(in srgb,var(--lm-set-ink) 5%,transparent);
+  --lm-set-selected:color-mix(in srgb,var(--lm-set-accent) 10%,var(--lm-set-paper));
+  --lm-set-contrast:var(--lumina-paper,var(--dsw-alias-label-primary-inverted,#fff));
+  --lm-set-line:1px solid var(--lm-set-border);
+  display:flex; flex-direction:column; container-type:inline-size; width:100%; gap:24px; padding:8px 0 20px;
+  color:var(--lm-set-ink); font:13px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;
+  overflow-wrap:anywhere; text-align:left; color-scheme:light; -webkit-app-region:no-drag;
+}
+body:is([data-ds-dark-theme],[data-lumina-theme=dark]) .lm-settings, html[data-theme=dark] .lm-settings {
+  color-scheme:dark;
+  --lm-set-paper:var(--lumina-paper,var(--dsw-alias-bg-layer-2,#11121f));
+  --lm-set-ink:var(--lumina-ink,var(--dsw-alias-label-primary,#f6fbfd));
+  --lm-set-muted:var(--lumina-muted,var(--dsw-alias-label-secondary,#b1c0c8));
+  --lm-set-border:var(--lumina-border,var(--dsw-alias-border-l2,#35394c));
+  --lm-set-accent:var(--lumina-accent,var(--dsw-alias-state-business-primary,#aac3ff));
+  --lm-set-danger:var(--lumina-danger,var(--dsw-alias-state-error-primary,#ffb4ab));
+  --lm-set-contrast:var(--lumina-paper,var(--dsw-alias-label-primary-inverted,#11121f));
+}
+body[data-lumina-theme=light] .lm-settings { color-scheme:light }
+.lm-settings, .lm-settings * { box-sizing:border-box; min-width:0 }
+.lm-settings :is(h2,h3,p,form,button,select,input) { margin:0; padding:0; font:inherit; color:inherit }
+.lm-settings :is(button,select,input) { border:0; background:none; letter-spacing:inherit; max-width:100% }
+.lm-settings :is(button,select) { cursor:pointer }
+.lm-settings :is(button,select):is(:disabled,[aria-disabled=true]) { cursor:default; opacity:.56 }
+.lm-settings :is(button,select,input):focus-visible { outline:2px solid var(--lm-set-accent); outline-offset:2px }
+.lm-settings h2 { font-size:18px; line-height:28px; font-weight:600 }
+.lm-settings h3 { font-size:14px; line-height:22px; font-weight:600 }
+.lm-settings strong { font-weight:600 }
+.lm-settings .lm-set-muted { color:var(--lm-set-muted); font-size:12px; line-height:19px }
+.lm-settings .lm-set-error, .lm-settings .lm-set-danger { color:var(--lm-set-danger) }
+.lm-settings .lm-set-feedback { color:var(--lm-set-accent) }
+.lm-settings .lm-set-group, .lm-settings .lm-set-editor, .lm-settings .lm-set-presets { display:flex; flex-direction:column; gap:10px }
+.lm-settings .lm-set-heading, .lm-settings .lm-set-row, .lm-settings .lm-set-pick, .lm-settings .lm-set-active {
+  display:flex; align-items:center; gap:10px; justify-content:space-between;
+}
+.lm-settings .lm-set-heading { flex-wrap:wrap; gap:4px 12px }
+.lm-settings .lm-set-active { color:var(--lm-set-muted); gap:8px; font-size:12px }
+.lm-settings .lm-set-active strong { padding:1px 6px; border-radius:4px; color:var(--lm-set-accent); background:var(--lm-set-selected); flex:none }
+.lm-settings .lm-set-pane {
+  background:var(--dsw-alias-settings-card-fill,var(--lm-set-wash));
+  border:1px solid var(--lumina-border,var(--dsw-alias-settings-card-stroke,var(--lm-set-border)));
+  border-radius:var(--dsw-radius-xl,12px); padding:0 16px;
+}
+.lm-settings .lm-set-presets { padding-block:14px }
+.lm-settings :is(select,input[type=text]) { background:var(--lm-set-paper); border:var(--lm-set-line); border-radius:8px; padding:6px 10px; min-height:34px; width:100%; text-overflow:ellipsis }
+.lm-settings select { flex:1 }
+.lm-settings input[type=text] { user-select:text }
+.lm-settings .lm-set-actions, .lm-settings .lm-set-need { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px }
+.lm-settings .lm-set-button {
+  min-height:30px; border-radius:7px; padding:5px 10px; font-weight:500; background:var(--lm-set-wash);
+}
+.lm-settings .lm-set-button:not(:disabled):hover { background:color-mix(in srgb,var(--lm-set-ink) 11%,transparent) }
+.lm-settings .lm-set-primary { min-height:34px; padding-inline:14px; background:var(--lm-set-accent); color:var(--lm-set-contrast); font-weight:600 }
+.lm-settings .lm-set-primary:not(:disabled):hover { background:color-mix(in srgb,var(--lm-set-accent) 80%,var(--lm-set-ink)) }
+.lm-settings .lm-set-primary:disabled { color:var(--lm-set-muted); background:var(--lm-set-wash); opacity:1 }
+.lm-settings .lm-set-link { font-size:12px; padding:1px 6px; min-height:24px; background:none; color:var(--lm-set-accent) }
+.lm-settings .lm-set-need { font-size:12px; color:var(--lm-set-muted); gap:2px }
+.lm-settings .lm-set-destroy { background:var(--lm-set-danger) }
+.lm-settings .lm-set-destroy:not(:disabled):hover { background:color-mix(in srgb,var(--lm-set-danger) 80%,var(--lm-set-ink)) }
+.lm-settings .lm-set-diff { display:grid; gap:4px }
+.lm-settings .lm-set-diff p { display:flex; gap:12px; align-items:baseline }
+.lm-settings .lm-set-diff strong { color:var(--lm-set-accent); flex:none; font-size:12px }
+.lm-settings .lm-set-editor { border-top:var(--lm-set-line); padding-top:12px }
+.lm-settings .lm-set-editor .lm-set-actions { justify-content:flex-end }
+.lm-settings .lm-set-row { padding:12px 0; scroll-margin-block:16px }
+.lm-settings .lm-set-row + .lm-set-row { border-top:var(--lm-set-line) }
+.lm-settings .lm-set-caption { display:flex; flex-direction:column; gap:2px }
+.lm-settings .lm-set-caption strong { font-size:14px }
+.lm-settings .lm-set-toggle { display:grid; place-items:center; flex:none; width:40px; min-height:32px; border-radius:8px }
+.lm-settings .lm-set-track {
+  box-sizing:border-box; width:34px; height:20px; border-radius:12px; padding:3px;
+  background:color-mix(in srgb,var(--lm-set-ink) 26%,var(--lm-set-paper));
+}
+.lm-settings .lm-set-track i { display:block; height:14px; width:14px; border-radius:50%; background:var(--lm-set-paper) }
+.lm-settings .lm-set-toggle[aria-checked=true] .lm-set-track { background:var(--lm-set-accent) }
+.lm-settings .lm-set-toggle[aria-checked=true] i { transform:translateX(14px); background:var(--lm-set-contrast) }
+.lm-settings .lm-set-toggle:hover .lm-set-track { box-shadow:0 0 0 3px var(--lm-set-wash) }
+.lm-settings .lm-set-row[data-lm-target] .lm-set-caption strong { color:var(--lm-set-accent) }
+.lm-settings .lm-set-segments { flex:none; display:flex; padding:3px; gap:2px; border-radius:9px; background:var(--lm-set-wash) }
+.lm-settings .lm-set-segments label { display:flex; position:relative; cursor:pointer }
+.lm-settings .lm-set-segments input { position:absolute; opacity:0; width:1px; height:1px }
+.lm-settings .lm-set-segments span { display:grid; place-items:center; padding:5px 10px; border-radius:7px; color:var(--lm-set-muted) }
+.lm-settings .lm-set-segments input:checked + span { background:var(--lm-set-paper); color:var(--lm-set-accent); font-weight:600; box-shadow:0 1px 3px #171d2f1a }
+.lm-settings .lm-set-segments input:focus-visible + span { outline:2px solid var(--lm-set-accent); outline-offset:-1px }
+.lm-settings .lm-set-links { align-items:stretch; flex-direction:column }
+@container (max-width:420px) {
+  .lm-settings .lm-set-pane { padding-inline:12px }
+  .lm-settings .lm-set-motion { flex-direction:column; align-items:stretch }
+  .lm-settings .lm-set-segments label { flex:1 }
+  .lm-settings .lm-set-segments span { width:100%; padding-inline:4px }
+  .lm-settings .lm-set-actions { gap:6px }
+  .lm-settings .lm-set-diff p { gap:8px }
+}
+@container (max-width:300px) {
+  .lm-settings .lm-set-pick { flex-direction:column; align-items:stretch }
+  .lm-settings .lm-set-presets .lm-set-button { flex:1 1 auto }
+}
+@media (pointer:coarse) {
+  .lm-settings .lm-set-button, .lm-settings .lm-set-toggle, .lm-settings .lm-set-segments span { min-height:40px }
+}
+@media (forced-colors:active) {
+  .lm-settings .lm-set-track, .lm-settings .lm-set-button, .lm-settings .lm-set-segments span { border:1px solid ButtonText }
+  .lm-settings .lm-set-track i { background:ButtonText !important; width:12px; height:12px }
+  .lm-settings .lm-set-segments input:checked + span { outline:2px solid Highlight }
+}
+/* Single-target inspection and confirmation, using the suite's native dialog scale. */
+dialog.lm-dialog.lm-trees-dialog { width:624px }
+.lm-dialog [data-lm-trees] [hidden] { display:none !important }
+.lm-dialog [data-lm-trees] > *, .lm-dialog .lm-tree-entry > * { min-width:0; overflow-wrap:anywhere }
+.lm-dialog .lm-tree-status:empty { display:none }
+.lm-dialog .lm-tree-retention, .lm-dialog .lm-tree-warnings, .lm-dialog .lm-tree-protected {
+  display:grid; gap:4px; align-items:baseline; padding:10px 12px; border-radius:9px; background:var(--lm-soft); font-size:13px;
+}
+.lm-dialog .lm-tree-retention strong { font-weight:600 }
+.lm-dialog .lm-tree-warnings { border-left:3px solid var(--lm-tone); border-radius:4px 9px 9px 4px; user-select:text }
+.lm-dialog .lm-tree-retention + .lm-tree-warnings { margin-top:8px }
+.lm-dialog .lm-tree-protected { grid-template-columns:auto minmax(0,1fr); gap:8px }
+.lm-dialog .lm-tree-protected strong, .lm-dialog .lm-tree-risk { font-weight:600; color:var(--lm-tone) }
+.lm-dialog .lm-tree-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:8px }
+.lm-dialog .lm-tree-toolbar input { user-select:text; width:100% }
+.lm-dialog .lm-tree-list { display:grid; grid-template-columns:minmax(0,1fr); gap:18px }
+.lm-dialog .lm-tree-entry { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:0 0 18px; border-bottom:1px solid var(--lm-br) }
+.lm-dialog .lm-tree-entry:last-child { border:none; padding-bottom:0 }
+.lm-dialog .lm-tree-heading { display:flex; gap:12px; align-items:baseline; justify-content:space-between }
+.lm-dialog .lm-tree-heading strong { font-size:15px; font-weight:600; user-select:text }
+.lm-dialog .lm-tree-size { flex:none; font-size:13px; font-variant-numeric:tabular-nums }
+.lm-dialog .lm-tree-directory, .lm-dialog .lm-tree-session code {
+  display:block; user-select:text; background:none; font:13px/1.5 Consolas,monospace; overflow-wrap:anywhere; unicode-bidi:plaintext;
+}
+.lm-dialog .lm-tree-counts { display:flex; gap:4px 16px; flex-wrap:wrap; font-size:13px; color:var(--lm-dim); font-variant-numeric:tabular-nums }
+.lm-dialog .lm-tree-counts span { white-space:nowrap }
+.lm-dialog .lm-tree-facts { display:grid; grid-template-columns:auto minmax(0,1fr); gap:7px 16px; margin:0; font-size:13px }
+.lm-dialog .lm-tree-facts dt { color:var(--lm-dim) }
+.lm-dialog .lm-tree-facts dd { margin:0; min-width:0; user-select:text; overflow-wrap:anywhere; unicode-bidi:plaintext }
+.lm-dialog [data-lm-trees] summary { width:fit-content; color:var(--lm-tone); cursor:pointer; font-size:13px; padding-block:3px; font-weight:550 }
+.lm-dialog [data-lm-trees] summary:focus-visible { outline:2px solid var(--lm-tone); outline-offset:2px }
+.lm-dialog .lm-tree-details .lm-tree-facts { padding:7px 0 }
+.lm-dialog .lm-tree-links, .lm-dialog .lm-tree-sessions .lm-review { max-height:min(26dvh,210px); overflow:auto; padding:4px }
+.lm-dialog .lm-tree-session { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px; align-items:baseline; padding-block:6px }
+.lm-dialog .lm-tree-session + .lm-tree-session { border-top:1px solid var(--lm-br) }
+.lm-dialog .lm-tree-session code { grid-column:1/-1; color:var(--lm-dim); font-size:12px }
+.lm-dialog .lm-tree-session .lm-tree-link { padding:0; border:none; min-height:24px; overflow-wrap:anywhere; justify-self:start; text-align:left; color:var(--lm-tone) }
+.lm-dialog .lm-tree-review { justify-self:start; color:var(--lm-tone); min-height:32px }
+.lm-dialog .lm-tree-nav { display:flex; justify-content:space-between; gap:10px }
+.lm-dialog [data-lm-trees=confirm] .lm-tree-facts dd:first-of-type { font-weight:600; font-size:14px }
+@media(max-width:510px) {
+  .lm-dialog .lm-tree-toolbar { grid-template-columns:minmax(0,1fr) auto }
+  .lm-dialog .lm-tree-toolbar input, .lm-dialog .lm-tree-session code { grid-column:1/-1 }
+  .lm-dialog .lm-tree-facts, .lm-dialog .lm-tree-session { grid-template-columns:minmax(0,1fr); gap:2px }
+  .lm-dialog .lm-tree-facts dd:not(:last-child) { margin-bottom:6px }
+  .lm-dialog .lm-tree-counts { gap:4px 12px }
+}
+@media(pointer:coarse) { .lm-dialog [data-lm-trees] summary, .lm-dialog .lm-tree-review, .lm-dialog .lm-tree-session .lm-tree-link { min-height:38px } }
+/* Generated with Remotion spring(), 120 fps. Source: tools/motion/build.mjs */
+:root[data-lm-motion]{
+  --lm-panel-duration:267ms;
+  --lm-panel-ease:linear(0,0.0254,0.08883,0.17474,0.27162,0.37125,0.46797,0.55814,0.63963,0.71141,0.77327,0.82553,0.86887,0.90416,0.93239,0.95453,0.97153,0.98429,0.99358,1.00012,1.0045,1.00722,1.0087,1.00928,1.00922,1.00874,1.00801,1.00714,1.00621,1.00529,1.00443,1.00364,1);
+  --lm-control-duration:192ms;
+  --lm-control-ease:linear(0,0.04417,0.1506,0.2877,0.43297,0.57147,0.69433,0.7972,0.87897,0.94067,0.9846,1.01367,1.03095,1.03935,1.04144,1.03936,1.03481,1.02907,1.02306,1.01735,1.01232,1.00812,1.0048,1);
+  --lm-mark-duration:233ms;
+  --lm-mark-ease:linear(0,0.05105,0.17592,0.33817,0.50988,0.67147,0.81085,0.92206,1.00381,1.05806,1.08875,1.10076,1.09915,1.08859,1.07306,1.0557,1.03877,1.02375,1.01145,1.00213,0.9957,0.99182,0.99001,0.98976,0.99056,0.99201,0.99374,0.99549,1);
+  --lm-read-duration:167ms;
+  --lm-read-ease:linear(0,0.05572,0.17613,0.31552,0.45016,0.56915,0.66884,0.7494,0.81282,0.86174,0.89886,0.92666,0.94724,0.96232,0.97328,0.98117,0.98681,0.99082,0.99365,0.99564,1);
+}
+/* Short spatial cues follow the cause of the interaction. Never animate a list row
+   merely because the host refreshed it. No JS ticker, persistent layer or stagger queue. */
+@keyframes lm-lift{from{opacity:0;translate:0 12px;scale:.986}to{opacity:1;translate:0;scale:1}}
+@keyframes lm-focus{from{opacity:0;translate:0 5px}to{opacity:1;translate:0}}
+@keyframes lm-read-in{from{opacity:.5;translate:6px 0}to{opacity:1;translate:0}}
+@keyframes lm-check{0%{scale:.86}100%{scale:1}}
+@keyframes lm-soften{from{opacity:0}to{opacity:1}}
+@keyframes lm-menu{from{opacity:.6;scale:.95}to{opacity:1;scale:1}}
+@media (prefers-reduced-motion:no-preference){
+  :root[data-lm-motion=auto] :is(.lm-panel,.lm-dialog[open],#lumina-settings:not([hidden]),#lumina-archive-panel){
+    animation:lm-lift var(--lm-panel-duration) var(--lm-panel-ease);
+  }
+  :root[data-lm-motion=auto] .lm-dialog[open]::backdrop{
+    animation:lm-soften 140ms ease-out;
+  }
+  :root[data-lm-motion=auto] :is(.lm-settings,.lm-set-editor,.lm-set-diff,.lm-org-target,.lm-fork-warnings,.lm-tree-protected,.lm-tree-review,.lm-tree-links,.lm-batch:not([hidden]),.lm-toast-status,.lm-notice:not([hidden]),.lm-properties,.lm-side-form,.lm-popover,.lm-side-error:not([hidden]),.lm-dialog-message:not([hidden])){
+    animation:lm-focus var(--lm-control-duration) var(--lm-control-ease);
+  }
+  :root[data-lm-motion=auto] :is(.lm-messages,.lm-preview-head,.lm-image,.lm-dialog .lm-review,.lm-dialog [data-lm-trees],.lm-detail .lm-preview){
+    animation:lm-read-in var(--lm-read-duration) var(--lm-read-ease);
+  }
+  :root[data-lm-motion=auto] [data-context-menu]:has([data-lm-menu-icon]) svg[data-lm-menu-icon]{
+    animation:lm-menu var(--lm-read-duration) var(--lm-read-ease);
+  }
+  :root[data-lm-motion=auto] :is(.lm-row,.lm-side-line,.lm-check,.lm-search,.lm-side-tools input,.lm-set-track,.lm-set-segments span,.lm-dialog :is(select,input),.lm-set-input){
+    transition:background-color 120ms ease-out,color 120ms ease-out,border-color 120ms ease-out;
+  }
+  :root[data-lm-motion=auto] :is(.lm-org-chip,.lm-button,.lm-launch,.lm-control,.lm-side-button,.lm-set-button,.lm-set-toggle,#lumina-settings button,#lumina-archive-trigger,.lumina-scene-control,.lumina-archive-panel button){
+    transition:scale var(--lm-control-duration) var(--lm-control-ease),background-color 120ms ease-out,color 120ms ease-out,border-color 120ms ease-out,opacity 120ms ease-out;
+  }
+  :root[data-lm-motion=auto] :is(.lm-button,.lm-launch,.lm-control,.lm-side-button,.lm-set-button,.lm-set-toggle,#lumina-settings button,#lumina-archive-trigger,.lumina-scene-control,.lumina-archive-panel button):enabled:active{
+    scale:.966;transition-duration:65ms;
+  }
+  :root[data-lm-motion=auto] :is(.lm-read,.lm-side-open):enabled:active{scale:.99}
+  :root[data-lm-motion=auto] :is(.lm-set-track i,.lm-side-group .lm-side-open > svg:first-child){
+    transition:transform var(--lm-mark-duration) var(--lm-mark-ease);
+  }
+  :root[data-lm-motion=auto] :is(.lm-manager,.lm-dialog,.lm-side,.lm-settings) input[type=checkbox]:checked{
+    animation:lm-check var(--lm-mark-duration) var(--lm-mark-ease);
+  }
+  :root[data-lm-motion=auto] :is(.lm-side-icon,.lm-launch,.lm-icon) svg{
+    transition:scale var(--lm-control-duration) var(--lm-control-ease);
+  }
+  :root[data-lm-motion=auto] :is(.lm-side-icon,.lm-launch,.lm-icon):enabled:hover svg{scale:1.08}
+}
+:root[data-lm-motion=reduced] :is(.lm-panel,.lm-dialog[open],.lm-toast-status,.lm-notice:not([hidden]),.lm-set-editor,.lm-side-form){animation:lm-soften 90ms ease-out}
+:root[data-lm-motion=off] :is(.lm-manager,.lm-dialog,.lm-side,.lm-settings,.lm-toast-status,.lm-launch,#lumina-settings,#lumina-archive-panel,#lumina-sidebar-mascot,.lumina-atmosphere),
+:root[data-lm-motion=off] :is(.lm-manager,.lm-dialog,.lm-side,.lm-settings,.lm-launch,#lumina-settings,#lumina-archive-panel,#lumina-sidebar-mascot,.lumina-atmosphere) *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+@media (prefers-reduced-motion:reduce){
+  :root[data-lm-motion] :is(.lm-manager,.lm-dialog,.lm-side,.lm-settings,.lm-toast-status,.lm-launch,#lumina-settings,#lumina-sidebar-mascot),
+  :root[data-lm-motion] :is(.lm-manager,.lm-dialog,.lm-side,.lm-settings,.lm-launch,#lumina-settings,#lumina-sidebar-mascot) *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}

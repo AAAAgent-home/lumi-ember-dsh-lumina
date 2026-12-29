@@ -11,9 +11,12 @@ assert.ok(!css.includes('#lumina-control-dock'), 'floating dock CSS must not shi
 assert.ok(standalone.includes('window.__luminaGlobalSettings=api'), 'integrated settings API is exposed');
 assert.ok(source.includes("ctx.slots.inject('settings.section'"), 'native settings.section is registered');
 assert.ok(source.includes("id:'lumina-amber'") && source.includes("label:'流眄'"), 'settings entry is labelled 流眄');
-assert.ok(source.includes("enabled?'停用流眄':'启用流眄'"), 'settings section exposes the enable toggle');
-assert.ok(source.includes("'流眄设置'"), 'settings section keeps the full appearance-settings entry');
-assert.ok(source.includes("style:styles.switch") && source.includes("style:styles.open"), 'settings controls retain usable inline styles when the skin is disabled');
+const settings=await readFile(new URL('./lib/suite-settings.js', import.meta.url), 'utf8');
+const suiteCSS=await readFile(new URL('./assets/suite.css', import.meta.url), 'utf8');
+assert.ok(source.includes('createLuminaSettings(suite)') && client.replace(/\r\n/g,'\n').includes(settings.trim().replace(/\r\n/g,'\n')),'native section uses bundled preset editor');
+assert.ok(settings.includes('aria-checked')&&settings.includes('toggle(def')&&settings.includes('模块开关'),'native switch is controllable');
+assert.ok(settings.includes("全局外观设置")&&settings.includes("api.openAppearance()"),'legacy controls remain reachable');
+assert.ok(suiteCSS.includes('.lm-set-track')&&suiteCSS.includes('.lm-set-button'),'native controls ship independently from skin');
 assert.ok(css.includes('.lumina-settings-section'), 'native settings section styling ships');
 
 console.log('LUMINA_SETTINGS_INTEGRATION=PASS');

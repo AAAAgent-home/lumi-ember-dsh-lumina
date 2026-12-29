@@ -1,121 +1,161 @@
-// 流眄 DSH 综合增强套件 · 批量永久删除（任务书 05）
-// 任一选中会话或被连带删除的任务在运行 → 暂停整批，删除调用为零，保留勾选。
-// 不静默跳过、不自动停止、不自动续删。确认后复查影响范围，变化时停止并重新确认。
-// 宿主不能整批回滚时报告部分成功。
+// 同一入口负责确认前、确认后、每组提交前复核，以及提交后回读。
+// host.deleteSessions 必须精确删除传入的 ID 数组；原生级联适配使用 deleteGroup(rootId, expectedIds)。
+// 两种适配均不得停止任务、扩大删除范围或在失败后自动重试。
+import {
+  collectDeleteTargets, assessDeleteTargets, deleteInventory, readDeleteRecord, deleteScopeKey,
+} from './archive-safety.js';
 
-import { collectDeleteTargets, precheckDelete } from './archive-safety.js';
-
-function normalizeId(raw) {
-  if (typeof raw === 'string' && raw.trim()) return raw.trim();
-  if (raw && typeof raw === 'object' && typeof raw.id === 'string' && raw.id.trim()) return raw.id.trim();
-  return null;
-}
-
-function dedupeIds(list) {
-  const ids = [];
-  const seen = new Set();
-  for (const raw of Array.isArray(list) ? list : []) {
-    const id = normalizeId(raw);
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    ids.push(id);
-  }
-  return ids;
-}
-
-/**
- * 批量删除计划（预检，不发起任何删除调用）。
- * @returns {{status:'paused'|'ready', deleteCalls, targets, runningIds, missingIds,
- *            confirmCount, blockedReason, sideConversationIds, selectedIds}}
- */
 export function planBatchDelete(host, selectedIds) {
   const collected = collectDeleteTargets(host, selectedIds);
-  const pre = precheckDelete(host, collected.targets);
+  const pre = assessDeleteTargets(collected);
   return {
-    status: pre.canDelete ? 'ready' : 'paused',
-    deleteCalls: 0, // 预检阶段删除调用为零。
-    targets: collected.targets,
-    runningIds: pre.runningIds,
-    missingIds: collected.missingIds,
-    confirmCount: collected.targets.length, // 需确认的条数（含连带侧对话）。
-    blockedReason: pre.blockedReason,
-    sideConversationIds: collected.sideConversationIds,
-    selectedIds: collected.selectedIds,
+    ...collected, ...pre, status: pre.canDelete ? 'ready' : 'paused',
+    confirmCount: pre.count, deleteCalls: 0,
   };
 }
 
-function readRecord(host, id) {
-  try {
-    return host && typeof host.record === 'function' ? (host.record(id) || null) : null;
-  } catch { return null; }
+// 以选中根重建范围，旧计划中的关联不能被提升为独立根，否则移除关联后仍会误删。
+function requestOf(input) {
+  if (Array.isArray(input) && input.length && input.every(t => t?.relation && Array.isArray(t.children))) {
+    return { selectedIds: input.filter(t => t.selected).map(t => t.id), targets: input };
+  }
+  if (Array.isArray(input?.selectedIds) && Array.isArray(input?.targets)) return input;
+  return { selectedIds: input };
+}
+
+const idsOf = targets => targets.map(t => t.id);
+
+function differences(expected, current) {
+  if (deleteScopeKey(expected) === deleteScopeKey(current)) return null;
+  const before = new Set(idsOf(expected)), after = new Set(idsOf(current));
+  return {
+    addedIds: [...after].filter(id => !before.has(id)),
+    removedIds: [...before].filter(id => !after.has(id)),
+  };
+}
+
+function groupsOf(targets) {
+  const byId = new Map(targets.map(t => [t.id, t]));
+  const nested = new Set(targets.flatMap(t => idsOf(t.children)));
+  const groups = [], visited = new Set();
+  for (const target of targets) {
+    if (nested.has(target.id)) continue;
+    const ids = [target.id];
+    for (const id of ids) {
+      if (visited.has(id)) throw new Error('级联删除范围重叠，已暂停');
+      visited.add(id);
+      ids.push(...idsOf(byId.get(id).children));
+    }
+    groups.push(ids);
+  }
+  if (visited.size !== targets.length) throw new Error('级联关系不完整，已暂停');
+  return groups;
 }
 
 /**
- * 执行批量删除。
- * options.confirm：确认回调（用户在确认环节可取消，返回 false 即取消）。
- * options.onBlocked：暂停/范围变化时回调（不静默跳过）。
- * @returns {object} {status, deleteCalls, deletedIds, retainedIds, ...}
- *   status：'deleted' | 'paused' | 'cancelled' | 'reconfirm' | 'partial' | 'blocked'。
+ * confirm(ids, plan) 必须明确返回 true。传入快照副本，确认 UI 不能修改后续执行范围。
+ * refreshDeleteState(ids, phase) 供异步宿主刷新同步快照；任一异常立即停止整批。
+ * 调用后只承认通过宿主清单和逐项读取双重确认的删除结果。
  */
-export async function executeBatchDelete(host, targets, options = {}) {
-  const { onBlocked, confirm } = options;
-  const ids = dedupeIds(targets);
-  const retainedIds = [...ids]; // 暂停/取消/失败时保留勾选。
-  const idSet = new Set(ids);
-
-  // 1) 复查运行状态：任一运行则暂停整批，删除调用为零。
-  const runningIds = [];
-  for (const id of ids) {
-    const rec = readRecord(host, id);
-    if (rec && rec.running === true) runningIds.push(id);
-  }
-  if (runningIds.length > 0) {
-    if (typeof onBlocked === 'function') {
-      onBlocked({ reason: 'running', runningIds, message: `运行中任务：${runningIds.join(', ')}` });
+export async function executeBatchDelete(host, selection, options = {}) {
+  const { confirm, onBlocked } = options ?? {};
+  let deleteCalls = 0, ids = [], selectedIds = [];
+  const deleted = new Set();
+  const finish = (status, details = {}) => {
+    const retainedIds = ids.filter(id => !deleted.has(id));
+    const outcome = {
+      status, deleteCalls, deletedIds: ids.filter(id => deleted.has(id)), retainedIds,
+      retainedSelectedIds: selectedIds.filter(id => !deleted.has(id)), ...details,
+    };
+    if (status === 'partial') outcome.failedIds = retainedIds;
+    if (typeof onBlocked === 'function' && status !== 'deleted' && status !== 'cancelled') {
+      try { onBlocked({ ...outcome, reason: details.blockedReason || status }); }
+      catch { /* UI 通知异常不得将已提交的结果误报为执行错误。 */ }
     }
-    return { status: 'paused', deleteCalls: 0, deletedIds: [], retainedIds, runningIds };
-  }
-
-  // 2) 确认环节：用户可取消；取消不删除、不续删。
-  if (typeof confirm === 'function') {
-    const ok = await confirm(ids);
-    if (!ok) {
-      return { status: 'cancelled', deleteCalls: 0, deletedIds: [], retainedIds };
-    }
-  }
-
-  // 3) 确认后复查影响范围：目标缺失、新增运行或侧对话扩张 → 停止并重新确认。
-  const missingIds = [];
-  const scopeRunningIds = [];
-  const expanded = new Set();
-  const expand = (id) => {
-    if (expanded.has(id)) return;
-    expanded.add(id);
-    const rec = readRecord(host, id);
-    if (!rec) { missingIds.push(id); return; } // 缺失即停止，无论目标还是连带对象。
-    if (rec.running === true) scopeRunningIds.push(id);
-    for (const sid of Array.isArray(rec.sideConversations) ? rec.sideConversations : []) expand(sid);
+    return outcome;
   };
-  for (const id of ids) expand(id);
-  const addedIds = [...expanded].filter(id => !idSet.has(id));
-  if (missingIds.length > 0 || scopeRunningIds.length > 0 || addedIds.length > 0) {
-    if (typeof onBlocked === 'function') {
-      onBlocked({ reason: 'scope-changed', missingIds, runningIds: scopeRunningIds, addedIds });
+  const stop = (status, details) => finish(deleted.size ? 'partial' : status, details);
+  const refresh = (roots, phase) => host.refreshDeleteState?.([...roots], phase);
+  const check = (current, expected) => {
+    const {runningIds, unknownIds, missingIds, readFailedIds, issues, blockedReason} = current;
+    const reasons = {runningIds, unknownIds, missingIds, readFailedIds, issues, blockedReason};
+    if (expected) {
+      const changes = differences(expected, current.targets);
+      if (changes) return stop('reconfirm', {...reasons, ...changes, blockedReason: 'scope-changed'});
     }
-    return { status: 'reconfirm', deleteCalls: 0, deletedIds: [], retainedIds, missingIds, runningIds: scopeRunningIds, addedIds };
-  }
-
-  // 4) 执行：一次批量调用。宿主不能整批回滚时报告部分成功，不自动续删。
+    if (!current.canDelete) {
+      if (!runningIds.length && typeof confirm !== 'function') {
+        return stop('blocked', {...reasons, blockedReason: 'confirmation-required'});
+      }
+      return stop('paused', reasons);
+    }
+  };
   try {
-    const result = await host.deleteSessions(ids);
-    return { status: 'deleted', deleteCalls: 1, deletedIds: [...ids], retainedIds: [], result };
-  } catch (err) {
-    const message = String((err && err.message) || err);
-    const partialIds = Array.isArray(err && err.partialIds) ? err.partialIds : [];
-    if (partialIds.length > 0) {
-      const failedIds = ids.filter(id => !partialIds.includes(id));
-      return { status: 'partial', deleteCalls: 1, deletedIds: [...partialIds], failedIds, retainedIds: failedIds, error: message };
+    const request = structuredClone(requestOf(selection));
+    if (!Array.isArray(request.selectedIds) || !request.selectedIds.length) {
+      return stop('paused', {blockedReason: 'empty-selection'});
     }
-    return { status: 'blocked', deleteCalls: 1, deletedIds: [], retainedIds, error: message };
+    selectedIds = [...new Set(request.selectedIds.map(raw => typeof raw === 'string' ? raw : raw?.id))];
+    ids = [...selectedIds];
+    if (request.targets && (!request.targets.length || request.targets.some(t => t.missing || t.readFailed)
+        || request.missingIds?.length || request.readFailedIds?.length || request.issues?.length)) {
+      return stop('paused', {blockedReason: 'invalid-snapshot'});
+    }
+    await refresh(selectedIds, 'prepare');
+    const plan = planBatchDelete(host, request.selectedIds);
+    ids = idsOf(plan.targets);
+    selectedIds = plan.selectedIds;
+    const initial = check(plan, request.targets);
+    if (initial) return initial;
+    if (typeof confirm !== 'function') return stop('blocked', {blockedReason: 'confirmation-required'});
+    const cascade = typeof host.deleteGroup === 'function';
+    if (!cascade && typeof host.deleteSessions !== 'function') {
+      return stop('blocked', {blockedReason: 'delete-unavailable', error: '宿主无法保证安全删除'});
+    }
+    const groups = cascade ? groupsOf(plan.targets) : [ids];
+    if (await confirm([...ids], structuredClone(plan)) !== true) return finish('cancelled');
+
+    await refresh(selectedIds, 'confirmed');
+    const confirmed = check(planBatchDelete(host, selectedIds), plan.targets);
+    if (confirmed) return confirmed;
+
+    for (const group of groups) {
+      const roots = selectedIds.filter(id => !deleted.has(id));
+      const expected = plan.targets.filter(t => !deleted.has(t.id));
+      await refresh(roots, 'commit');
+      const before = deleteInventory(host);
+      const conflict = check(planBatchDelete(host, roots), expected);
+      if (conflict) return conflict;
+      let failure;
+      try {
+        ++deleteCalls;
+        if (cascade) await host.deleteGroup(group[0], [...group]);
+        else await host.deleteSessions([...group]);
+      } catch (error) { failure = String(error?.message ?? error); }
+
+      // 锁冲突、部分删除、返回值不可信都要重新读，不根据 partialIds 猜测。
+      let after;
+      try {
+        await refresh(roots, 'verify');
+        after = deleteInventory(host);
+      } catch (error) {
+        return stop('blocked', {blockedReason: 'verification-failed', unverifiedIds: [...group],
+          error: [failure, String(error?.message ?? error)].filter(Boolean).join(' / ')});
+      }
+      const expectedGone = new Set(group), unverifiedIds = [];
+      const unexpectedIds = [...before.keys()].filter(id => !after.has(id) && !expectedGone.has(id));
+      for (const id of group) {
+        const read = readDeleteRecord(host, id);
+        if (!after.has(id) && read.missing) deleted.add(id);
+        else if (read.readFailed || read.missing || !after.has(id)) unverifiedIds.push(id);
+      }
+      if (failure || unexpectedIds.length || group.some(id => !deleted.has(id))) {
+        return stop('blocked', {unexpectedIds, unverifiedIds, blockedReason: 'delete-incomplete',
+          error: failure || '删除结果与确认范围不符，已停止后续操作'});
+      }
+    }
+    return finish('deleted');
+  } catch (error) {
+    return stop('blocked', {blockedReason: 'delete-error', error: String(error?.message ?? error)});
   }
 }

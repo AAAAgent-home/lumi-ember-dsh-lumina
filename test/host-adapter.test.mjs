@@ -1,8 +1,8 @@
 // 真实宿主适配层的离线测试：用合成临时目录验证解码/枚举/读取，不依赖日常 .dsh。
-// 另在存在真实 .dsh 时做只读抽查（不安装、不删除）。
+// 不从环境或用户目录推断数据源。所有用例各自创建、销毁夹具。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { zstdCompressSync } from 'node:zlib';
@@ -90,16 +90,18 @@ test('readWorkspaceIndex tolerates missing workspace.json', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('optional real .dsh read-only scan (skipped when absent)', () => {
-  const home = process.env.DSH_HOME || 'C:\\Users\\Lumi-Ember\\.dsh';
-  if (!existsSync(join(home, 'sessions'))) { console.log('REAL_DSH_SCAN=SKIP (no sessions dir)'); return; }
-  const r = listSessionsFromHome(home, { limit: 8 });
-  assert.ok(r.scanned >= 0);
-  for (const rec of r.records) {
-    assert.equal(typeof rec.id, 'string');
-    assert.equal(typeof rec.archived, 'boolean');
-  }
-  console.log(`REAL_DSH_SCAN=PASS scanned=${r.scanned} records=${r.records.length}`);
+test('bounded scan reads only the supplied synthetic store', () => {
+  const home = mkdtempSync(join(tmpdir(), 'lumina-scan-'));
+  try {
+    for (let n = 0; n < 10; n++) {
+      const id = 'synthetic-' + n;
+      makeSession(home, id, [{type:'session', version:4, id, createdAt:1700000000000+n, cwd:home}]);
+    }
+    const r = listSessionsFromHome(home, {limit:8});
+    assert.equal(r.scanned, 8);
+    assert.equal(r.records.length, 8);
+    assert.ok(r.records.every(rec => rec.id.startsWith('synthetic-') && !rec.archived));
+  } finally { rmSync(home, {recursive:true, force:true}); }
 });
 
 console.log('HOST_ADAPTER_TESTS_DONE');
