@@ -68,3 +68,11 @@
 
 - desktop-insp1 通过：真实隔离桌面宿主中插件与官方会话检查器共存，12/12 检查、0 异常；首跑冷启动超时留存为对照证据。
 - 尾段 i 待提交，ComfyUI 暂停中，等待子代理回复。
+
+## 13:15 UTC · 田野片头交付、空闲复测与 0.0.1-alpha 候选冻结
+
+- 田野尾段 i 超分完成（2560×1440、24fps、13 帧），九窗母版拼接（141 帧、5.875 秒），1080p 成片与海报经 intro-release 双套装 staging 并写入 delivery.json；media-lock --record 固化 26 项。田野片头替换原 1024×576 回退件。
+- 田野片头实测：Web 完整播放 141/141 帧、掉帧 2、对齐误差 0.006px、淡入极光、单解码器；桌面同过；启动片头掉帧 2/141、claims [true,false]。轨道空闲复测 8/1174 掉帧（0.68%），对比负载 192/1167（16.5%），确认掉帧主因 GPU 竞争。
+- 版本定名 0.0.1-alpha：package.json、SUITE_VERSION、清单模板、README、MANUAL_TEST 同步；回归复跑 15/15（398/399，1 条件探针跳过）。
+- 候选冻结：dist/Lumina-DSH-0.0.1-alpha-Windows.zip，104,732,128 字节，SHA-256 ade40c4dd565000d4ed70abdbbd0c26e3e30dcd38ada2ecb0b1b5937042fee87，141 文件；旧候选 ZIP 保留。DELIVERY/SELF_REVIEW/CODEX_REVIEW 已更新；试用清单 30 项就绪。
+- 剩余：隔离测试根清理、用户实操验收、Codex 独立复核。

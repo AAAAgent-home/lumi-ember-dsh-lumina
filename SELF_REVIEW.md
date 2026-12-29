@@ -74,3 +74,66 @@ C 合计 56/56。剩余风险（C 自报）：三模块均为纯函数/状态机
 ## 总体初评
 
 **开发交付条件满足。** 全部可离线验证项通过（隔离模拟 + 真实文件只读 + 真实 Git 临时仓库）；真实宿主 UI/跨窗/设置项如实标注未验证或受阻。**待用户实操和 Codex 复核，不自行签署验收。**
+
+---
+
+# 第二轮（接入、真实宿主验证与交付）自评
+
+> 口径沿用：通过 / 部分通过 / 失败 / 未验证。每项注明属「纯逻辑 / 实际插件接入 / 模拟测试 / 真实隔离宿主验证 / 用户最终验收」中的哪一层。本轮未操作真实会话、未改日常安装与原皮肤工程。
+
+## 接入（主代理）
+
+- 预期：`suite/` 真正接入 `lib/index.js`（宿主侧）、`lib/client.js`（客户端）与插件构建入口，而非停留规划对象。
+- 实测：`lib/index.js` 经 `suite/server.js` 注册套件并暴露 `/api/dsh/lumina-suite`；`build.py` 从模块源重建 `lib/client.js`（BUILT_0.0.1-alpha，BUILD_CURRENT）；隔离 Desktop 宿主中插件入口按钮、管理器、设置、增强侧栏、右键菜单均实际渲染并可操作。
+- 初评：**通过（实际插件接入 + 真实隔离宿主验证）**。证据：`evidence/ASTRA/MAIN/desktop-insp1`、`coexist-neighbor1`、`windows-mix2`、`no-model-offline2`。
+
+## 删除安全（Codex 指出的两项，已修复）
+
+- `suite/delete.js`：无 `confirm` 回调时返回 `blocked/confirmation-required`，不再执行删除；确认收到 `structuredClone` 快照且必须返回 `true` 才继续；范围变化时重新确认。
+- `suite/host.js`：删除目标经 `collectDeleteTargets` 展开侧对话与子代理，`planDelete/executeDelete` 以正确数组参数委派，不再传错对象。
+- 初评：**通过（纯逻辑 + 模拟测试）**。证据：`test/delete.test.mjs` 11/11、`test/archive-safety.test.mjs` 3/3、`test/host-integration.test.mjs` 8/8。真实删除的用户实操在 `MANUAL_TEST.md` 保留。
+
+## 桌面检查器共存（新补齐的真实宿主验证）
+
+- `desktop-insp1`：真实隔离 Desktop（Electron 44.11.5、DSH 0.4.0-rc.1）中插件 + 官方会话检查器 + 原生 DSH 共存，12/12 检查、0 未捕获异常、13 张截图；含深浅色 × 皮肤/原生四组对比度采样（最低 5.8）。
+- 首跑冷启动超过测试 55 秒等待而失败（宿主未完成 ready；fixture 已播种）；预热复跑通过。判定为冷启动延迟（pnpm 首次应用 + 全量 bundle 初始化），留存 `report-coldfail.json` 对照。
+- 初评：**通过（真实隔离宿主验证）**。用户实操另计。
+
+## 多窗口（用户要求：每个新窗长相基本一致、自由开启管理）
+
+- `windows-mix2`：工作区 + 两个轻量窗混用，布局切换、管理清单、最小化/还原、草稿恢复、关闭后任务继续、审批只一次、组件故障降级，主窗保持可用。`no-model-offline2`：无密钥 Desktop 跳过欢迎页，原生 Ctrl+N 与插件操作不重叠。
+- 初评：**通过（模拟测试 + 真实隔离宿主验证）**。证据：`evidence/ASTRA/MAIN/windows-mix2`、`no-model-offline2`、`test/window.test.mjs` 19/19。
+
+## 静景集 01（8 张静态壁纸接入）
+
+- 主窗与工作区均可选用 8 张静景；图库仅加载缩略图，选中后只加载该张静态 WebP；静态项在自动/低动态/全动设置下均跳过视频分支，切入时停止并释放原视频；切回动态恢复原播放档位，不联动衣装或桌宠；lite 1280×720 默认、native 1672×941 可选；重启回读、深浅色与窄窗裁切验证。
+- 初评：**通过（实际插件接入 + 真实隔离宿主验证）**。证据：`ws-art2`、`ws-art2-cold`、`tools/still-release.py --check`（8 图 24 WebP）。
+
+## H3 片头（常服 + 外勤）与性能
+
+- 田野尾段超分（2560×1440、24fps、13 帧）完成；九窗母版拼接；1080p 成片与海报经 `intro-release.py` 双套装 staging 并写入 `delivery.json`；`media-lock.py --record` 固化 26 项媒体锁。
+- 田野片头 Web 实测：完整播放 141/141 帧、掉帧 2、对齐误差 0.006px、淡入极光壁纸、单解码器、静音；桌面实测同过；启动片头实测掉帧 2/141、claims [true,false]（首启播放、刷新不重播）。
+- 轨道空闲复测 `decode-orbit-ab2`：3 圈实时循环 1174 帧掉 8（0.68%）、晚帧 1、峰值步长 103.9ms、无页面错误；对比负载下 `orbit-ab1` 192/1167（16.5%），确认掉帧主因 GPU 竞争。
+- 初评：**通过（真实隔离宿主验证）**。GPU 有其他任务时仍会掉帧，已如实记录；日常使用建议空闲或接受降档。
+
+## 分叉与 Git 工作树（C 线真实执行状态）
+
+- 分叉：继承与截止逻辑 16/16；桌面工作区实测中分叉续跑已接通（`56745fb` 提交记录）。真实宿主分叉生效值与原生预设锁定行为仍待用户实操确认。
+- 工作树：21/21（含真实 Git 临时仓库用例）；桌面宿主集成已接通；真实仓库的清理流程保留给用户实操。
+- 初评：**部分通过（模拟 + 真实 Git 临时仓库 + 真实隔离宿主部分接线）**；完整真实验收待用户。
+
+## 回归与打包
+
+- 全量回归 15/15：套件 399 项 398 通过、0 失败、1 条件探针跳过（`LUMINA_TEST_TREE_PROBE=1` 时运行）。`evidence/ASTRA/MAIN/regression-alpha2.log`。
+- 版本与兼容（Codex 问题 2）：`package.json` 0.0.1-alpha；peer `cordis ~4.3.0`、`dsh 0.4.0-rc.1` 均标 optional；`engines.dsh=0.4.0-rc.1`；`release.py` inspect 强制宿主范围与白名单一致。
+- 候选包：`dist/Lumina-DSH-0.0.1-alpha-Windows.zip`（104,732,128 字节，SHA-256 见 DELIVERY.md），141 文件；旧候选 ZIP 保留。
+- 初评：**通过（打包核验）**。
+
+## 环境限制（如实记录）
+
+- 沙箱内 Electron 直接崩溃（exit 0x80000003），宿主实测需沙箱外运行；沙箱另限制硬链接、junction 与附件持久化，回归与宿主测试已在沙箱外复核为代码全绿。
+- Desktop 冷启动可能超过测试等待窗口；预热后正常。日常首次启动体验留待用户实操评估。
+
+## 总体初评（第二轮）
+
+**候选交付条件满足。** 纯逻辑、实际接入、模拟测试、真实隔离宿主验证四层均有证据分列；用户最终实操与 Codex 独立复核未签署，留待完成。

@@ -65,3 +65,81 @@ node --test test/host-adapter.test.mjs      # 期望 5/5
 - 复测意见：________
 - 是否通过独立复核：________
 - 备注：________
+
+---
+
+# 第二轮审核材料（接入、真实宿主验证与 0.0.1-alpha 交付）
+
+> 供 Codex 独立复核。**开发模型不代填审核结论。**
+
+## 更正与仓库状态
+
+- 首轮材料中「非 git 仓库」表述已不适用：工作区已 `git init`，本地 `main` 分支，未配置远端、未推送。提交身份为 `Codex <codex@local.invalid>`。
+- 版本：`package.json` **0.0.1-alpha**；`suite/model.js` `SUITE_VERSION=0.0.1-alpha`；包名 `@lumi-ember/dsh-lumina`；peer `@deepseek-ai/cordis ~4.3.0` 与 `@deepseek-ai/dsh 0.4.0-rc.1` 均标 optional；`engines.dsh=0.4.0-rc.1`。
+
+## 当前候选包
+
+- `dist/Lumina-DSH-0.0.1-alpha-Windows.zip`，104,732,128 字节，SHA-256 `ade40c4dd565000d4ed70abdbbd0c26e3e30dcd38ada2ecb0b1b5937042fee87`。
+- 组件：`lumi-ember-dsh-lumina-0.0.1-alpha.tgz`（141 文件）、`Install.cmd`、`Uninstall.cmd`、`试用清单.html`、`安装与回退.md`、`SHA256SUMS.txt`。
+- 逐文件摘要与安装字节数：`evidence/ASTRA/MAIN/release-final/manifest.json`。
+- 上一候选 `dist/dsh-plugin-candidate-0.8.0-dev.2-20261229.zip`（SHA-256 `A2AF64999397E463E5CCA3BFE821D6701E490DE1BBB8BD64E981EF53C933AE00`）保留对照。
+
+## Codex 首轮问题的修复状态
+
+| 问题 | 状态 | 证据 |
+| --- | --- | --- |
+| suite/ 未接入 lib/index.js、lib/client.js 与构建入口 | 已接入并经真实隔离宿主验证 | `lib/index.js`→`suite/server.js`；`build.py` 重建 client；`desktop-insp1` 等 |
+| 发布文件清单与 DSH 兼容范围 | 已核实：白名单 141 文件、peer optional、engines 0.4.0-rc.1 | `tools/release.py` inspect；`evidence/ASTRA/MAIN/release-final/manifest.json` |
+| 管理器/侧栏/右键/预设的宿主 UI 集成 | 已接入，真实隔离宿主可操作 | `desktop-insp1` 12/12、`coexist-neighbor1` 5 阶段、`windows-mix2` |
+| suite/host.js 删除目标与数组传参 | 已修复（委派 collectDeleteTargets 等） | `suite/host.js` 92–96 行；`test/host-integration.test.mjs` 8/8 |
+| suite/delete.js 无确认回调仍执行 | 已修复（无 confirm → blocked/confirmation-required） | `suite/delete.js` 87–90、110、116 行；`test/delete.test.mjs` 11/11 |
+| 分叉/Git 工作树/多窗口停留规划对象 | 分叉续跑与多窗口已真实接线；工作树真实仓库清理留用户实操 | `56745fb`、`windows-mix2`、`test/worktree.test.mjs` 21/21 |
+| Windows 临时目录短路径致工作树测试失败 | 已处理（短路径 8.3 形式经 realpath 校验） | 回归 15/15 |
+| 148 项测试不能代替真实宿主验收 | 已补真实隔离宿主验证（见下） | `desktop-insp1`、`intro-fieldweb1/fielddesk1`、`decode-orbit-ab2` |
+
+## 复现命令（第二轮）
+
+```powershell
+cd D:\projects\DSH-plugin
+# 回归（沙箱外运行：Electron 与附件持久化受沙箱限制；可设 LUMINA_TEST_CONCURRENCY 限并发）
+node tools/regression.mjs                      # 期望 15/15；套件 398/399（1 条件探针跳过）
+python build.py --check                        # 期望 BUILD_CURRENT
+python tools\checklist.py --check              # 期望 MANUAL_CHECKLIST_OK 30
+python tools\still-release.py --check          # 期望 8 图 24 WebP
+python tools\media-lock.py                     # 期望 MEDIA VERIFIED 26
+python tools\webview-sdk.py --check            # 期望 SDK 1.0.4402.50 核验
+# 真实隔离宿主测试需沙箱外运行，并设置：
+#   NODE_PATH 指向本机 playwright-core 所在 node_modules（或 .astra\pw-shim 垫片）
+#   CHROME_PATH 指向本机 chrome.exe
+node test\official-inspector.mjs --isolated-desktop <tag> --preinstalled   # 期望 report.json ok=true
+node tools\lab\intro.mjs web <name> --h3 --field        # 田野片头 Web 播放
+node tools\lab\intro.mjs desktop <name> --h3 --field   # 田野片头桌面播放
+node tools\lab\intro-start.mjs desktop <name> --h3 --field  # 启动片头（复用同名 lab）
+node tools\lab\decode.mjs desktop <name>               # 轨道壁纸解码（空闲时复测）
+python tools\release.py                               # 重建候选包并核对冻结校验值
+```
+
+## 第二轮关键证据索引
+
+- `evidence/ASTRA/MAIN/desktop-insp1/`：桌面共存 12/12（NOTE.md 说明冷启动对照）。
+- `evidence/ASTRA/MAIN/coexist-neighbor1/`：五阶段共存（before/enabled/disabled/restored/removed）。
+- `evidence/ASTRA/MAIN/intro-fieldweb1/`、`intro-fielddesk1/`、`intro-start-fielddesk1/`：田野 H3 片头播放与启动（掉帧 2/141，对齐 0.006px，claims [true,false]）。
+- `evidence/ASTRA/MAIN/decode-orbit-ab2/`：轨道空闲复测（8/1174 掉帧；负载对照 `decode-orbit-ab1` 192/1167）。
+- `evidence/ASTRA/MAIN/windows-mix2/`、`no-model-offline2/`：多窗口与无密钥 Desktop。
+- `evidence/ASTRA/MAIN/ws-art2/`、`ws-art2-cold/`：静景集主副窗选用与重启回读。
+- `evidence/ASTRA/MAIN/regression-alpha2.log`：回归 15/15。
+- `evidence/ASTRA/MAIN/intro-package/delivery.json`、`tools/share/media.json`：H3 双套装交付与媒体锁。
+
+## 剩余风险（请 Codex 重点复核）
+
+- 真实宿主分叉生效值与原生预设锁定行为；`executeMove` 真实持久化与重开生效目录；真实标题服务；删除接口 `partialIds` 未必提供。
+- Desktop 冷启动延迟（首跑可能超过常规等待）；GPU 有其他任务时壁纸掉帧上升（已记录对照数据）。
+- 沙箱限制项（Electron、硬链接、junction、附件持久化）在目标用户机器上的等价行为。
+- 用户最终实操与验收尚未完成（`MANUAL_TEST.md` / 包内试用清单待填）。
+
+## 审核结论（Codex 填写）
+
+- 问题等级：________
+- 复测意见：________
+- 是否通过独立复核：________
+- 备注：________
