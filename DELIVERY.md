@@ -43,6 +43,13 @@ Get-FileHash D:\projects\DSH-plugin\dist\Lumina-DSH-0.0.1-alpha-Windows.zip -Alg
 - `dist\dsh-plugin-candidate-0.8.0-dev.2-20261229.zip`，SHA-256 `A2AF64999397E463E5CCA3BFE821D6701E490DE1BBB8BD64E981EF53C933AE00`，51,866,790 字节。首轮源码副本式候选包，未删除，供对照。
 - 说明：本轮工作区已 git 初始化（本地 main 分支，未配置远端），首轮的「非 git 仓库」表述不再适用。
 
+## GitHub 仓库与 Release
+
+- 仓库：https://github.com/zhjr2007/lumi-ember-dsh-lumina（公开，默认分支 main）
+- 已推送 main（30bd570，16 个提交）与标签 v0.0.1-alpha
+- Release（预发布）：https://github.com/zhjr2007/lumi-ember-dsh-lumina/releases/tag/v0.0.1-alpha
+- 附件 `Lumina-DSH-0.0.1-alpha-Windows.zip`：104,732,128 字节，state=uploaded 已核验，与本地候选 SHA-256 `ade40c4dd565000d4ed70abdbbd0c26e3e30dcd38ada2ecb0b1b5937042fee87` 一致
+- 他人安装：下载附件解压后按包内「安装与回退.md」操作；需要源码可 clone 仓库
 ## 交付核对
 
 - `PROGRESS.md` ✓　`SELF_REVIEW.md` ✓　`MANUAL_TEST.md` ✓　`CODEX_REVIEW.md` ✓

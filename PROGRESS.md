@@ -91,3 +91,9 @@
 - batch07 退役最后 4 个隔离测试根（lumina-insp-01、fieldweb1、fielddesk1、orbit-ab2）：1477 文件、80 条合成会话记录头，残留 0。审计记录 evidence/ASTRA/MAIN/retired-batch07.json，ROUND-LOG 同步。
 - 七批合计退役 108 个隔离测试根、2800 条合成会话记录头；均为 isolation.json 标记的合成根，日常数据、个人配置、真实会话与构建基础设施未动。
 - 剩余：用户实操验收（MANUAL_TEST.md / 包内试用清单）与 Codex 独立复核；无自动化工作遗留。
+## 13:56 UTC · GitHub 仓库上线与首个 Release
+
+- 远程 origin 指向 https://github.com/zhjr2007/lumi-ember-dsh-lumina.git（公开空仓库，当日创建）。main 推送成功（30bd570），标签 v0.0.1-alpha 同步推送。
+- Release v0.0.1-alpha（预发布）创建，候选 ZIP 附件上传并核验：state=uploaded、104,732,128 字节与本地一致。
+- 认证经 Git Credential Manager（gh CLI 令牌过期未修复，GCM 对 git 与 API 均有效）。
+- DELIVERY.md 增加 GitHub 章节。
