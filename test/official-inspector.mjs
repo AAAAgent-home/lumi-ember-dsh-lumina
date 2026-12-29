@@ -1,4 +1,4 @@
-// Real copied DSH Web + official read-only Session Inspector, synthetic sessions only.
+// Real copied DSH Web or isolated Desktop + official read-only Session Inspector, synthetic sessions only.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {join,isAbsolute} from 'node:path';
@@ -13,32 +13,49 @@ const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const json=(p,value)=>fs.writeFileSync(p,JSON.stringify(value,null,2)+'\n');
 const hash=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const redact=s=>String(s).replace(/(?:https?|wss?):\/\/[^\s]+/g,'<address>').replace(/(token|cookie|authorization|secret|password)\s*[=:]\s*\S+/gi,'$1=<hidden>');
-const tag=randomBytes(4).toString('hex');
-const name='b10-inspector-'+tag;
-const base='B10-'+tag+'-';
+const desktop=process.argv[2]==='--isolated-desktop';
+const kind=desktop?'desktop':'web';
+const tag=desktop?process.argv[3]:randomBytes(4).toString('hex');
+assert.match(tag,/^[a-z0-9-]{3,33}$/);
+const name=desktop?tag:'b10-inspector-'+tag;
+const base=desktop?'':'B10-'+tag+'-';
+const preinstalled=desktop&&process.argv.includes('--preinstalled');
+const ownedTemp=desktop&&process.argv.includes('--owned-temp');
+const neighbor=preinstalled&&process.argv.includes('--neighbor');
 const moduleDir=join(nm,'dsh-experimental-session-inspector');
 const official=read(join(moduleDir,'package.json'));
 assert.equal(official.name,'@deepseek-ai/dsh-experimental-session-inspector');
-assert.ok(!fs.existsSync(join(root,'.astra','lab-'+name)));
-const box=setup(name,'web',root,{plugin:true,fixtures:true,models:false});
+if(!preinstalled)assert.ok(!fs.existsSync(join(root,'.astra','lab-'+name)));
+if(ownedTemp&&preinstalled)assert.ok(fs.existsSync(join(root,'.astra','owned-'+name+'.json')));
+const source=process.env.LUMINA_PACKAGE||root;
+const box=setup(name,kind,source,{plugin:true,fixtures:true,models:desktop,preserveProfile:preinstalled,ownedTemp});
 const marker=join(box.lab,'isolation.json');
-assert.deepEqual(read(marker),{root:box.lab,kind:'web',purpose:'lumina-synthetic-v1'});
+assert.deepEqual(read(marker),{root:box.lab,kind,purpose:'lumina-synthetic-v1'});
+const bundles=read(join(box.profile,'package.json')).dsh.profile.bundles;
+assert.ok(bundles.includes(pkg.name)&&bundles.includes('@local/lumina-synthetic-lab'));
+if(neighbor)assert.ok(bundles.includes('@lab/dsh-neighbor'));
+const installed=join(box.profile,'node_modules',pkg.name);
 const cleanupFile=join(out,'B10-cleanup.json');
 const cleanup=fs.existsSync(cleanupFile)?read(cleanupFile):[];
-cleanup.push({root:box.lab,owner:'B',purpose:'B10 isolated official Session Inspector',marker});
-json(cleanupFile,cleanup);
+if(!desktop){
+  cleanup.push({root:box.lab,owner:'B',purpose:'B10 isolated official Session Inspector',marker});
+  json(cleanupFile,cleanup);
+}
 // Only mount the inert-host Session Inspector, not the full developer suite or HTTP capture.
 const patch=join(box.profile,'cordis.patch.yml');
-fs.writeFileSync(patch,fs.readFileSync(patch,'utf8').replaceAll('127.0.0.1:35819','127.0.0.1:35839')+
+assert.equal(fs.realpathSync.native(patch),patch);
+assert.equal(fs.statSync(patch).nlink,1);
+if(!fs.readFileSync(patch,'utf8').includes('dsh-experimental-session-inspector'))
+  fs.writeFileSync(patch,fs.readFileSync(patch,'utf8').trimEnd().concat('\n').replaceAll('127.0.0.1:35819','127.0.0.1:35839')+
   "- insert:\n    - id: session-inspector\n      name: '@deepseek-ai/dsh-experimental-session-inspector'\n");
-const report={name,kind:'web',port,host:read(join(nm,'dsh','package.json')).version,
+const report={name,kind,preinstalled,neighbor,port:desktop?null:port,host:read(join(nm,'dsh','package.json')).version,
   plugin:official.name,version:official.version,client:hash(join(moduleDir,'lib/client.js')),
-  lumina:pkg.version,luminaClient:hash(join(root,'lib/client.js')),luminaHost:hash(join(root,'lib/index.js')),
-  skin:hash(join(root,'assets/skin.css')),checks:[],samples:[],errors:[],screens:[]};
-const save=()=>json(join(out,'B10-web-'+tag+'.json'),report);
+  lumina:pkg.version,luminaClient:hash(join(installed,'lib/client.js')),luminaHost:hash(join(installed,'lib/index.js')),
+  skin:hash(join(installed,'assets/skin.css')),checks:[],samples:[],errors:[],screens:[]};
+const save=()=>json(join(out,desktop?'report.json':'B10-web-'+tag+'.json'),report);
 const pass=(label)=>{report.checks.push(label);save();console.log('PASS',label);};
 save();
-const run=await launch({kind:'web',name,port,options:{preserveProfile:true,fixtures:false,models:false}});
+const run=await launch({kind,name,port,options:{preserveProfile:true,fixtures:false,models:desktop,ownedTemp}});
 const {page}=run;
 page.on('pageerror',error=>report.errors.push(redact(error.message).slice(0,280)));
 const shot=async label=>{
@@ -146,7 +163,10 @@ async function closeInspector(){
 }
 try {
   page.setDefaultTimeout(12000);
-  await page.setViewportSize({width:1620,height:980});
+  if(desktop){
+    const view=await run.app.browserWindow(page);
+    await view.evaluate(win=>win.setContentSize(1460,888));await view.dispose();
+  }else await page.setViewportSize({width:1620,height:980});
   await page.locator('[data-lm-launch]').waitFor({timeout:55000});
   await page.addLocatorHandler(page.locator('.lumina-boot-skip:visible').first(),async()=>page.locator('.lumina-boot-skip:visible').first().click());
   const end=Date.now()+30000, seed=join(box.lab,'seed.json');
@@ -159,6 +179,17 @@ try {
   await gettingStarted.waitFor({timeout:6500}).catch(()=>{});
   if(await gettingStarted.isVisible()){await button('关闭').last().click();await gettingStarted.waitFor({state:'hidden'});}
   await wait(700);
+  if(neighbor){
+    const entry=page.locator('[data-lab-neighbor=launch]');
+    await entry.waitFor();assert.equal(await entry.count(),1);
+    await entry.click();
+    const panel=page.locator('[data-lab-neighbor=settings]');
+    await panel.waitFor();
+    await panel.getByText('已读取 · 修订 0',{exact:true}).waitFor();
+    await shot('00-neighbor');await page.keyboard.press('Escape');
+    await panel.waitFor({state:'hidden'});
+    pass('Independent neighbor opens on the same profile as the official Inspector');
+  }
   const before=await snapshot();
   assert.deepEqual([before[7].length,before[3].length],[6,2]);
   report.before=before;
@@ -230,9 +261,15 @@ try {
   await native(7).click({button:'right'});
   await page.getByRole('menuitem',{name:'复制 Session ID',exact:true}).waitFor();
   await shot('native-actions');
-  await page.getByRole('menuitem',{name:'复制 Session ID',exact:true}).click();
-  await page.waitForFunction(async value=>(await navigator.clipboard.readText())===value,id(7));
-  pass('After closing inspector, native switch and copy target session 7 on headless clipboard');
+  if(desktop){
+    if(neighbor)await page.getByRole('menuitem',{name:'用邻插件记笔记',exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    pass('Native row and copy action remain accessible without touching the system clipboard');
+  }else{
+    await page.getByRole('menuitem',{name:'复制 Session ID',exact:true}).click();
+    await page.waitForFunction(async value=>(await navigator.clipboard.readText())===value,id(7));
+    pass('After closing inspector, native switch and copy target session 7 on headless clipboard');
+  }
   await button('返回增强侧栏').first().click();
   await row(3).click();
   await page.getByText('访谈的开放编码怎么做？',{exact:false}).first().waitFor();
@@ -247,7 +284,7 @@ try {
   pass('Both preview snapshots unchanged and no uncaught renderer exceptions');
   report.ok=true;
 } catch(error){
-  report.error=redact(error.stack).slice(0,1350);
+  report.error=redact(error.stack).replaceAll(box.lab,'<lab>').replaceAll(root,'<repo>/').slice(0,1350);
   await shot('failure').catch(()=>{});
   report.buttons=await page.locator('button:visible').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label')||el.title||el.innerText).filter(Boolean).slice(-42)).catch(()=>[]);
   console.error(report.error);process.exitCode=1;

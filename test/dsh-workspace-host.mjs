@@ -87,7 +87,14 @@ async function exercise() {
   let ui;
   const capture=async name=>page.screenshot({path:join(proof,'W-'+name+'.png')});
   if(gallery)page.on('request',req=>track(req.url()));
-  const seen=[];
+  const seen=[],traffic=[];
+  page.on('request',req=>{
+    if(!req.url().endsWith('/api/dsh/lumina-suite'))return;
+    try{
+      const {op,args}=req.postDataJSON();
+      if(op==='windowSync'||op==='windowWatch')traffic.push({op,time:Date.now(),count:args.items?.length||1});
+    }catch{}
+  });
   page.on('response',async response=>{
     if(!response.url().endsWith('/api/dsh/lumina-suite'))return;
     try{
@@ -97,7 +104,7 @@ async function exercise() {
         posters.push({wall,theme,stillQuality,result:response.status()});
       }
       if(args.op==='windowSync' && !data.result?.command && !args.args.ack && data.ok)return;
-      if(args.op==='revisions')return;
+      if(args.op==='revisions'||args.op==='windowWatch'&&data.ok)return;
       const info={op:args.op,id:args.args.id,status:response.status(),code:data.code,kind:data.result?.command?.kind,
         target:data.result?.command?.id,ack:args.args.ack?.ok,reason:args.args.ack?.reason,created:args.args.ack?.sessionId};
       seen.push(info);
@@ -332,6 +339,23 @@ async function exercise() {
       assert.ok((await windowHub.innerText()).includes('有草稿'));
       assert.ok(!(await windowHub.innerText()).includes('第二个窗口的内容只在这里'));
       await capture('hub-09-list');
+      if(process.argv.includes('--idle-proof')){
+        await wait(3200);
+        const start=Date.now();
+        const cpu=()=>session.app.evaluate(({app})=>app.getAppMetrics().map(({type,cpu,memory})=>({
+          type,cpu:cpu.percentCPUUsage,privateKiB:memory.privateBytes})));
+        await cpu();
+        await wait(13000);
+        const metrics=await cpu();
+        const stop=Date.now(),quiet=traffic.filter(t=>t.time>=start&&t.time<stop);
+        const counts={windows:live.length,durationMs:stop-start,requests:quiet.length,
+          watch:quiet.filter(t=>t.op==='windowWatch').length,
+          sync:quiet.filter(t=>t.op==='windowSync').length,largestGroup:Math.max(0,...quiet.map(t=>t.count)),metrics};
+        note('idle-window-traffic',counts);
+        if(!process.argv.includes('--no-watch')){
+          assert.ok(counts.watch>=3&&counts.watch<=9&&counts.sync===0&&counts.largestGroup===live.length);
+        }else assert.ok(!counts.watch&&counts.sync>=live.length*12);
+      }
       await centerAction('平铺工作区窗口');await wait(1350);
       await mode('tile','10-tile');
       await a.click('窗口管理');await a.enabled('层叠工作区窗口');await a.shot('hub-11-narrow-center');
@@ -366,6 +390,13 @@ async function exercise() {
         },'关闭其余窗');
       }
       await until(()=>!fs.readdirSync(join(box.local,'LuminaDSH/WebView2')).length,'工作区全部回收');
+      if(process.argv.includes('--idle-proof')){
+        await wait(2200);
+        const start=Date.now();await wait(2700);
+        const leftover=traffic.filter(t=>t.time>=start);
+        note('after-last-window',{durationMs:Date.now()-start,requests:leftover.length});
+        assert.equal(leftover.length,0);
+      }
       note('hub-pass',{windows:live.length,actions:['home','clone','back','forward','tile','cascade','minimize','restore','draft-cancel','close'],
         sessionCountBefore:before,sessionCountAfter:await count(),preserved:true,privateProfiles:0});
       return;

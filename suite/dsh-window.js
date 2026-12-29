@@ -1,6 +1,7 @@
 // Only the original, authenticated DSH Desktop renderer can submit a prompt or
 // create a session. This process owns the native views and validates their UI
 // events. There is no listener, shell command interpolation or desktop secret.
+import { windowWatch } from './window-watch.js';
 import { spawn } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
 import { lstat, readFile } from 'node:fs/promises';
@@ -201,7 +202,12 @@ function timeOf(event) {
 export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating=()=>false }) {
   const views = new Map(), claims = new Map();
   let disposed = false, starting = 0, revision = 0;
-  const layout=windowLayout(views,write);
+  const notices=windowWatch(views,()=>layout.version);
+  const layout=windowLayout(views,write,notices.notify);
+  function watch(args,signal){
+    requireDesktop();
+    return notices.watch(args,signal);
+  }
   function manage(args={}, signal){
     requireDesktop();
     signal?.throwIfAborted();
@@ -272,7 +278,7 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
   function stop(view) {
     if (view.closed) return;
     view.closed = true;
-    views.delete(view.key);layout.changed();
+    views.delete(view.key);notices.notify();layout.changed();
     release(view);
     clearInterval(view.timer);
     view.life.abort();
@@ -362,6 +368,7 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
     if(force || value!==view.snapshot)layout.changed();
     if (force || value !== view.snapshot) write(view, packet);
     view.snapshot = value;
+    if(force)notices.notify();
   }
   async function catalog(view,focusId) {
     const requested=revision;
@@ -519,6 +526,7 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
       claims.set(command.id,command);
     }
     view.command = command; view.issued = false; view.expires = Date.now() + 22000;
+    notices.notify();
   }
   function enqueue(view, work) {
     if (view.closed || view.queueSize > 18) return;
@@ -631,7 +639,7 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
       layout.attach(view);
       view.timer = setInterval(() => tick(view), 1200);
       view.timer.unref();
-      return { key:view.key, sessionId:id };
+      return { key:view.key, sessionId:id, notifications:true };
     } catch (e) {
       if (view) stop(view);
       if (e?.code?.startsWith('windows/') || signal?.aborted) throw e;
@@ -688,7 +696,8 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
   function dispose() {
     disposed = true;
     for (const view of views.values()) stop(view);
+    notices.dispose();
   }
-  return { open, sync, manage, dispose, isSubmitting, invalidate, includes };
+  return { open, sync, manage, watch, dispose, isSubmitting, invalidate, includes };
 }
 

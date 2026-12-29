@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>流眄 · 隔离实测图册</title>
+<style>
+:root{color-scheme:dark;--page:#0c1019;--surface:#151b28;--line:#2a3243;--fg:#eef1f9;--muted:#aab3c7;--accent:#f6da9b;--a2:#f9edd6;--green:#85dac7;--blue:#aecaf7;--r:12px;font:14px/1.5 'Segoe UI','Microsoft YaHei UI','Microsoft YaHei',sans-serif;background:var(--page);color:var(--fg)}
+*{box-sizing:border-box}
+body{max-width:2100px;margin:0 auto;padding:0 clamp(14px,2.55vw,58px) 14px;min-height:100dvh}
+button,a,select{font:inherit;color:inherit;text-decoration:none;outline-offset:4px}
+button,select{cursor:pointer;border:0;background:none;padding:0}
+button,a{transition:color .12s,background-color .15s,border-color .15s}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
+button:active{transform:translateY(1px)}
+h1,h2,p,figure{margin:0}
+a:hover{color:var(--a2);text-decoration:underline}
+header,nav,footer,.bar,.group,.tools,.mark,.count{display:flex;align-items:center}
+header,.bar,footer{justify-content:space-between;gap:14px}
+header{padding-block:21px 16px}
+.mark{gap:13px}.mark svg{width:36px;color:var(--accent)}
+h1{font-weight:600;font-size:21px;letter-spacing:.05em}
+h1 strong{color:var(--accent);margin-right:.6em;font-weight:650}
+.meta,.tools,.count,footer{color:var(--muted);font-size:12.5px}.meta{font-size:12px;margin-top:1px;letter-spacing:.04em}
+nav,.group{gap:8px}
+nav a,.tools a{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px}
+nav a{font-size:13px}
+nav a:hover,.tools a:hover{border-color:var(--muted);text-decoration:none}
+main{display:grid;grid-template-columns:minmax(210px,17.5vw) minmax(0,1fr);gap:clamp(16px,2vw,36px)}
+aside{display:flex;min-height:0;flex-direction:column;gap:10px;border-right:1px solid var(--line);padding-right:16px}
+#sections{display:grid;gap:2px}
+#sections button,.entry{width:100%;text-align:left;display:flex;align-items:center;border-radius:8px;gap:11px;padding:10px 12px;line-height:20px;color:var(--muted)}
+#sections button{color:#d0d6e5}
+#sections small,.entry small,#num{font:12px/20px Consolas,monospace;font-variant-numeric:tabular-nums;color:#939eb8}
+#sections button:hover,.entry:hover,.arrow:hover{background:#1d2536;color:var(--fg)}
+#sections button[aria-pressed=true]{background:var(--accent);color:#24232c;font-weight:650}
+#sections button[aria-pressed=true] small,#sections button[aria-pressed=true] b{color:#49412d}
+#sections b{margin-left:auto;font-size:12px;color:#8c99b3;font-weight:500}
+.mini{padding:11px 10px 0;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+#entries{overflow-y:auto;scrollbar-color:#3d465b transparent;scrollbar-width:thin;flex:1}
+.entry{padding:7px 10px;font-size:13px}
+.entry[aria-current=true]{background:#202941;color:var(--a2)}
+.entry[aria-current=true] small{color:var(--accent)}
+.entry span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+section{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
+.bar{min-height:36px}
+.bar .group{flex-wrap:wrap;gap:10px}
+#badge{color:var(--green);font-size:13px;line-height:1.35}
+#badge[data-kind=mock]{color:var(--accent)}
+#badge[data-kind=layout],#badge[data-kind=web]{color:var(--blue)}
+#size{font:12px Consolas,monospace;color:var(--muted)}
+.tools{gap:7px;flex-shrink:0}
+.tools a{padding:6px 11px}
+#frame{flex:1;display:grid;place-items:center;min-height:0;position:relative;overflow:hidden;background:#090b11;border-radius:var(--r);border:1px solid var(--line);cursor:zoom-in}
+#frame img{position:absolute;width:100%;height:100%;object-fit:contain}
+#frame img.appear{animation:fade .2s ease-out}
+@keyframes fade{from{opacity:.2;transform:scale(.997)}}
+.strip{height:2px;overflow:hidden;background:var(--line)}
+#progress{height:100%;background:var(--accent);transition:width .24s ease-out}
+.caption{display:grid;grid-template-columns:1fr auto;align-items:start;gap:14px}
+h2{font-size:clamp(18px,1.45vw,27px);font-weight:600;letter-spacing:.02em}
+#caption{margin-top:4px;font-size:14px;line-height:1.72;color:#c0c9dc}
+.count{gap:10px}
+#num{color:var(--a2);font-size:14px;white-space:nowrap}
+.arrow,#close{display:grid;place-items:center;border-radius:50%;border:1px solid #3b4458;min-width:38px;height:38px;background:var(--surface);color:var(--fg)}
+.arrow svg{width:18px;height:18px}
+footer{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+footer a{color:var(--accent)}
+dialog{color:var(--fg);border:0;margin:0;padding:0;width:100%;max-width:none;height:100%;max-height:none;background:#06080c;overflow:auto}
+dialog img{display:block;margin:0 auto;cursor:zoom-out}
+dialog::backdrop{background:#06080c}
+#close{position:fixed;z-index:2;right:20px;top:18px;width:auto;padding:0 16px;border-radius:10px;background:#181e2c;color:white}
+#close:hover{border-color:var(--accent)}
+@media(min-width:851px){
+body{display:flex;flex-direction:column;height:max(100dvh,735px)}
+main{min-height:0;flex:1;grid-template-rows:100%}
+.caption{min-height:96px}
+}
+@media(max-width:1150px){
+body{padding-inline:16px}main{gap:17px}#caption{font-size:13px}#sections button,.entry{gap:7px;padding-inline:9px}#size{display:none}.meta{letter-spacing:0}nav a{padding:7px 9px}
+}
+@media(max-width:850px){
+body{padding-inline:12px}header{padding-block:14px 12px;flex-wrap:wrap}
+.mark{gap:9px}.mark svg{width:30px}
+main{display:flex;flex-direction:column;gap:12px}aside{padding:0;border:0;gap:7px;min-width:0}#sections,#entries{display:flex;gap:5px;overflow:auto;scrollbar-width:thin}
+#sections button,.entry{width:auto;white-space:nowrap;flex:none}#sections button{padding:8px 11px;background:var(--surface)}#sections b,.mini,nav a:last-child{display:none}
+.entry{padding:5px 10px}#frame{flex:none;height:clamp(230px,55vw,505px);min-width:0}section{gap:9px}
+footer{flex-wrap:wrap}h1{font-size:18px}.tools a{padding:6px 9px}.meta{font-size:11px}#caption{font-size:14px}
+}
+@media(max-width:550px){
+header{gap:11px}nav{display:flex;width:100%}nav a{font-size:12px;padding:5px 8px}#badge{font-size:12px}#sections small{display:none}
+.caption{grid-template-columns:auto;gap:8px}.count{justify-content:center;gap:22px;grid-row:1}
+#frame{height:clamp(215px,64vw,340px)}.tools{gap:4px}.tools a{font-size:12px;padding:6px 7px}.bar{gap:5px}footer{gap:7px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<header>
+ <div class="mark"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="20" cy="20" r="13.2"/><ellipse cx="20" cy="20" rx="21" ry="7.4" transform="rotate(-36 20 20)"/><path stroke="none" fill="currentColor" d="M20 11.5q.7 7.7 7.8 8.5-7.1.8-7.8 8.5-.8-7.7-7.8-8.5 7-.8 7.8-8.5"/><circle cx="34" cy="7.5" r="2.4" fill="currentColor"/></svg>
+  <div><h1><strong>流眄</strong>隔离实测图册</h1><div class="meta">候选 %%VERSION%%　·　DSH Desktop 0.4.0-rc.1　·　合成会话</div></div>
+ </div>
+ <nav aria-label="其他本地材料"><a href="ws-hub2/index.html" target="_blank" rel="noopener" id="layout">四窗对照 ↗</a><a href="../../../MANUAL_TEST.html" target="_blank" rel="noopener">试用清单 ↗</a><a href="../../../visual-lab/r01/index.html" target="_blank" rel="noopener">动画工程 ↗</a></nav>
+</header>
+<main>
+ <aside aria-label="实测目录"><div id="sections" role="group" aria-label="主题"></div><div class="mini">本组操作</div><div id="entries" role="group" aria-label="画面"></div></aside>
+ <section aria-label="当前记录">
+ <div class="bar"><div class="group"><span id="badge"></span><span id="size"></span></div>
+ <div class="tools"><a id="raw" target="_blank" rel="noopener">原图 ↗</a><a id="report" target="_blank" rel="noopener">记录 ↗</a></div></div>
+ <button type="button" id="frame" aria-label="放大当前截图"><img id="screen" alt=""></button>
+ <div class="strip"><div id="progress"></div></div>
+ <div class="caption">
+ <div aria-live="polite" aria-atomic="true"><h2 id="title"></h2><p id="caption"></p></div>
+ <div class="count">
+ <button type="button" class="arrow" id="prior" aria-label="上一张" title="上一张（左方向键）"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m12.5 4-6 6 6 6"/></svg></button>
+ <span id="num"></span>
+ <button type="button" class="arrow" id="next" aria-label="下一张" title="下一张（右方向键）"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m7.5 4 6 6-6 6"/></svg></button>
+ </div></div></section>
+</main>
+<footer><span>本地开发记录，包含迭代中的画面。Desktop 使用隔离开发壳，用户实操与独立复核待完成。</span><a href="ROUND-LOG.md" target="_blank" rel="noopener">开发记录 ↗</a></footer>
+<dialog id="zoom" aria-label="原尺寸截图"><button type="button" id="close" autofocus>关闭　Esc</button><img id="original" alt=""></dialog>
+<script>
+'use strict';
+const frames=%%SLIDES%%;
+const groups=[...new Set(frames.map(x=>x.section))],$=s=>document.getElementById(s);
+const labels={desktop:'●　隔离 Desktop',web:'●　隔离 DSH Web',mock:'◇　模拟界面',layout:'◫　实窗坐标复排'};
+const pad=n=>String(n).padStart(2,'0');
+let current=-1;
+function el(tag,str){const n=document.createElement(tag);n.textContent=str;return n}
+groups.forEach((name,i)=>{
+ const b=el('button','');
+ b.append(el('small',pad(i+1)),el('span',name),el('b',frames.filter(f=>f.section===name).length));
+ b.onclick=()=>jump(frames.findIndex(f=>f.section===name));$('sections').append(b);
+});
+function jump(n){
+ const index=(n+frames.length)%frames.length,d=frames[index];
+ if(index===current)return;
+ const switched=d.section!==frames[current]?.section;
+ current=index;
+ if(switched){
+   for(const [i,b]of [...$('sections').children].entries())b.setAttribute('aria-pressed',String(groups[i]===d.section));
+   $('entries').replaceChildren();
+   frames.forEach((f,i)=>{
+    if(f.section!==d.section)return;
+    const b=el('button','');b.className='entry';b.title=f.title;b.dataset.n=i;
+    b.append(el('small',pad(i+1)),el('span',f.title));b.onclick=()=>jump(i);$('entries').append(b)
+   });
+ }
+ for(const b of $('entries').children)b.setAttribute('aria-current',String(+b.dataset.n===index));
+ const reveal=(list,selector)=>{
+   const b=list.querySelector(selector);
+   if(list.scrollWidth>list.clientWidth)list.scrollLeft=Math.max(0,b.offsetLeft-list.offsetLeft-list.clientWidth/2+b.offsetWidth/2);
+   if(list.scrollHeight>list.clientHeight){
+    const top=b.getBoundingClientRect().top-list.getBoundingClientRect().top;
+    if(top<0)list.scrollTop+=top;
+    else if(top+b.offsetHeight>list.clientHeight)list.scrollTop+=top+b.offsetHeight-list.clientHeight;
+   }
+ };
+ reveal($('entries'),'[aria-current=true]');reveal($('sections'),'[aria-pressed=true]');
+ $('badge').textContent=labels[d.kind];$('badge').dataset.kind=d.kind;
+ $('size').textContent=d.width+' × '+d.height;
+ $('caption').textContent=d.caption;$('title').textContent=d.title;
+ $('raw').href=d.src;$('raw').title='SHA-256 '+d.digest;$('report').href=d.record;
+ $('num').textContent=pad(index+1)+' / '+frames.length;
+ $('progress').style.width=100*(index+1)/frames.length+'%';
+ const screen=$('screen');screen.classList.remove('appear');screen.alt=d.title;screen.src=d.src;
+ screen.onload=()=>screen.classList.add('appear');
+ const des='#'+String(index+1);
+ if(location.hash!==des)history.replaceState(null,'',des);
+}
+function nav(){const n=Number(location.hash.slice(1));jump(Number.isInteger(n)&&n>=1&&n<=frames.length?n-1:0)}
+$('prior').onclick=()=>jump(current-1);$('next').onclick=()=>jump(current+1);
+$('frame').onclick=()=>{
+ $('original').src=$('screen').src;$('original').alt=$('screen').alt;$('zoom').showModal();$('zoom').scrollTo(0,0);
+};
+$('zoom').onclose=()=>$('original').removeAttribute('src');
+$('original').onclick=$('close').onclick=()=>$('zoom').close();
+window.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||$('zoom').open)return;
+ const n={ArrowRight:current+1,ArrowLeft:current-1,Home:0,End:frames.length-1}[e.key];
+ if(n===undefined)return;
+ e.preventDefault();jump(n);
+});
+window.addEventListener('hashchange',nav);nav();
+</script>
+</html>

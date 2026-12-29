@@ -39,7 +39,24 @@ try{
     else assert.ok(report.first.resolution[0]>=1920&&report.first.resolution[1]>=1080);
  }
  assert.ok(report.first.muted&&report.first.rate===1);
- await shot('01-start');
+ const playback=overlay.evaluate(n=>new Promise(resolve=>{
+   const v=n.querySelector('video'),start=v.getVideoPlaybackQuality();
+   const finish=ended=>{
+     clearTimeout(limit);
+     const q=v.getVideoPlaybackQuality();
+     resolve({ended,from:start.totalVideoFrames,firstDrop:start.droppedVideoFrames,
+       total:q.totalVideoFrames,dropped:q.droppedVideoFrames,match:n.dataset.match,fade:n.dataset.fading});
+   };
+   const limit=setTimeout(()=>finish(false),9500);
+   v.addEventListener('ended',()=>finish(true),{capture:true,once:true});
+ }));
+ if(!process.argv.includes('--performance-only'))await shot('01-start');
+ report.playback=await playback;
+ assert.equal(report.playback.ended,true);
+ if(process.argv.includes('--h3')){
+   assert.equal(report.playback.match,report.settings.outfit==='field'?'aurora':'observatory');
+   assert.equal(report.playback.fade,'true');
+ }
  await overlay.waitFor({state:'hidden',timeout:10500});
  await page.waitForFunction(()=>document.querySelector('#lumina-scene')?.dataset.wallpaperStatus==='loop');
  await wait(520);await shot('02-wall');console.log('PASS cold restart plays selected edition once then restores wall');

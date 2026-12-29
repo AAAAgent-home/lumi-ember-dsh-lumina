@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>流眄 0.0.1 · 实操手记</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f5f1;--surface:white;--text:#252630;--muted:#5b5f6c;--line:#dddcd8;--ink:#995117;--focus:#b26621;--soft:#f8eee3;--accent:#874313;--on:#fff;--green:#127452;--red:#b43137}
+@media(prefers-color-scheme:dark){:root{--bg:#10121b;--surface:#1a1d2a;--text:#f4f3ef;--muted:#b3b7c7;--line:#373949;--ink:#eecc84;--focus:#e8be67;--soft:#302923;--accent:#edcd84;--on:#261c0b;--green:#76dabe;--red:#ff9b94}}
+*{box-sizing:border-box}
+html{scroll-padding-top:103px}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 "Segoe UI","Microsoft YaHei UI",system-ui,sans-serif}
+main{width:min(100% - 40px,1060px);margin:0 auto;padding:43px 0 80px}
+header{display:grid;gap:8px;margin:0 0 23px}
+.brand,.tool,nav,footer,.meter{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{letter-spacing:.14em;font-size:13px;font-weight:650;color:var(--ink)}
+.brand svg{width:30px;stroke:currentColor}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(28px,5vw,38px);line-height:1.45;font-weight:650;letter-spacing:.035em}
+p{color:var(--muted)}header p{max-width:800px}
+nav{gap:8px 18px;margin:14px 0}
+a{color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
+button,input,select,textarea{font:inherit;color:inherit;padding:.49em .68em;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-width:0;max-width:100%}
+select,button,summary{cursor:pointer}
+button,a,select{transition:color .16s,background-color .16s,border-color .16s}
+button:hover,select:hover{border-color:var(--focus)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+details{border-block:1px solid var(--line);padding:15px 0}
+summary{font-weight:650}
+#about{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:18px auto 5px;font-size:14px;color:var(--muted)}
+label input{display:block;width:100%;margin-top:4px;color:var(--text)}
+.tool{position:sticky;top:0;z-index:1;background:var(--bg);padding:14px 0;margin:8px auto 0;border-bottom:1px solid var(--line)}
+.meter{margin-right:auto;gap:8px;font-size:14px}
+progress{height:9px;accent-color:var(--ink);inline-size:112px}
+#tally{font-variant-numeric:tabular-nums}
+h2{font-size:21px;font-weight:650;margin:34px 0 13px}
+section{margin-bottom:30px}
+article{display:grid;grid-template-columns:2.2rem 1fr 29%;gap:17px;background:var(--surface);border:1px solid var(--line);border-bottom:0;padding:19px 23px;}
+article:first-of-type{border-radius:13px 13px 0 0}
+article:last-child{border-bottom:1px solid var(--line);border-radius:0 0 13px 13px}
+.step{height:2.2rem;display:grid;place-items:center;background:var(--soft);color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;border-radius:11px;font-size:14px}
+h3{font-size:16px;font-weight:560;line-height:1.65}
+.description p{font-size:14px;margin-top:8px}
+.description p:before{content:"预期　";font-weight:600;color:var(--ink)}
+.record{display:flex;align-items:stretch;gap:8px;flex-direction:column;font-size:14px}
+.record textarea{display:block;width:100%;resize:vertical;min-height:60px}
+article[data-state=ok] select{color:var(--green)}
+article[data-state=some] select{color:var(--ink)}
+article[data-state=issue] select,#g4 h2{color:var(--red)}
+[hidden]{display:none!important}
+#notice{margin-top:12px;color:var(--ink)}
+footer{justify-content:space-between;font-size:13px;color:var(--muted)}
+@media(max-width:790px){main{width:calc(100% - 28px);padding-top:23px}html{scroll-padding-top:15px}.tool{position:static;gap:8px;font-size:14px}.meter{width:100%}progress{flex:1}article{grid-template-columns:2.2rem 1fr;gap:12px;padding:17px 11px}.record{grid-column:1/-1;display:grid;grid-template-columns:100px 1fr;align-items:start}#about{grid-template-columns:1fr}nav{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{body{font-size:12px}main{padding:0;width:100%}.tool,nav,footer,button{display:none}article{break-inside:avoid;padding:10px 12px}h2{break-after:avoid}h3,.description p{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="12"/><ellipse cx="16" cy="16" rx="17" ry="5" transform="rotate(-36 16 16)"/><path d="M14 9v9m-4-4.5h8M23 18v5m-2.5-2.5h5"/></svg>流眄 0.0.1　/　DSH Desktop</div>
+<h1>实操手记</h1>
+<p>先试开窗，再试会话操作。移动、分叉、删除和工作树清理只用一次性测试数据。遇到目标不符或权限异常时，请停下操作并记下最后一步。</p>
+<p>只在本页内填写，刷新或关闭前请导出。页面不会联网或读取 DSH。反馈中请隐去个人路径、账号和会话内容。</p>
+</header>
+<details open><summary>本次测试环境</summary><div id="about"><label>日期与发行 ZIP 的 SHA-256<input type="text" autocomplete="off" maxlength="360"></label>
+<label>Windows 版本、DSH 版本、显示器数量与缩放<input type="text" autocomplete="off" maxlength="360"></label>
+<label>使用的插件组合、是否使用模型、是否使用 WebView2<input type="text" autocomplete="off" maxlength="360"></label>
+<label>测试配置、仓库与日常数据已分离<input type="text" autocomplete="off" maxlength="360"></label>
+<label>试用结论与复测版本<input type="text" autocomplete="off" maxlength="360"></label></div></details>
+<nav aria-label="定位分组"><a href="#g0">先看主窗和多窗口</a><a href="#g1">管理、搜索和原生兼容</a><a href="#g2">移动、分叉和 Git</a><a href="#g3">外观和性能</a><a href="#g4">破坏性动作仅用一次性样本</a></nav>
+<div class="tool">
+<div class="meter"><progress id="progress" value="0" max="30" aria-label="已填写项数"></progress><span id="tally" aria-live="polite">已填 0 / 30</span></div>
+<select id="filter" aria-label="筛选结果"><option value="all">全部项目</option><option value="todo">待实操</option><option value="issues">待复核</option><option value="done">已通过</option></select>
+<button id="print">打印</button><button id="save" class="primary">导出记录</button>
+</div>
+<p role="status" id="notice"></p>
+<section id="review"><section class="group" id="g0"><h2>先看主窗和多窗口</h2><article data-num="01">
+  <div class="step">01</div>
+  <div class="description"><h3>对照校验值，解压后运行 Install.cmd，启动 DSH 0.4.0-rc.1，在插件页和设置中找到流眄。</h3><p>只出现一个流眄和一组七个开关。不开副窗时没有额外工作区。</p></div>
+  <div class="record">
+    <select aria-label="第 01 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 01 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="02">
+  <div class="step">02</div>
+  <div class="description"><h3>保持一个主窗会话，输入草稿。按 Ctrl + Shift + N 两次。在新窗的窗口管理中再开一窗。</h3><p>每个新窗有独立标题栏，空白窗不创建会话，主窗未切换且草稿保留。</p></div>
+  <div class="record">
+    <select aria-label="第 02 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 02 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="03">
+  <div class="step">03</div>
+  <div class="description"><h3>从侧栏右键另一会话，在新窗口中打开。在每个副窗分别按 Ctrl + B，再试 Ctrl + K 和 Alt + 左 / 右。</h3><p>会话定位正确。可独立收放侧栏、搜索、前进和后退，不抢切其他窗口。</p></div>
+  <div class="record">
+    <select aria-label="第 03 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 03 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="04">
+  <div class="step">04</div>
+  <div class="description"><h3>拖到不同缩放的屏幕，缩窄、放大、最小化和恢复。用主窗 Ctrl + Alt + L 平铺，再从副窗层叠。</h3><p>工作区可自由摆放，标题清楚、输入区可用。主窗和轻量窗位置不变。</p></div>
+  <div class="record">
+    <select aria-label="第 04 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 04 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="05">
+  <div class="step">05</div>
+  <div class="description"><h3>两窗打开同一会话，分别输入不同的中文和多行草稿。切到别的会话再回来，尝试从主窗关闭其中一个，选择继续编辑。</h3><p>输入法选词时不误发。两份草稿保持独立。窗口管理只标记有草稿，不显示正文。</p></div>
+  <div class="record">
+    <select aria-label="第 05 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 05 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="06">
+  <div class="step">06</div>
+  <div class="description"><h3>在两扇窗分别选择不同项目，用 Ctrl + N 创建两个测试任务，各要求返回不同的短标记。切换布局，停止其中一轮。</h3><p>项目正确、结果不串写，停止前明确核对目标。另一轮继续。同会话的其他窗口能看到进展。</p></div>
+  <div class="record">
+    <select aria-label="第 06 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 06 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="07">
+  <div class="step">07</div>
+  <div class="description"><h3>用不涉及隐私的样例触发需要审批的操作，在副窗回主窗并拒绝。另一次任务运行中关闭副窗，稍后重新打开。</h3><p>审批只决定一次，结果同步。关闭副窗不停止任务，重开可见已提交内容。</p></div>
+  <div class="record">
+    <select aria-label="第 07 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 07 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="08">
+  <div class="step">08</div>
+  <div class="description"><h3>把「新窗口布局」改成轻量，右键再开，切回工作区。保留两种窗口，分别最小化、还原、关闭。</h3><p>已开窗口不被换掉，管理清单数量正确。最后一窗关闭后工作区释放，再开可用。</p></div>
+  <div class="record">
+    <select aria-label="第 08 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 08 项实际记录"></textarea>
+  </div>
+</article></section>
+<section class="group" id="g1"><h2>管理、搜索和原生兼容</h2><article data-num="09">
+  <div class="step">09</div>
+  <div class="description"><h3>在没有模型的测试配置按 Ctrl + Shift + L，查找会话并预览一条已归档的图文记录。</h3><p>管理器能打开，图片可看，没有自动恢复或发起模型请求。</p></div>
+  <div class="record">
+    <select aria-label="第 09 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 09 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="10">
+  <div class="step">10</div>
+  <div class="description"><h3>为标题、用户消息、助手答复、标签、工具输出分别放入相同测试词。先默认搜索再打开工具搜索。</h3><p>默认命中前四类，工具独有结果只在开启后出现。长会话可加载更多消息。</p></div>
+  <div class="record">
+    <select aria-label="第 10 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 10 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="11">
+  <div class="step">11</div>
+  <div class="description"><h3>注册父项目、子项目、孙项目和同前缀的独立项目。收起父级，搜索孙级会话，切换是否包含子项目。</h3><p>同前缀项目不误归类。可定位目标、恢复折叠，按归属筛选。</p></div>
+  <div class="record">
+    <select aria-label="第 11 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 11 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="12">
+  <div class="step">12</div>
+  <div class="description"><h3>新建、改名、移动及折叠分区。给一条会话添加多个标签，移至另一分区，按标签过滤并重启。</h3><p>每条记录最多属于一个分区，标签可多选。项目、目录和会话 ID 保持不变。</p></div>
+  <div class="record">
+    <select aria-label="第 12 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 12 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="13">
+  <div class="step">13</div>
+  <div class="description"><h3>前台保留 A，右键 B 再试 B 的省略号。逐项复制标题、ID、路径、链接、Markdown、最近一轮、所有提问和可见对话。</h3><p>目标始终是 B。全部提问不夹带工具或系统提示。把链接粘进同一 Host 的管理器搜索框可以定位 B。</p></div>
+  <div class="record">
+    <select aria-label="第 13 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 13 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="14">
+  <div class="step">14</div>
+  <div class="description"><h3>分别切换七个开关。关闭皮肤和桌宠，使用管理器。切回原生侧栏，检查置顶、原有菜单、邻近插件按钮和设置。</h3><p>可独立开关，原生功能正常，反复切换没有重复入口，原生聊天草稿未丢失。</p></div>
+  <div class="record">
+    <select aria-label="第 14 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 14 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="15">
+  <div class="step">15</div>
+  <div class="description"><h3>查看内置预设差异，另存、复制、改名、更新并应用自定义预设。冷启动后删除当前自定义预设。</h3><p>内置预设只读。重启保留自定义项，删除后当前开关仍有效，不修改模型和工作树保护。</p></div>
+  <div class="record">
+    <select aria-label="第 15 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 15 项实际记录"></textarea>
+  </div>
+</article></section>
+<section class="group" id="g2"><h2>移动、分叉和 Git</h2><article data-num="16">
+  <div class="step">16</div>
+  <div class="description"><h3>在临时项目将会话移至另一个项目。先只移归属，再勾选同步执行目录。重开并对照 ID、历史、项目和目录。</h3><p>第一种保留原执行目录，第二种改变后续执行目录。均不移动项目文件，已开终端仍在原处。</p></div>
+  <div class="record">
+    <select aria-label="第 16 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 16 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="17">
+  <div class="step">17</div>
+  <div class="description"><h3>选一个不存在的目标目录，或选择一条正在运行的测试会话尝试移动。</h3><p>操作被拦截或有明确错误，旧归属和历史可核实，不把失败显示为成功。</p></div>
+  <div class="record">
+    <select aria-label="第 17 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 17 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="18">
+  <div class="step">18</div>
+  <div class="description"><h3>从历史中间一条消息分叉，在新窗打开。分别试继承、仅换模型、仅换 Agent 预设和其他项目。</h3><p>新 ID 只继承截至所选消息的历史，含所选消息。新旧配置各自生效，源会话不变。</p></div>
+  <div class="record">
+    <select aria-label="第 18 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 18 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="19">
+  <div class="step">19</div>
+  <div class="description"><h3>临时 Git 仓库在同一个文件做部分暂存，再保留未暂存改动。新增两份未跟踪文件，选择其中一份带入新工作树。</h3><p>新分支和独立目录可定位，暂存与未暂存层次一致，只带入勾选的文件。源分支、索引和工作目录不变。</p></div>
+  <div class="record">
+    <select aria-label="第 19 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 19 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="20">
+  <div class="step">20</div>
+  <div class="description"><h3>关闭带入，另建干净检出。查看工作树管理器中的目录、分支、空间和关联会话。</h3><p>不带入原改动，列表中每个独立检出只列一次。预览和实际目录一致。</p></div>
+  <div class="record">
+    <select aria-label="第 20 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 20 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="21">
+  <div class="step">21</div>
+  <div class="description"><h3>以两条测试会话共享独立检出，单条与批量归档，等待宿主任务结束，再重启并恢复。</h3><p>不能证明保留时有拦截。允许归档时独立检出、忽略文件和未提交改动仍在，恢复后能继续使用。</p></div>
+  <div class="record">
+    <select aria-label="第 21 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 21 项实际记录"></textarea>
+  </div>
+</article></section>
+<section class="group" id="g3"><h2>外观和性能</h2><article data-num="22">
+  <div class="step">22</div>
+  <div class="description"><h3>在全局外观依次查看 4 张动态壁纸和静景集 01。切浅色、深色，收放侧栏，拖窄工作区。</h3><p>静景共 8 项，轻量和高清共用同一条目。焦点自然，文本、点击区域和输入框清楚。</p></div>
+  <div class="record">
+    <select aria-label="第 22 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 22 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="23">
+  <div class="step">23</div>
+  <div class="description"><h3>低动态下切到静景，分别从主窗和副窗为会话换背景。冷启动，恢复跟随全局，选回动态壁纸。</h3><p>静景没有视频循环，回读正确。换壁纸不联动衣装或桌宠，动态档位保留。工作区使用静态画面。</p></div>
+  <div class="record">
+    <select aria-label="第 23 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 23 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="24">
+  <div class="step">24</div>
+  <div class="description"><h3>选全息四屏，分别观察空闲、执行、审批、停止。检查正面坐姿、眼睛、膝上键盘和四块屏的运动。</h3><p>屏幕上三下一，不挡眼，无双屏叠印。请记录喜欢和希望修改的状态。</p></div>
+  <div class="record">
+    <select aria-label="第 24 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 24 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="25">
+  <div class="step">25</div>
+  <div class="description"><h3>在启动片头中选 H3，分别预览常服和外勤。试「匹配片尾场景」、Esc 和启动时自动播放。</h3><p>可跳过，无声音。常服接天文台，外勤接极光。一次启动最多自动播放一次。请记录脸部、手部、发丝与衔接观感。</p></div>
+  <div class="record">
+    <select aria-label="第 25 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 25 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="26">
+  <div class="step">26</div>
+  <div class="description"><h3>体验菜单展开、勾选、设置切换和输入。切低动态、系统减少动态效果、最小化与恢复。</h3><p>控件反馈及时，静态偏好有效。恢复后无重影或重复视频。记录明显卡顿、掉帧及当时窗口数量。</p></div>
+  <div class="record">
+    <select aria-label="第 26 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 26 项实际记录"></textarea>
+  </div>
+</article></section>
+<section class="group" id="g4"><h2>破坏性动作仅用一次性样本</h2><article data-num="27">
+  <div class="step">27</div>
+  <div class="description"><h3>仅用一次性测试记录。A 有两个空闲侧对话，B 空闲，C 正在运行。同时勾选 A、B、C 请求删除，再取消勾选 C。</h3><p>首次整批暂停且保留选择。移除 C 后明确列出 4 条。取消后无变化，C 完成也不自动续删。</p></div>
+  <div class="record">
+    <select aria-label="第 27 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 27 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="28">
+  <div class="step">28</div>
+  <div class="description"><h3>等 C 空闲并解除占用，重新全选，逐项对照 5 个 ID。留一个普通分叉作对照。先取消，再按意愿勾选不可撤销提示并明确确认。</h3><p>不勾选无法提交。确认后只处理列出的 5 条，重启复查正文、搜索与未选分叉。遇部分失败先核实清单。</p></div>
+  <div class="record">
+    <select aria-label="第 28 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 28 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="29">
+  <div class="step">29</div>
+  <div class="description"><h3>在临时工作树试有改动、有关联和取消三种情况。仅对已经无引用、无改动的专用检出，关闭外部工具，单独确认清理。</h3><p>受保护的目录未被清理。确认成功后仅所选检出移除，主目录、分支、提交和会话保留。</p></div>
+  <div class="record">
+    <select aria-label="第 29 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 29 项实际记录"></textarea>
+  </div>
+</article>
+<article data-num="30">
+  <div class="step">30</div>
+  <div class="description"><h3>保存草稿、结束所有任务并关闭副窗。先从插件页禁用并重启，再退出后运行 Uninstall.cmd，重开 DSH。</h3><p>原生新建、聊天、菜单和其他插件可用，流眄入口消失。配置和既有数据保留。卸载不会撤销已执行的操作。</p></div>
+  <div class="record">
+    <select aria-label="第 30 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
+    <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 30 项实际记录"></textarea>
+  </div>
+</article></section></section>
+<footer><span>开发初评、个人试用和独立技术审核分别记录。</span><a href="#">回到顶部</a></footer>
+</main>
+<script>
+const all=s=>Array.from(document.querySelectorAll(s)),one=s=>document.querySelector(s);
+const rows=all('article'),filter=one('#filter');
+function refresh(){
+ let checked=0,passed=0;
+ rows.forEach(r=>{
+  const value=r.querySelector('select').value;
+  if(value)checked++;if(value==='ok')passed++;
+  r.dataset.state=value;
+  r.hidden=filter.value==='todo'?!!value:filter.value==='issues'?!['issue','some','skip'].includes(value):filter.value==='done'?value!=='ok':false;
+ });
+ one('#tally').textContent='已填 '+checked+' / '+rows.length+'　通过 '+passed;
+ one('#progress').value=checked;
+ all('.group').forEach(g=>g.hidden=!g.querySelector('article:not([hidden])'));
+ one('#notice').textContent=rows.every(r=>r.hidden)?'当前筛选下没有项目。':'';
+}
+document.addEventListener('change',refresh);
+all('nav a').forEach(a=>a.onclick=()=>{filter.value='all';refresh();});
+one('#print').onclick=()=>{filter.value='all';refresh();window.print();};
+one('#save').onclick=()=>{
+ const rec=['流眄 0.0.1 · 用户实操记录',new Date().toLocaleString(),''];
+ all('#about label').forEach(label=>rec.push(label.textContent+'　'+(label.querySelector('input').value||'未填')));
+ rows.forEach(r=>{
+   const select=r.querySelector('select'),notes=r.querySelector('textarea').value;
+   rec.push('',r.dataset.num+' · '+select.selectedOptions[0].textContent+'　'+r.querySelector('h3').textContent,'预期　'+r.querySelector('p').textContent,'记录　'+(notes||'未填'));
+ });
+ const a=document.createElement('a');
+ a.download='流眄-0.0.1-实操记录.txt';a.href=URL.createObjectURL(new Blob(['\ufeff'+rec.join('\r\n')],{type:'text/plain;charset=utf-8'}));document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+ one('#notice').textContent='已请求下载全部 30 项，请确认文件已保存。';
+};
+refresh();
+</script>
+</body></html>

@@ -41,21 +41,38 @@ await scenario('intro',async({page,kind,open,manager,button,pass,shot,record})=>
      else assert.ok(first.width>=1920&&first.height>=1080);
      record('h3-dimensions',{tier:original?'source probe only':'delivery',width:first.width,height:first.height});
    }
-   await shot(tag);
+   if(!process.argv.includes('--performance-only'))await shot(tag);
    if(all){
      const progress=await video.evaluate(v=>new Promise(resolve=>{
-       const d=performance.now(),points=[];let fade=false;
+       const d=performance.now(),points=[];let fade=false,alignment;
+       const compare=()=>{
+          const scene=document.getElementById('lumina-scene'),poster=scene.querySelector('#lumina-scene-image');
+          const s=getComputedStyle(poster),r=scene.getBoundingClientRect(),top=parseFloat(s.top);
+          const [x,y]=s.objectPosition.split(' ').map(t=>parseFloat(t)/100);
+          const ratio=v.videoWidth/v.videoHeight,w=Math.max(r.width,(r.height-top)*ratio),h=w/ratio;
+          const expected=[r.left+(r.width-w)*x,r.top+top+(r.height-top-h)*y,w,h];
+          const rect=v.getBoundingClientRect(),actual=[rect.left,rect.top,rect.width,rect.height];
+          const error=Math.max(...expected.map((c,i)=>Math.abs(c-actual[i])));
+          return {actual,expected,error,wall:v.parentElement?.dataset.match,anchor:s.objectPosition};
+       };
        const timer=setInterval(()=>{
           points.push({t:+v.currentTime.toFixed(2),ms:Math.round(performance.now()-d)});
-          if(v.parentElement?.dataset.fading)fade=true;
+          if(v.parentElement?.dataset.fading){
+             fade=true;
+             if(v.parentElement.dataset.match)alignment=compare();
+          }
        },125);
-       function done(ended){clearInterval(timer);clearTimeout(limit);const q=v.getVideoPlaybackQuality();resolve({points,ended,total:q.totalVideoFrames,dropped:q.droppedVideoFrames,fade});}
+       function done(ended){clearInterval(timer);clearTimeout(limit);const q=v.getVideoPlaybackQuality();resolve({points,ended,total:q.totalVideoFrames,dropped:q.droppedVideoFrames,fade,alignment});}
        const limit=setTimeout(()=>done(false),10500);
        v.addEventListener('ended',()=>done(true),{capture:true,once:true});
      }));
      record(tag,{first,progress});
      assert.ok(progress.ended&&progress.points.length>3);
-     if(edition==='h3')assert.equal(progress.fade,true);
+     if(edition==='h3'){
+       assert.equal(progress.fade,true);
+       assert.ok(progress.alignment?.error<2,'intro crop mismatch '+JSON.stringify(progress.alignment));
+       assert.equal(progress.alignment.wall,outfit==='field'?'aurora':'observatory');
+     }
    }else{
      record(tag,first);await page.keyboard.press('Escape');
    }
@@ -84,6 +101,12 @@ await scenario('intro',async({page,kind,open,manager,button,pass,shot,record})=>
  await select('outfit',dress);await select('motionEdition',version);
  await button('启动片头',panel.locator('nav')).click();await wait(630);await shot('04-boot-controls');
  await preview(version,dress,'05-intro',true);
+ if(kind==='web'&&process.argv.includes('--ratios')){
+   for(const [width,height]of [[638,881],[1880,754]]){
+      await page.setViewportSize({width,height});await wait(550);await preview(version,dress,'05-'+width,true);
+   }
+   await page.setViewportSize({width:1440,height:900});
+ }
  await preview('remotion',dress==='field'?'everyday':'field','06-remotion',false);
  await select('outfit',dress);await select('motionEdition',version);
  if(kind==='web'){

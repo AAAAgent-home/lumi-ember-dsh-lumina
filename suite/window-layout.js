@@ -5,7 +5,7 @@ const single=new Set(['focus','minimize','close']);
 const group=new Set(['tile','cascade']);
 const invalid=message=>Object.assign(new Error(message),{status:409,code:'windows/layout'});
 const clean=text=>typeof text==='string'?text.replace(/[\0-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,' ').slice(0,150):'';
-export function windowLayout(views,write){
+export function windowLayout(views,write,onChange){
   let serial=0, prior='',version=0,pending=false,lastScreen;
   const peers=()=>Array.from(views.values()).filter(v=>v.panelId&&!v.closed);
   function attach(v){
@@ -32,6 +32,7 @@ export function windowLayout(views,write){
     const items=entries(), value=JSON.stringify(items);
     if(prior===value)return;
     prior=value;version++;
+    onChange?.();
     for(const v of peers())if(v.workspace)write(v,packet(items,v));
   }
   function changed(){

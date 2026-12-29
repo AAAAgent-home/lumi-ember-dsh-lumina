@@ -42,10 +42,14 @@ const testDir = join(ROOT, 'test');
 if (existsSync(testDir)) {
   const suiteTests = readdirSync(testDir).filter(f => f.endsWith('.test.mjs')).sort();
   if (suiteTests.length) {
-    const r = await run('node', ['--test', ...suiteTests.map(f => join('test', f))]);
+    // Optional cap for machines that are also rendering visual assets.
+    const limit = process.env.LUMINA_TEST_CONCURRENCY;
+    if (limit && !/^[1-9][0-9]?$/.test(limit)) throw new Error('invalid test concurrency');
+    const opts = limit ? ['--test-concurrency=' + limit] : [];
+    const r = await run('node', ['--test', ...opts, ...suiteTests.map(f => join('test', f))]);
     const totals=r.out.split('\n').filter(line=>/(?:^|\s)(?:tests|pass|fail|cancelled|skipped|todo|duration_ms) \d+/.test(line)).slice(-7);
     record(`suite (${suiteTests.length} files)`,r.code,(totals.length?totals:r.out.split('\n').slice(-4)).join(' | '));
-    if(r.code!==0)console.log(r.out.split('\n').slice(-55).join('\n'));
+    if(r.code!==0)console.log(r.out);
   } else {
     console.log('NOTE  no suite tests yet');
   }

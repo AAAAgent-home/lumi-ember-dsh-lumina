@@ -91,6 +91,7 @@ export function createOwnerHandler(ctx){
       return windows.open(id,{mode,appearance,home},signal);
     }],
     ['windowManage',(args,signal)=>windows.manage(args,signal)],
+    ['windowWatch',(args,signal)=>windows.watch(args,signal)],
     ['windowSync',(args,signal)=>windows.sync(args,signal)],
     ['copy',({id},signal)=>suite.data.copy(id,signal)],
     ['forkOptions',({id},signal)=>suite.forkOptions(id,signal)],

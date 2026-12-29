@@ -53,10 +53,16 @@ def inspect(package):
             require(content==(ROOT/rel).read_bytes(),'pack content drift '+rel)
             if rel.endswith(('.js','.mjs','.css','.ps1','.json','.yml','.md','.svg','.html')):
                 source=content.decode('utf-8')
+                require(rel.endswith('.ps1') or '\r\n' not in source,'normalize runtime line endings '+rel)
                 require(not re.search(r'(?i)(?:[c-z]:(?:\\+|/)(?:projects|users)[\\/]|lumina-isolated-dummy|\.astra[\\/]|(?:sk-|ghp_)[a-zA-Z0-9]{22,}|-----BEGIN PRIVATE KEY)',source),'private material '+rel)
             seen[rel]=dict(bytes=len(content),sha256=digest(content))
     require(expected==set(seen),'missing '+','.join(sorted(expected-set(seen))))
-    for rel in ['suite/dsh-webview.ps1','assets/workspace.html','assets/workspace.js','assets/workspace.css','lib/index.js','lib/client.js','assets/suite.css','suite/server.js','suite/dsh-window.ps1','suite/dsh-trees-probe.ps1','cordis.patch.yml']:
+    for section in ['assets/stills/lite/','assets/stills/native/','assets/stills/thumbs/']:
+        require(sum(path.startswith(section) for path in seen)==8,'expected eight images in '+section)
+    require(not any(path.endswith(('.zip','.psd','.spine','.tgz')) or path.startswith(('visual-lab/','evidence/')) for path in seen),'developer material in runtime')
+    for key,sha in json.loads(read('media.json')).items():
+        require(seen.get('assets/'+key,{}).get('sha256')==sha,'missing locked asset '+key)
+    for rel in ['assets/window-hub.js','suite/window-layout.js','suite/window-watch.js','suite/dsh-webview.ps1','assets/workspace.html','assets/workspace.js','assets/workspace.css','lib/index.js','lib/client.js','assets/suite.css','suite/server.js','suite/dsh-window.ps1','suite/dsh-trees-probe.ps1','cordis.patch.yml']:
         require(rel in seen,'required asset missing '+rel)
     return dict(sorted(seen.items()))
 def build():
@@ -72,6 +78,9 @@ def build():
     out.mkdir(exist_ok=True)
     require(out.resolve()==out,'redirected output')
     target=out/(STEM+'.zip')
+    subprocess.run([sys.executable,'tools/checklist.py','--check'],cwd=ROOT,check=True)
+    subprocess.run([sys.executable,'tools/still-release.py','--check'],cwd=ROOT,check=True)
+    subprocess.run([sys.executable,'tools/media-lock.py'],cwd=ROOT,check=True)
     subprocess.run([sys.executable,'tools/webview-sdk.py','--check'],cwd=ROOT,check=True)
     subprocess.run([sys.executable,'build.py','--check'],cwd=ROOT,check=True)
     subprocess.run(['node','tools/motion/build.mjs','--check'],cwd=ROOT,check=True)
@@ -86,6 +95,7 @@ def build():
     tgz=payload.read_bytes()
     sha=digest(tgz)
     components={ARCHIVE:tgz,'Install.cmd':helper('install',sha),'Uninstall.cmd':helper('remove',sha),
+        '试用清单.html':(ROOT/'MANUAL_TEST.html').read_bytes(),
         '安装与回退.md':crlf((ROOT/'README.md').read_text(encoding='utf-8'))}
     components['SHA256SUMS.txt']=crlf('\n'.join(digest(blob)+'  '+file for file,blob in components.items()))
     candidate=work/'container.zip'

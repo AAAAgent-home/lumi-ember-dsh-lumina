@@ -103,8 +103,17 @@ await scenario(restart?'stills-restored':'stills',async({page,app,kind,record,pa
      assert.deepEqual([...new Set(requests.slice(at))],[source(w)]);
    }
    await set('theme','dark');await set('stillQuality','native');await check(stills[7],'native');
+   for(const w of stills.slice(0,7)){
+     const at=requests.length;await choose(w);await check(w,'native');
+     assert.deepEqual([...new Set(requests.slice(at))],['stills/native/'+w.id+'.webp']);
+   }
+   for(const quality of ['lite','native']){
+     const names=new Set(state.filter(r=>r.quality===quality).map(r=>r.id));
+     assert.deepEqual(names,new Set(stills.map(w=>w.id)));
+   }
+   await choose(stills[7]);await check(stills[7],'native');
    await shot('03-gallery-dark');await exit();await shot('04-dark-hd');
-   pass('all eight lite images decode on selection, optional native and both theme settings');
+   pass('all eight images decode at both qualities on selection with no unrelated fetches');
    if(kind==='desktop'){
      const handle=await app.browserWindow(page);
      await handle.evaluate(w=>{w.setMinimumSize(480,500);w.setContentSize(590,796);});await handle.dispose();
@@ -112,6 +121,15 @@ await scenario(restart?'stills-restored':'stills',async({page,app,kind,record,pa
    await wait(760);
    const narrow=await check(stills[7],'native');
    assert.ok(narrow.viewport[0]<narrow.viewport[1]);await shot('05-narrow');
+   if(process.argv.includes('--all-ratios')){
+     for(const w of stills){
+       await openLook();await choose(w);await exit();
+       const s=await check(w,'native');
+       assert.ok(s.viewport[0]<s.viewport[1]);
+       assert.ok(s.visible);await shot('narrow-'+w.id);
+     }
+     pass('eight narrow crops keep their assigned anchor points');
+   }
    if(kind==='desktop'){
      const handle=await app.browserWindow(page);await handle.evaluate(w=>w.setContentSize(1130,680));await handle.dispose();
    }else await page.setViewportSize({width:1280,height:740});

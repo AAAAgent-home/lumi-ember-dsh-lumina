@@ -5,4 +5,4 @@ set "LM_INPUT=%~dp0@ARCHIVE@"
 set "LM_CACHE=%LOCALAPPDATA%\LuminaDSH\packages\@VERSION@\@SHORT@\@ARCHIVE@"
 "%LM_PS%" -NoLogo -NonInteractive -NoProfile -Command "$ErrorActionPreference='Stop'; $src=$env:LM_INPUT; $dst=$env:LM_CACHE; $hash='@DIGEST@'; if ((Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -ne $hash){throw 'Archive checksum mismatch'}; [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dst)); if (-not [IO.File]::Exists($dst)){[IO.File]::Copy($src,$dst,$false)}; if ((Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash -ne $hash){throw 'Cached archive mismatch'}"
 if errorlevel 1 goto finish
-call "%LM_CLI%" plugin --profile desktop add "%LM_CACHE%" --offline --ignore-scripts
+"%LM_PS%" -NoLogo -NonInteractive -NoProfile -Command "$ErrorActionPreference='Stop'; & $env:LM_CLI plugin --profile desktop add $env:LM_CACHE --offline --ignore-scripts; exit $LASTEXITCODE"

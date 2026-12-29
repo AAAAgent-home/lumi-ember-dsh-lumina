@@ -14,3 +14,5 @@ qa/browser-*/
 output/
 dist/
 /NuGet/
+evidence/
+visual-lab/

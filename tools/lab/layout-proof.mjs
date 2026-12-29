@@ -44,6 +44,7 @@ try{
     await p.waitForFunction(kind=>document.querySelector('#desk').dataset.mode===kind&&[...document.querySelectorAll('#desk img')].every(i=>i.complete&&i.naturalWidth>0),String(i));
     assert.equal(await p.locator('#desk img').count(),4);
     await p.screenshot({path:join(here,i?'cascade-overview.png':'tile-overview.png'),fullPage:true});
+    await p.locator('#desk').screenshot({path:join(here,i?'cascade-stage.png':'tile-stage.png')});
   }
   for(let i=2;i<=4;i++){
     await p.locator('[data-display="'+i+'"]').click();

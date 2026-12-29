@@ -1,1 +1,1 @@
-call "%LM_CLI%" plugin --profile desktop remove "@NAME@"
+"%LM_PS%" -NoLogo -NonInteractive -NoProfile -Command "$ErrorActionPreference='Stop'; & $env:LM_CLI plugin --profile desktop remove '@NAME@'; exit $LASTEXITCODE"
