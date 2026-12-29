@@ -60,6 +60,14 @@ if(seed){
       const summary=String(run.stderr+'\n'+run.stdout).replaceAll(box.lab,'<lab>').replaceAll(project,'<project>').replace(/([A-Z]:\\Users\\)[^\\]+/ig,'$1<user>');
       fs.writeFileSync(join(out,'seed-failure.log'),summary);
       console.log(summary.slice(-620));
+      if(opts.includes('--expect-legacy-rejection') && id==='@local/dsh-client-ui-skin-lumina-amber'){
+        assert.match(summary,/installation rejected.*0\.8\.0-dev\.2/i);
+        assert.match(summary,/restored package\.json/i);
+        const manifest=JSON.parse(fs.readFileSync(join(box.profile,'package.json')));
+        assert.ok(!manifest.dependencies[id]&&!manifest.dsh.profile.bundles.includes(id));
+        console.log('PASS legacy incompatible, DSH restored profile without version exemption');
+        process.exit(0);
+      }
     }
     assert.equal(run.status,0);
     const manifest=JSON.parse(fs.readFileSync(join(box.profile,'package.json')));

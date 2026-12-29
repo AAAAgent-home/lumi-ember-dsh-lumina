@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
-import { checkWindowScript, createDshWindows, windowTranscript, windowAppearance } from '../suite/dsh-window.js';
+import { checkWindowScript, createDshWindows, windowTranscript, windowAppearance, windowCatalog } from '../suite/dsh-window.js';
 
 const front=await readFile(new URL('../lib/suite-window.js',import.meta.url),'utf8');
 const message=text=>({type:'user/message',data:{role:'user',source:{kind:'user'},content:[{type:'text',text}]}});
@@ -162,4 +162,28 @@ test('工作区结构化消息保留可见文字、当前轮次和非敏感状�
   events.push({type:'turn/end',data:{reason:{kind:'cancelled'}}});
   assert.equal(windowTranscript(events,null,true).activeTurn,null);
   assert.equal(windowTranscript(events,null,true).activity.at(-1).label,'任务已停止');
+});
+
+test('独立工作区只传递最近注册祖先、分区和标签，过滤子代理与路径',()=>{
+  const projects=[
+    {id:'r',title:'项目',path:'D:\\parent\\Root\\'},
+    {id:'s',title:'子项',path:'d:/PARENT/ROOT/deeper/child'},
+    {id:'x',title:'隔壁',path:'D:/parent/root2/other'},
+    {id:'z',title:'D:\\parent\\Root\\deeper\\child\\notes',path:'D:\\parent\\ROOT\\deeper\\child\\notes'},
+  ];
+  const packet=windowCatalog({workspaces:projects,sections:[{id:'sample',name:'访谈'}],sessions:[
+    {id:'a',title:'随记',projectId:'r',sectionId:'sample',tags:['甲','乙'],pinned:true},
+    {id:'b',title:'不显示',origin:'side'}, {id:'c',title:'不显示',origin:'subagent'},
+    {id:'d',title:'不显示',archived:true}, {id:'f',title:'不显示',missing:true},
+    {id:'e',title:'独立',projectId:'z',sectionId:'deleted',snippet:'不显示',tags:['内容'.repeat(44)]},
+  ]});
+  assert.deepEqual(packet.projects.map(p=>p.parentId),[null,'r',null,'s']);
+  assert.equal(packet.projects[3].title,'notes');
+  assert.doesNotMatch(JSON.stringify(packet),/D:|PARENT|deeper|不显示/);
+  assert.deepEqual(packet.items.map(x=>x.id),['a','e']);
+  assert.equal(packet.items[0].sectionId,'sample');
+  assert.equal(packet.items[0].pinned,true);
+  assert.equal(packet.items[1].sectionId,null);
+  assert.equal(packet.items[1].tags[0].length,36);
+  assert.deepEqual(packet.sections,[{id:'sample',name:'访谈'}]);
 });

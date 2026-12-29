@@ -36,13 +36,21 @@ export function createOwnerHandler(ctx){
   let writing=false;
   const trees=createDshTrees(ctx,data);
   const archive=createDshArchive(ctx,data);
-  const windows=createDshWindows(ctx,{sourceFor:data.sourceFor,snapshotFor:data.windowSnapshot,list:data.list,isMutating:()=>writing});
+  const windows=createDshWindows(ctx,{sourceFor:data.sourceFor,snapshotFor:data.windowSnapshot,list:data.windowList,isMutating:()=>writing});
   const move=createDshMove(ctx,data);
   const forks=createDshFork(ctx,data);
   const deletion=createDshDelete(ctx,data);
   const suite=createSuite({data,prefs,forks,deletion});
   async function ensure(id){
     if(!await prefs.enabled(id))throw failure(409,'module/disabled','此模块已停用，可在流眄设置中重新开启。');
+  }
+  function verifyClosed(plan){
+    // A secondary window can still hold an unsent draft for a selection.
+    // Do not delete its session from under the editor, including a window
+    // opened while the destructive confirmation was on screen.
+    if (windows.includes(plan.targets.map(row=>row.id))) {
+      throw failure(409,'windows/in-use','待删会话仍在独立窗口打开。请先保存草稿并切换或关闭该窗口，然后重新预检。');
+    }
   }
   async function sidebar(signal){
     await ensure('sidebar');
@@ -100,10 +108,12 @@ export function createOwnerHandler(ctx){
     ['deletePlan',async({ids},signal)=>{
       const plan=await suite.planDelete(ids,signal);
       if(!plan.canDelete||plan.status!=='ready')return plan;
+      verifyClosed(plan);
       return {...plan,...guard.issue('delete',plan,plan.targets.map(t=>t.id))};
     }],
     ['deleteExecute',async(args,signal)=>{
       const plan=guard.claim('delete',args);
+      verifyClosed(plan);
       const result=await suite.executeDelete(plan,signal);
       const removed=new Set(result.deletedIds||[]);
       if(removed.size)try{
@@ -129,7 +139,7 @@ export function createOwnerHandler(ctx){
           throw failure(409,'suite/busy','另一个会话操作正在执行。请稍后重新核对目标。');
         }
         writing=true;
-        try{result=await run(args,request.signal);}finally{writing=false;}
+        try{result=await run(args,request.signal);}finally{writing=false;windows.invalidate();}
       }else result=await run(args,request.signal);
       return Response.json({ok:true,result},{headers});
     }catch(e){

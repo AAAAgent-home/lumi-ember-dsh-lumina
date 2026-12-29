@@ -79,7 +79,18 @@ p.muted{font-size:13px;line-height:1.75;margin:12px}
 #manage{padding:6px 5px}
 #manage svg,.sideTop{color:var(--muted)}
 .sideTop{margin:15px 0 7px 6px;justify-content:space-between}
-.sideTop h2{font-size:13px;font-weight:550}
+.sideTop h2{font-size:13px;font-weight:550;color:var(--ink)}
+.sideTop [role=group]{display:flex;align-items:center;gap:3px}
+.sideTop [aria-pressed]{font-size:12px;line-height:1.5;padding:4px 9px;color:var(--muted);border-radius:6px}
+.sideTop [aria-pressed=true]{color:var(--gold);background:var(--active);font-weight:600}
+.incomplete{padding:6px 8px}
+#catalog .folder{padding-inline-start:calc(4px + 12px * var(--level,0))}
+#catalog .session{padding-inline-start:calc(33px + 12px * var(--level,0));font-size:13px;gap:5px}
+#catalog .session>svg{width:13px;height:13px;color:var(--gold);flex:none}
+#catalog .session span,#catalog .folder span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#catalog .entries:has(>.group){position:relative}
+#catalog .entries:has(>.group)::before{content:"";position:absolute;left:9px;top:2px;bottom:4px;border-left:1px solid var(--line);opacity:.55;pointer-events:none}
+
 .search{height:33px;background:color-mix(in srgb,var(--tint) 85%,var(--paper));padding:0 8px;border-radius:7px;color:var(--muted);border:1px solid transparent;flex:none}
 .search svg{width:15px}
 .search input{font-size:12px;min-width:0;flex:1;padding:0;color:var(--ink)}
@@ -211,8 +222,18 @@ select{width:100%;min-width:0;margin-top:6px;border:1px solid var(--line);border
   .body{font-size:13px}
   #taskStatus{font-size:11px}
 }
+@media (max-height:749px){
+  #mascot{min-height:78px;padding:0 0 6px;margin-block:0 9px}
+  .figure{height:72px;width:35%}
+  .identity{gap:3px}
+  .identity button{min-height:20px;padding:2px 9px}
+  .identity strong{font-size:13px}
+  .brand{min-height:46px}
+  .sideTop{margin-top:8px}
+  #catalog{margin-top:7px}
+}
+@media (max-height:548px){#mascot{display:none}}
 @media (max-height:660px){
-  #mascot{display:none}
   .paper{margin-block:8px;padding-block:14px}
   .dock{padding-top:5px}
   #draft{min-height:28px}
@@ -235,6 +256,9 @@ select{width:100%;min-width:0;margin-top:6px;border:1px solid var(--line);border
   :root[data-lm-motion=auto] :is(.icon,#send,#stop):enabled:active{transform:scale(.9)}
   :root[data-lm-motion=auto] .folder svg:first-child{transition:transform var(--lm-mark-duration) var(--lm-mark-ease)}
   :root[data-lm-motion=auto] #composer{transition:border-color .15s,box-shadow .15s}
+  :root[data-lm-motion=auto] .entries:not([hidden]){animation:enterFolders var(--lm-read-duration) var(--lm-read-ease) both}
+  :root[data-lm-motion=auto] .folder svg:first-child{transition:transform var(--lm-control-duration) var(--lm-control-ease)}
+  @keyframes enterFolders{from{opacity:.33;translate:0 -3px}to{opacity:1;translate:0 0}}
   :root[data-lm-motion=auto] #sidebar{animation:enterSide var(--lm-panel-duration) var(--lm-panel-ease) both}
   :root[data-lm-motion=auto] :is(dialog[open],.welcome,#permission,#notice){animation:reveal var(--lm-panel-duration) var(--lm-panel-ease) both}
   :root[data-lm-motion=auto] :is(#messages article:last-child,#timeline li:first-child){animation:reveal var(--lm-read-duration) var(--lm-read-ease) both}

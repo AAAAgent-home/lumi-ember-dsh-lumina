@@ -15,6 +15,8 @@
   <symbol id="i-dialog" viewBox="0 0 24 24"><path d="M6 18a8.4 8.4 0 1 1 4 2l-6 1zM12 8v7m-3.5-3.5h7"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 6h18M3 12h9M3 18h7m9-2 3 3"/><circle cx="16.5" cy="13.5" r="3.5"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.9"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="i-section" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M5 10h14"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M6 5a1.5 1.5 0 0 1 1.5-1.5h9A1.5 1.5 0 0 1 18 5v15l-6-4-6 4Z"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2.8 3H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
@@ -44,7 +46,7 @@
       <button id="create" class="outlined" aria-label="新会话" disabled><svg><use href="#i-dialog"/></svg>新会话</button>
       <button id="manage" aria-label="在主窗管理会话" disabled><svg><use href="#i-list"/></svg>管理</button>
     </div>
-    <div class="sideTop"><h2>工作区</h2><button class="icon small" id="reloadList" aria-label="刷新工作区"><svg><use href="#i-sync"/></svg></button></div>
+    <div class="sideTop"><h2>工作区</h2><div role="group" aria-label="工作区分组"><button id="projectView" aria-pressed="true">项目树</button><button id="sectionView" aria-pressed="false">分区</button></div><button class="icon small" id="reloadList" aria-label="刷新工作区"><svg><use href="#i-sync"/></svg></button></div>
     <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="搜索标题、正文或标签" aria-label="搜索会话" maxlength="120" autocomplete="off" spellcheck="false" disabled><kbd>Ctrl K</kbd></label>
     <nav id="catalog" aria-label="按项目浏览会话"><p class="muted">正在读取工作区…</p></nav>
     <div id="pages" hidden><button id="prev" class="icon small" aria-label="上一页会话"><svg><use href="#i-back"/></svg></button><span id="range"></span><button id="next" class="icon small" aria-label="下一页会话"><svg><use href="#i-right"/></svg></button></div>

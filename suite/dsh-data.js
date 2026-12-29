@@ -316,7 +316,7 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
         return (await readRow(view.owners.get(id),signal,{full:true,inspectedLog:lease})).row;
       }};
   }
-  async function collect(filters = {}, signal, all = false, bypass=false) {
+  async function collect(filters = {}, signal, all = false, bypass=false, standalone=false) {
     signal?.throwIfAborted();
     const view = await catalog();
     const persisted = new Map();
@@ -357,6 +357,7 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
         const {row: result, events, proof, reuse} = await readRow(row, signal,
           {full: !!query, snapshot:persisted.get(row.id), search});
         if (result.missing || result.readFailed) failed++;
+        if (standalone && (result.missing || result.readFailed || ['side','subagent'].includes(result.origin))) continue;
         if (search) {
           const hit = reuse ? null : searchSessions([{...result, events}], query, {includeTools})[0];
           const fields = reuse ? reuse.fields : hit?.matchedFields;
@@ -379,10 +380,11 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     let offset = Number.isSafeInteger(filters.offset) && filters.offset >= 0 ? filters.offset : 0;
     const focus = filters.focusId ? filtered.findIndex(row => row.id === filters.focusId) : -1;
     if (focus >= 0) offset = Math.floor(focus / limit) * limit;
+    if (standalone && offset >= total) offset = Math.max(0, Math.floor((total-1) / limit) * limit);
     const sessions=all ? filtered : filtered.slice(offset, offset + limit);
     // Only hydrate text for the page being displayed. A concurrent edit
     // invalidates the whole page ordinal, so retry once without memoization.
-    if (deferred.size) {
+    if (deferred.size && !standalone) {
       const page=sessions.filter(row=>deferred.has(row.id));
       let next=0, changed=false;
       async function hydrate(){
@@ -446,5 +448,6 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
   // The list command always goes through the bounded public interface.
   const list=(filters,signal)=>collect(filters,signal);
   const listAll=signal=>collect({view:'all'},signal,true);
-  return {list, listAll, inspection, preview, copy, windowSnapshot:single, sourceFor: async (id, signal) => (await single(id, signal)).row};
+  const windowList=(filters,signal)=>collect({...filters,view:'active'},signal,false,false,true);
+  return {list, listAll, windowList, inspection, preview, copy, windowSnapshot:single, sourceFor: async (id, signal) => (await single(id, signal)).row};
 }

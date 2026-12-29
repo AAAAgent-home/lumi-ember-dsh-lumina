@@ -162,53 +162,111 @@
     $('projectText').textContent=project||'当前工作区';
     $('projectText').title=project||'当前工作区';
   }
+  let grouping='project';
+  function updateRow(data) {
+    const row=list?.items.find(r=>r.id===data.id);
+    if(!row)return;
+    row.title=data.title;row.running=data.running;
+    const button=Array.from(catalog.querySelectorAll('[data-id]')).find(b=>b.dataset.id===row.id);
+    if(!button)return;
+    button.querySelector('span').textContent=data.title;
+    button.setAttribute('aria-label','会话 '+data.title);
+    button.title=rowTip(row);
+    button.dataset.busy=String(data.running===true);
+  }
+  function rowTip(item){
+    return [item.title,item.project,...(item.tags||[]).map(t=>'#'+t),item.id.slice(-6)].filter(Boolean).join(' · ');
+  }
+  function entry(item,depth) {
+    const b=node('button','session');
+    b.style.setProperty('--level',String(Math.min(depth,5)));
+    b.dataset.id=item.id;b.dataset.busy=String(item.running===true);
+    tip(b,'会话 '+item.title);b.title=rowTip(item);
+    b.append(node('span','',item.title));
+    if(item.pinned)b.append(icon('pin'));
+    b.append(node('i','signal'));
+    b.onclick=()=>{
+      if(narrow.matches)side(false);
+      if(item.id===session?.id){choose('chat');draft.focus();return;}
+      if(hold||!online)return;
+      if(!emit({type:'select',id:item.id}))return;
+      hold={kind:'select',id:item.id};paintControls();
+    };
+    return b;
+  }
+  function renderCatalog(reset=false){
+    if(!list)return;
+    const data=list, byProject=grouping==='project';
+    const oldScroll=reset?0:catalog.scrollTop;
+    const focused=document.activeElement?.dataset;
+    const fragment=document.createDocumentFragment();
+    const nodes=new Map();
+    const source=byProject?data.projects:data.sections||[];
+    for(const v of source){
+      nodes.set(v.id,{id:v.id,label:byProject?v.title:v.name,parent:byProject?v.parentId:null,children:[],rows:[]});
+    }
+    const other={id:'',label:byProject?'未归属项目':'未分区',rows:[],children:[]};
+    for(const row of data.items)(nodes.get(byProject?row.projectId:row.sectionId)||other).rows.push(row);
+    const roots=[];
+    for(const branch of nodes.values()){
+      const parent=branch.parent&&nodes.get(branch.parent);
+      (parent&&parent!==branch?parent.children:roots).push(branch);
+    }
+    if(other.rows.length)roots.push(other);
+    if(data.partial)fragment.append(node('p','muted incomplete','部分会话暂时无法读取。'));
+    const visited=new Set();
+    function draw(item,depth,target){
+      if(visited.has(item)||depth>64)return 0;
+      visited.add(item);
+      const section=node('section','group');
+      const head=node('button','folder'), entries=node('div','entries');
+      const key=grouping+'|'+item.id;
+      const children=document.createDocumentFragment();
+      let count=item.rows.length;
+      for(const child of item.children)count+=draw(child,depth+1,children);
+      if(!count && (data.query||data.next||data.offset||byProject))return 0;
+      head.dataset.group=key;
+      head.style.setProperty('--level',String(Math.min(depth,5)));
+      head.append(icon('right'),icon(byProject?'folder':'section'),node('span','',item.label),node('small','',count));
+      tip(head,(byProject?'项目 ':'分区 ')+item.label);
+      function fold(state) {head.setAttribute('aria-expanded',String(!state));entries.hidden=state;}
+      fold(collapsed.has(key) && !data.query);
+      head.onclick=()=>{
+        if(!data.query){if(entries.hidden)collapsed.delete(key);else collapsed.add(key);}
+        fold(!entries.hidden);
+      };
+      entries.append(children);
+      for(const row of item.rows)entries.append(entry(row,depth));
+      if(!count)entries.append(node('p','muted','暂无会话'));
+      section.append(head,entries);target.append(section);
+      return count;
+    }
+    if(!data.items.length)fragment.append(node('p','muted',data.query?'未找到匹配的会话':'此页没有可独立打开的会话'));
+    else for(const branch of roots)draw(branch,0,fragment);
+    catalog.setAttribute('aria-label',byProject?'按项目浏览会话':'按分区浏览会话');
+    catalog.replaceChildren(fragment);
+    catalog.scrollTop=oldScroll;
+    if(focused?.id||focused?.group){
+      Array.from(catalog.querySelectorAll('button')).find(b=>focused.id?b.dataset.id===focused.id:b.dataset.group===focused.group)?.focus({preventScroll:true});
+    }
+    $('pages').hidden=!data.next&&!data.offset;
+    $('range').textContent=String(data.total?data.offset+1:0)+' – '+Math.min(data.total,data.offset+data.items.length)+' / '+data.total;
+    highlight();paintControls();
+    if(reset && !data.query)catalog.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});
+  }
+  for(const key of ['project','section']){
+    $(key+'View').onclick=()=>{
+      grouping=key;
+      $('projectView').setAttribute('aria-pressed',String(key==='project'));
+      $('sectionView').setAttribute('aria-pressed',String(key==='section'));
+      renderCatalog(true);
+    };
+  }
   function populate(data){
     const again=listPending==='repeat';
     const previous=list;list=data;listPending=false;
-    const reset=!previous||previous.offset!==data.offset||previous.query!==data.query;
-    const oldScroll=reset?0:catalog.scrollTop;
-    const focused=document.activeElement?.dataset?.id;
     catalog.removeAttribute('aria-busy');
-    const fragment=document.createDocumentFragment(), groups=new Map();
-    for(const item of data.items) {
-      const key=item.projectId||'';
-      if(!groups.has(key))groups.set(key,[]);
-      groups.get(key).push(item);
-    }
-    if(!data.items.length)fragment.append(node('p','muted',data.query?'未找到匹配的会话':'此页没有可独立打开的会话'));
-    for(const [key,rows] of groups){
-      const section=node('section','group');
-      const head=node('button','folder'), label=rows[0].project;
-      head.append(icon('right'),icon('folder'),node('span','',label),node('small','',rows.length));
-      tip(head,'项目 '+label);
-      const entries=node('div','entries');
-      function fold(state) {head.setAttribute('aria-expanded',String(!state));entries.hidden=state;}
-      fold(collapsed.has(key) && !data.query);
-      head.onclick=()=>{if(entries.hidden)collapsed.delete(key);else collapsed.add(key);fold(!entries.hidden);};
-      for(const item of rows){
-        const b=node('button','session');
-        b.dataset.id=item.id;b.dataset.busy=String(item.running);
-        tip(b,'会话 '+item.title);b.title=item.title+' · '+label+' · '+item.id.slice(-6);
-        b.append(node('span','',item.title),node('i','signal'));
-        b.onclick=()=>{
-          if(narrow.matches)side(false);
-          if(item.id===session?.id){choose('chat');draft.focus();return;}
-          if(hold||!online)return;
-          if(!emit({type:'select',id:item.id}))return;
-          hold={kind:'select',id:item.id};paintControls();
-        };
-        entries.append(b);
-      }
-      section.append(head,entries);fragment.append(section);
-    }
-    catalog.replaceChildren(fragment);
-    catalog.scrollTop=oldScroll;
-    const buttons=Array.from(catalog.querySelectorAll('button[data-id]'));
-    if(focused)buttons.find(b=>b.dataset.id===focused)?.focus({preventScroll:true});
-    $('pages').hidden=!data.next&&!data.offset;
-    $('range').textContent=String(data.offset+1)+' – '+Math.min(data.total,data.offset+80)+' / '+data.total;
-    highlight();paintControls();
-    if(reset && !data.query)catalog.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});
+    renderCatalog(!previous||previous.offset!==data.offset||previous.query!==data.query);
     if(again && search.value.trim()!==(data.query||''))reload();
   }
   function endScroll(){chat.scrollTop=chat.scrollHeight;scrollBottom=true;$('bottom').hidden=true;}
@@ -315,8 +373,8 @@
     const fragment=document.createDocumentFragment();
     if(!data.messages.length){
       const empty=node('div','welcome');
-      empty.append(icon('orbit'),node('h2','',data.seq?'暂时没有可见对话':'今天想做些什么？'),
-        node('p','muted',data.seq?'完整任务信息可在主窗查看。':'输入第一条消息，开始新的任务。'));
+      empty.append(icon('orbit'),node('h2','',data.unavailable?'会话暂不可用':data.seq?'暂时没有可见对话':'今天想做些什么？'),
+        node('p','muted',data.unavailable?'请在主窗口检查归档状态。':data.seq?'完整任务信息可在主窗查看。':'输入第一条消息，开始新的任务。'));
       fragment.append(empty);
     }
     for(const m of data.messages){
@@ -350,9 +408,10 @@
   }
   function renderSession(data){
     const first=!session,changed=session?.id!==data.id;
+    if(session?.unavailable)notify('');
     const navigation=['earlier','latest','select','refresh'].includes(hold?.kind);
     const created=hold?.kind==='create' && changed;
-    const reset=changed || ['earlier','latest'].includes(hold?.kind);
+    const reset=changed || session?.unavailable || ['earlier','latest'].includes(hold?.kind);
     if(stopDialog.open && (data.id!==target?.id || data.activeTurn!==target?.turn || data.pending || !data.running)){
       stopDialog.close();notify('刚才的任务已结束或改变，无需停止。');
     }
@@ -369,7 +428,7 @@
       lastSignal=signal;
       $('title').textContent=$('title').title=data.title;
       $('preset').hidden=!data.preset;
-      $('preset').textContent=data.preset==='standard'?'标准模式':data.preset||'';
+      $('preset').textContent=String(data.preset||'').trim().toLowerCase()==='standard'?'标准模式':data.preset||'';
       $('model').textContent=[data.model,data.effort].filter(Boolean).join(' · ')||'沿用会话配置';
       $('model').title=$('model').textContent+'，可在 DSH 主窗调整';
       document.title=data.title;
@@ -389,6 +448,16 @@
         break;
       case 'session':renderSession(data);break;
       case 'list':populate(data);break;
+      case 'row': updateRow(data);break;
+      case 'unavailable':
+        if(data.id===session?.id){
+          if(stopDialog.open)stopDialog.close();
+          session={...session,canSend:false,history:false,earlier:0,pending:0,running:false,
+            seq:0,messages:[],activity:[],unavailable:true};
+          renderTranscript(session,true);renderActivity(session);paintControls();
+          notify('会话已归档或暂时不可用。可切换其他会话，当前草稿会保留。',true);
+        }
+        break;
       case 'link':
         online=!!data.online;
         if(!online)notify('主窗暂时断开，草稿仍在。已发出的请求不会自动重发。',true);

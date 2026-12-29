@@ -6,12 +6,12 @@ import {join} from 'node:path';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const [kind='desktop',name='trialone',action='installed']=process.argv.slice(2);
-const r=await launch({kind,name,options:{preserveProfile:true,fixtures:false,ownedTemp:process.argv.includes('--owned-temp')}});
+const r=await launch({kind,name,options:{models:!process.argv.includes("--no-model"),preserveProfile:true,fixtures:false,ownedTemp:process.argv.includes('--owned-temp')}});
 const {box,app,page}=r;
 const out=join(root,'evidence/ASTRA/MAIN/install-'+name);
 fs.mkdirSync(out,{recursive:true});
 const shot=async label=>{await wait(490);await page.screenshot({path:join(out,action+'-'+label+'.png'),scale:'css'});};
-const report={action,kind,version:pkg.version,checks:[],errors:[]};
+const report={action,kind,modelKey:!process.argv.includes("--no-model"),version:pkg.version,checks:[],errors:[]};
 const check=s=>{report.checks.push(s);console.log('PASS',s);};
 page.on('pageerror',e=>report.errors.push(e.message.slice(0,270)));
 try{

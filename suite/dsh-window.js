@@ -89,7 +89,42 @@ export function windowAppearance(info) {
   };
 }
 
-function launchView(script) {
+// Pass the nearest registered ancestor and display names only. Full paths,
+// raw registry entries, inactive children and search snippets stay in DSH.
+export function windowCatalog(result) {
+  const byId=new Map(), paths=new Map();
+  const normalize=value=>{
+    const plain=String(value||'').replaceAll('\\','/').replace(/\/+$/,'');
+    return /^(?:[a-z]:|\/\/)/i.test(plain) ? plain.toLowerCase() : plain;
+  };
+  for(const ws of result.workspaces){
+    if(!validId(ws?.id)||byId.has(ws.id))continue;
+    const path=normalize(ws.path);
+    const raw=String(ws.title||'').replaceAll('\\','/').replace(/\/+$/,'');
+    const label=raw.includes('/') ? raw.split('/').pop() : raw;
+    byId.set(ws.id,{id:ws.id,title:clean(label,90)||'未命名项目',path});
+    if(path&&!paths.has(path))paths.set(path,ws.id);
+  }
+  const projects=Array.from(byId.values(),({id,title,path})=>{
+    let parentId=null;
+    for(let end=path.lastIndexOf('/');end>0;end=path.lastIndexOf('/',end-1)){
+      parentId=paths.get(path.slice(0,end))||null;
+      if(parentId)break;
+    }
+    return {id,title,parentId};
+  });
+  const sections=(result.sections||[]).filter(s=>validId(s?.id)).map(s=>({id:s.id,name:clean(s.name,90)}));
+  const keys=new Set(sections.map(s=>s.id));
+  const items=result.sessions.filter(row=>validId(row?.id)&&individual(row)).map(row=>({
+    id:row.id,title:summary(row),project:byId.get(row.projectId)?.title||'未分组',
+    projectId:byId.has(row.projectId)?row.projectId:null,
+    sectionId:keys.has(row.sectionId)?row.sectionId:null,pinned:row.pinned===true,
+    running:row.running===true,tags:Array.isArray(row.tags)?row.tags.slice(0,8).map(t=>clean(t,36)).filter(Boolean):[],
+  }));
+  return {projects,sections,items,partial:result.coverage?.partial===true};
+}
+
+function launchView(script, group) {
   const env = Object.create(null);
   // The GUI does not inherit API keys, Host configuration, module search paths,
   // model settings or any caller-supplied command line arguments.
@@ -99,6 +134,7 @@ function launchView(script) {
   const shell = join(system, 'System32', 'WindowsPowerShell', 'v1.0');
   env.PATH = join(system,'System32') + ';' + shell;
   env.PSModulePath = join(shell,'Modules');
+  if (script===WEBVIEW && group) env.LUMINA_VIEW_GROUP=group;
   return spawn(join(shell,'powershell.exe'), ['-NoLogo','-NoProfile','-NonInteractive','-STA','-WindowStyle','Hidden','-File', script], {
     stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, cwd: dirname(script), env,
   });
@@ -154,7 +190,12 @@ function timeOf(event) {
 
 export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating=()=>false }) {
   const views = new Map(), claims = new Map();
-  let disposed = false, starting = 0;
+  let disposed = false, starting = 0, revision = 0;
+  const invalidate = () => {revision++;};
+  const includes = ids => {
+    const selected = new Set(ids);
+    return [...views.values()].some(v=>!v.closed&&(selected.has(v.selected)||selected.has(v.navigating)));
+  };
   const blocked = () => {
     try { return isMutating() !== false; } catch { return true; }
   };
@@ -220,7 +261,7 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
     if (!view.child.stdin.destroyed) view.child.stdin.end('{"type":"quit"}\n');
     const kill = setTimeout(() => {
       if (view.child.exitCode === null && !view.child.signalCode) view.child.kill();
-    }, 2200);
+    }, view.workspace ? 7200 : 2200);
     kill.unref();
     view.child.once('exit', () => clearTimeout(kill));
   }
@@ -250,7 +291,21 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
     if (!force && view.snapshot && view.live === live && view.agentStatus === status &&
         (!live || count != null && count === view.count) && Date.now() - view.updated < 12000) return;
     const signal = AbortSignal.any([activity(), view.life.signal]);
-    const {source,events}=initial || await snapshot(selected, signal);
+    let state;
+    try {
+      state=initial || await snapshot(selected, signal);
+    } catch (error) {
+      if(!force && view.workspace && !view.closed && view.selected===selected &&
+        !signal.aborted && error?.code==='windows/session') {
+        if(view.snapshot!==null) write(view,{type:'unavailable',id:selected});
+        view.snapshot=null;
+        view.retrySession=Date.now()+12000;
+        return;
+      }
+      throw error;
+    }
+    view.retrySession=0;
+    const {source,events}=state;
     const result=windowTranscript(events, view.before, view.workspace);
     result.seq=events.length;
     if (view.closed || selected !== view.selected) return;
@@ -265,23 +320,35 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
       view.turn=packet.activeTurn;
       packet.previous=view.pages.length>0;
     }
+    if(view.snapshot && view.lastId===selected && (view.label!==packet.title || view.isRunning!==packet.running || view.project!==packet.projectId)) {
+      for(const other of views.values()){
+        if(other.workspace && other.allowed.has(selected))write(other,{type:'row',id:selected,title:packet.title,running:packet.running});
+      }
+      if(view.project!==packet.projectId)invalidate();
+    }
+    view.lastId=selected;view.label=packet.title;view.isRunning=packet.running;view.project=packet.projectId;
     const value = JSON.stringify(packet);
     if (force || value !== view.snapshot) write(view, packet);
     view.snapshot = value;
   }
-  async function catalog(view) {
-    const result = await list({ view:'active', limit:PAGE, offset:view.offset, query:view.query }, AbortSignal.any([activity(),view.life.signal]));
-    const items = result.sessions.filter(row => validId(row.id) && individual(row));
-    const projects = result.workspaces.filter(ws => validId(ws.id));
-    view.allowed = new Set(items.map(row => row.id));
-    view.projects = new Set(projects.map(ws => ws.id));
+  async function catalog(view,focusId) {
+    const requested=revision;
+    const result = await list({ view:'active', limit:PAGE, offset:view.offset, query:view.query,focusId }, AbortSignal.any([activity(),view.life.signal]));
+    if (view.closed) return;
+    const data = windowCatalog(result);
+    view.allowed = new Set(data.items.map(row => row.id));
+    view.projects = new Set(data.projects.map(ws => ws.id));
     view.next = result.next;
-    const names = new Map(projects.map(ws => [ws.id, clean(ws.title,90)]));
-    write(view, { type:'list', offset:view.offset, total:result.total, next:result.next != null,
-      query:view.query, items:items.map(row => ({ id:row.id, title:summary(row), project:names.get(row.projectId) || '未分组',projectId:row.projectId,running:row.running===true })),
-      projects:projects.map(ws => ({ id:ws.id, title:names.get(ws.id) })) });
+    view.offset = result.offset;
+    view.revision = requested;
+    write(view, { type:'list', offset:view.offset, total:result.total, next:result.next != null, query:view.query, ...data });
   }
   async function select(view, id, expectedProject) {
+    if(blocked())throw failure('session','主窗正在更新会话，请稍后切换。');
+    view.navigating=id;
+    try {await navigate(view,id,expectedProject);} finally {view.navigating=null;}
+  }
+  async function navigate(view, id, expectedProject) {
     const current = await snapshot(id, AbortSignal.any([activity(),view.life.signal]));
     if (expectedProject && current.source.projectId !== expectedProject) throw failure('session','新会话项目未确认，请在主窗核对。');
     const prev = [view.selected, view.before, view.pages];
@@ -299,11 +366,12 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
       return;
     }
     if (command.kind === 'create') {
+      invalidate();
       if (!validId(ack.sessionId)) return notice(view,'新会话编号未确认，请回主窗核对。',true);
       enqueue(view, async () => {
         await select(view, ack.sessionId,command.projectId);
         notice(view,'已新建会话，输入第一条消息即可开始。', true);
-        view.query = ''; view.offset = 0; await catalog(view);
+        view.query = ''; view.offset = 0; await catalog(view,ack.sessionId);
       });
       return;
     }
@@ -378,7 +446,10 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
     if (view.closed || view.queueSize > 18) return;
     view.queueSize++;
     view.work = view.work.then(() => !view.closed && work()).catch(e => {
-      view.snapshot = null;
+      if(!view.retrySession || Date.now()>view.retrySession) {
+        view.retrySession=Date.now()+4000;
+        if(e?.code==='windows/session' && view.workspace && view.snapshot && !view.navigating) view.updated=0;
+      }
       notice(view, e?.code === 'windows/session' ? e.message : '暂时无法读取会话，请刷新或返回主窗核对。',true);
     }).finally(() => { view.queueSize--; });
   }
@@ -392,7 +463,17 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
       write(view,{type:'link', online:connected});
     }
     if (view.command && now > view.expires) complete(view,{requestId:view.command.requestId,ok:false});
-    if (!view.queueSize && connected) enqueue(view, () => refresh(view));
+    if (!view.queueSize && connected) enqueue(view, async () => {
+      // A completed classification or project operation invalidates the
+      // catalog once. There is no idle scan of all stored conversations.
+      if (view.workspace && !view.command && !blocked() && view.revision!==revision &&
+          (!view.retryAfter || now>view.retryAfter)) {
+        view.retryAfter=now+15000;
+        await catalog(view);
+        view.retryAfter=0; view.retrySession=0; view.updated=0;
+      }
+      if(!view.retrySession || now>=view.retrySession)await refresh(view);
+    });
   }
   async function open(id, options={}, signal) {
     requireDesktop();
@@ -405,8 +486,12 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
       const initial = await snapshot(id,signal);
       signal?.throwIfAborted();
       if (disposed) throw failure('closed','窗口服务已卸载。');
-      const child = launchView(script);
-      view = { child, workspace,pages:[], selected:id, key:randomUUID(), life:new AbortController(), work:Promise.resolve(),
+      if (blocked()) throw failure('busy','主窗正在更新会话，请稍后打开。');
+      // A fresh, unguessable group belongs to this live Desktop Host. Join
+      // only concurrent peers. Each view still owns an InPrivate profile.
+      const group=workspace ? [...views.values()].find(v=>v.workspace&&!v.closed)?.group||randomUUID() : null;
+      const child = launchView(script,group);
+      view = { child, group, workspace,pages:[], selected:id, key:randomUUID(), life:new AbortController(), work:Promise.resolve(),
         queueSize:0, allowed:new Set(), projects:new Set(), offset:0, query:'', pulled:Date.now(), online:false };
       views.set(view.key,view);
       await new Promise((resolve, reject) => {
@@ -457,7 +542,7 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
       // Do not hold a large transcript during normal idle time. Resolve again
       // if the native launch took time and the session could have changed.
       await refresh(view,true,Date.now()-view.pulled < 400 ? initial : null);
-      if (workspace) enqueue(view,()=>catalog(view));
+      if (workspace) enqueue(view,()=>catalog(view,id));
       signal?.throwIfAborted();
       if (view.closed || disposed) throw failure('closed','副窗已关闭。');
       view.pulled = Date.now();
@@ -521,6 +606,6 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
     disposed = true;
     for (const view of views.values()) stop(view);
   }
-  return { open, sync, dispose, isSubmitting };
+  return { open, sync, dispose, isSubmitting, invalidate, includes };
 }
 

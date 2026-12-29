@@ -1,6 +1,6 @@
 ﻿# Lumina WebView Window/1
 # Private, fixed-resource WebView2 renderer. No listener, shell commands, remote
-# debugging, profile reuse or script evaluation of Host data. The Desktop Host
+# debugging, shared page profile or script evaluation of Host data. The Desktop Host
 # owns all session state and authorizes every operation sent to its stdin peer.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -8,6 +8,13 @@ try {
     if (-not [Environment]::Is64BitProcess -or [Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') { throw 'architecture' }
     if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA) -or $env:LOCALAPPDATA -notmatch '^[A-Za-z]:[\\/]') { throw 'profile' }
     if ((Get-ChildItem Env: | Where-Object { $_.Name -like 'WEBVIEW2_*' }).Count) { throw 'override' }
+    $groupId = [Environment]::GetEnvironmentVariable('LUMINA_VIEW_GROUP')
+    $groupKey = ''
+    if ($null -ne $groupId) {
+        [Environment]::SetEnvironmentVariable('LUMINA_VIEW_GROUP',$null,'Process')
+        if ($groupId -cnotmatch '\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z') { throw 'group-id' }
+        $groupKey = $groupId.Replace('-','')
+    }
     $bin = [IO.Path]::Combine($PSScriptRoot, 'webview2')
     $assets = [IO.Path]::Combine([IO.Path]::GetDirectoryName($PSScriptRoot), 'assets')
     foreach ($folder in @($PSScriptRoot,$bin,$assets)) {
@@ -82,6 +89,24 @@ public sealed class LuminaView : Form {
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr handle);
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr mode);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr handle);
+    // ProcessBasicInformation on this renderer only. Bind the UUID to the
+    // live parent process and its creation time without a global WMI query.
+    [StructLayout(LayoutKind.Sequential)]
+    struct OwnProcess { public IntPtr reserved,peb,reserved1,reserved2,self,parent; }
+    [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr handle,int kind,out OwnProcess info,int length,out int returned);
+    static string OwnerKey(string id) {
+        if(!System.Text.RegularExpressions.Regex.IsMatch(id,@"\A[0-9a-f]{32}\z")) throw new IOException("group-key");
+        using(var current=Process.GetCurrentProcess()) {
+            OwnProcess info;int length;
+            if(NtQueryInformationProcess(current.Handle,0,out info,Marshal.SizeOf(typeof(OwnProcess)),out length)!=0 ||
+                length<Marshal.SizeOf(typeof(OwnProcess)) || info.self.ToInt64()!=current.Id ||
+                info.parent.ToInt64()<=0 || info.parent==info.self) throw new IOException("group-owner");
+            using(var owner=Process.GetProcessById(info.parent.ToInt32())) {
+                if(owner.HasExited || owner.StartTime>current.StartTime) throw new IOException("group-owner");
+                return id+"-"+owner.Id.ToString("x")+"-"+owner.StartTime.ToFileTimeUtc().ToString("x");
+            }
+        }
+    }
     readonly Dictionary<string,Resource> files = new Dictionary<string,Resource>(StringComparer.Ordinal);
     readonly StreamWriter output = new StreamWriter(Console.OpenStandardOutput(),Utf8) {AutoFlush=true};
     readonly StreamReader input = new StreamReader(Console.OpenStandardInput(),Utf8,false);
@@ -89,6 +114,9 @@ public sealed class LuminaView : Form {
     readonly Stopwatch started = Stopwatch.StartNew();
     readonly WebView2 browser = new WebView2();
     readonly string profile;
+    readonly string groupRoot, marker, groupKey;
+    readonly System.Threading.Mutex gate;
+    FileStream membership;
     CoreWebView2Environment environment;
     CoreWebView2 core;
     readonly TaskCompletionSource<bool> ready = new TaskCompletionSource<bool>();
@@ -126,7 +154,45 @@ public sealed class LuminaView : Form {
         var data=context==CoreWebView2WebResourceContext.Image ? null : ReadAsset(path);
         files.Add(Origin+name,new Resource {Path=path,Bytes=data,Mime=mime,Context=context});
     }
-    LuminaView(string assets,string local) {
+    void Locked(Action action) {
+        bool entered=false;
+        try {
+            try {entered=gate.WaitOne(3000);} catch(System.Threading.AbandonedMutexException) {entered=true;}
+            if(!entered) throw new IOException("group-busy");
+            action();
+        } finally {if(entered)gate.ReleaseMutex();}
+    }
+    bool IsCurrentGroup() {
+        var root=new DirectoryInfo(groupRoot);
+        var stamp=new FileInfo(marker);
+        return root.Exists && (root.Attributes&FileAttributes.ReparsePoint)==0 &&
+            (root.Parent.Attributes&FileAttributes.ReparsePoint)==0 &&
+            (root.Parent.Parent.Attributes&FileAttributes.ReparsePoint)==0 &&
+            stamp.Exists && (stamp.Attributes&FileAttributes.ReparsePoint)==0 &&
+            stamp.Length==groupKey.Length && File.ReadAllText(marker,Encoding.ASCII)==groupKey;
+    }
+    bool HasPeers() {
+        return Directory.GetFiles(groupRoot,"member-*.tmp",SearchOption.TopDirectoryOnly).Length!=0;
+    }
+    void JoinGroup() {
+        Locked(delegate {
+            if(Directory.Exists(groupRoot)) {
+                // A stale group with no live leases is never reused.
+                if(!IsCurrentGroup() || !HasPeers()) throw new IOException("stale-group");
+            } else {
+                DirectoryPath(groupRoot);
+                using(var file=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                    var data=Encoding.ASCII.GetBytes(groupKey);
+                    file.Write(data,0,data.Length);
+                }
+            }
+            DirectoryPath(profile);
+            // The OS closes this handle on an unexpected process exit too.
+            string path=Path.Combine(groupRoot,"member-"+Guid.NewGuid().ToString("N")+".tmp");
+            membership=new FileStream(path,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.Read,1,FileOptions.DeleteOnClose);
+        });
+    }
+    LuminaView(string assets,string local,string key) {
         Map(assets,"workspace.html","text/html; charset=utf-8",CoreWebView2WebResourceContext.Document,true);
         Map(assets,"workspace.js","text/javascript; charset=utf-8",CoreWebView2WebResourceContext.Script,true);
         Map(assets,"workspace.css","text/css; charset=utf-8",CoreWebView2WebResourceContext.Stylesheet,true);
@@ -137,9 +203,18 @@ public sealed class LuminaView : Form {
             Map(assets,name+".webp","image/webp",CoreWebView2WebResourceContext.Image,false);
         string home=DirectoryPath(Path.Combine(DirectoryPath(local),"LuminaDSH"));
         string baseDir=DirectoryPath(Path.Combine(home,"WebView2"));
-        string unique=Path.Combine(baseDir,"window-"+Guid.NewGuid().ToString("N"));
-        if (Directory.Exists(unique)) throw new IOException("profile");
-        profile=DirectoryPath(unique);
+        if(String.IsNullOrEmpty(key)) {
+            string unique=Path.Combine(baseDir,"window-"+Guid.NewGuid().ToString("N"));
+            if (Directory.Exists(unique)) throw new IOException("profile");
+            profile=DirectoryPath(unique);
+        } else {
+            groupKey=OwnerKey(key);
+            groupRoot=Path.Combine(baseDir,"g-"+groupKey.Substring(0,groupKey.LastIndexOf('-')));
+            marker=Path.Combine(groupRoot,".lumina-group");
+            profile=Path.Combine(groupRoot,"r");
+            gate=new System.Threading.Mutex(false,@"Local\LuminaDSH-WebView2-"+groupKey);
+            JoinGroup();
+        }
 
         Text=Caption+"独立工作区";
         ShowIcon=false;
@@ -196,7 +271,9 @@ public sealed class LuminaView : Form {
             var options=new CoreWebView2EnvironmentOptions {
                 AllowSingleSignOnUsingOSPrimaryAccount=false,
                 AreBrowserExtensionsEnabled=false,
-                ExclusiveUserDataFolderAccess=true,
+                // The SDK default permits multiple processes to share a UDF.
+                // Only an explicitly scoped, owner-bound group opts into it.
+                ExclusiveUserDataFolderAccess=gate==null,
                 IsCustomCrashReportingEnabled=true,
                 AdditionalBrowserArguments="--disable-background-networking --disable-component-update --disable-sync --no-first-run --host-resolver-rules=\"MAP * ~NOTFOUND\" --force-webrtc-ip-handling-policy=disable_non_proxied_udp"
             };
@@ -206,13 +283,14 @@ public sealed class LuminaView : Form {
                 throw new IOException("override");
             environment.BrowserProcessExited+=delegate {exited=true;};
             var controller=environment.CreateCoreWebView2ControllerOptions();
-            controller.ProfileName="LuminaWindow";
+            string profileName=gate==null?"LuminaWindow":"L"+Process.GetCurrentProcess().Id.ToString("x")+"-"+Guid.NewGuid().ToString("N").Substring(0,12);
+            controller.ProfileName=profileName;
             controller.IsInPrivateModeEnabled=true;
             await browser.EnsureCoreWebView2Async(environment,controller);
             if (shuttingDown) return;
             browser.AllowExternalDrop=false;
             core=browser.CoreWebView2;
-            if (!core.Profile.IsInPrivateModeEnabled) throw new IOException("private");
+            if (!core.Profile.IsInPrivateModeEnabled || core.Profile.ProfileName!=profileName) throw new IOException("private");
             var s=core.Settings;
             s.AreBrowserAcceleratorKeysEnabled=false;
             s.AreDefaultContextMenusEnabled=false;
@@ -382,28 +460,45 @@ public sealed class LuminaView : Form {
         }
         return true;
     }
-    void Release() {
-        timer.Dispose();
-        browser.Dispose();
-        // Only the unique, newly-created private directory, and only after this
-        // environment confirms termination. Never stop another WebView process.
+    bool RuntimeReleased() {
         var wait=Stopwatch.StartNew();
-        while(environment!=null && !exited && wait.ElapsedMilliseconds<1400) {
+        while(environment!=null && !exited && wait.ElapsedMilliseconds<(gate==null?1400:4800)) {
             Application.DoEvents();
             System.Threading.Thread.Sleep(20);
         }
-        if(!exited) return;
+        if(!exited) Console.Error.WriteLine("LUMINA_WEBVIEW shutdown-timeout");
+        return exited;
+    }
+    void Release() {
+        timer.Dispose();
+        browser.Dispose();
+        // Never stop another WebView process. A non-final member must not wait
+        // for the browser to exit, and never removes the shared data folder.
+        if(gate!=null) {
+            try {
+                Locked(delegate {
+                    membership.Dispose();
+                    if(!IsCurrentGroup() || HasPeers() || !RuntimeReleased()) return;
+                    var root=new DirectoryInfo(groupRoot);
+                    if(IsCurrentGroup() && !HasPeers() && PlainDirectory(root)) root.Delete(true);
+                });
+            } catch(IOException ex) {Console.Error.WriteLine("LUMINA_WEBVIEW cleanup-"+ex.HResult.ToString("X8"));}
+              catch(UnauthorizedAccessException) {Console.Error.WriteLine("LUMINA_WEBVIEW cleanup-access");}
+            finally {if(membership!=null) membership.Dispose();gate.Dispose();}
+            return;
+        }
+        if(!RuntimeReleased())return;
         try {
             var dir=new DirectoryInfo(profile);
             if(dir.Exists && dir.Name.StartsWith("window-",StringComparison.Ordinal) &&
                (dir.Parent.Attributes&FileAttributes.ReparsePoint)==0 && PlainDirectory(dir)) dir.Delete(true);
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
     }
-    public static int Run(string assets,string local) {
+    public static int Run(string assets,string local,string key) {
         try {SetProcessDpiAwarenessContext(new IntPtr(-4));} catch(EntryPointNotFoundException) {}
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        using(var app=new LuminaView(assets,local)) {
+        using(var app=new LuminaView(assets,local,key)) {
             Application.ThreadException+=delegate {app.Stop("event");};
             try {Application.Run(app);} finally {app.Release();}
             return app.result;
@@ -411,7 +506,7 @@ public sealed class LuminaView : Form {
     }
 }
 '@
-    exit [LuminaView]::Run($assets, $env:LOCALAPPDATA)
+    exit [LuminaView]::Run($assets, $env:LOCALAPPDATA, $groupKey)
 } catch {
     [Console]::Error.WriteLine('LUMINA_WEBVIEW initialization-' + $_.Exception.HResult.ToString('X8'))
     exit 1

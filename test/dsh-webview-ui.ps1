@@ -104,10 +104,12 @@ public static class LuminaTestUi {
             }
             $pattern=$null
             if($Action -eq 'click' -and $item.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$pattern)){$actions+=$pattern}
+            elseif($Action -eq 'click' -and $Name -in @('项目树','分区') -and $item.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$pattern)){$actions+=$pattern}
             if($Action -eq 'fill' -and $item.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern,[ref]$pattern)){$actions+=$pattern}
         }
         if($actions.Count -ne 1){throw "Expected exactly one actionable control named $Name, found $($actions.Count)"}
-        if($Action -eq 'click'){$actions[0].Invoke()}else{$actions[0].SetValue([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($TextBase64)))}
+        if($Action -eq 'click' -and $actions[0] -is [Windows.Automation.TogglePattern]){$actions[0].Toggle()}
+        elseif($Action -eq 'click'){$actions[0].Invoke()}else{$actions[0].SetValue([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($TextBase64)))}
         return @{ok=$true;action=$Action;name=$Name}
     }
     if($Action -eq 'capture'){

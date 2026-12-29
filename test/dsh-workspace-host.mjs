@@ -160,11 +160,40 @@ async function exercise() {
     const main=page.getByText('访谈的开放编码怎么做？',{exact:false}).first();
     await main.waitFor({timeout:18000});
     await capture('00-main');
+    const {pkg}=await import('../tools/lab/environment.mjs');
+    const invoke=(op,args)=>page.evaluate(async({version,op,args})=>{
+      const response=await fetch('/api/dsh/lumina-suite',{method:'POST',headers:{'content-type':'application/json','x-lumina-suite':version},body:JSON.stringify({op,args})});
+      return response.json();
+    },{version:pkg.version,op,args});
+    assert.equal(id(7),'session-10000000-0000-4000-8000-000000000007');
+    assert.equal(json(join(box.lab,'isolation.json')).root,box.lab);
+    const beforeOpen=await invoke('deletePlan',{ids:[id(7)]});
     const a=await open(7);
     const assertMain=async()=>assert.ok(await main.isVisible(),'主窗保持自己的会话');
     await a.showing('第一轮提问');
     await a.fill('工作区甲 · 我的草稿');
     await a.shot('01-A');
+    const activeCheck=await invoke('deletePlan',{ids:[id(7)]});
+    assert.equal(activeCheck.code,'windows/in-use',JSON.stringify(activeCheck).slice(0,350));
+    assert.equal(beforeOpen.result?.canDelete,true);
+    assert.deepEqual(beforeOpen.result.targets.map(t=>t.id),[id(7)]);
+    const afterOpen=await invoke('deleteExecute',{confirmed:true,token:beforeOpen.result.token,targetIds:[id(7)]});
+    assert.equal(afterOpen.code,'windows/in-use');
+    const preserved=await invoke('source',{id:id(7)});
+    assert.equal(preserved.result.id,id(7));
+    assert.equal(preserved.result.title,title(7));
+    note('deletion-guard',{beforeOpen:'ready',activeCheck:activeCheck.code,afterOpen:afterOpen.code,preserved:true});
+    await a.click('分区');
+    const extra=await invoke('classify',{op:'create',name:'实地走访'});
+    assert.ok(extra.ok);
+    const assigned=await invoke('classify',{op:'assign',ids:[id(7)],sectionId:extra.result.id});
+    assert.ok(assigned.ok);
+    await a.showing('分区 实地走访');
+    await a.shot('01-sections');
+    await a.click('项目树');
+    await a.showing('项目 fairagent-polarization');
+    assert.equal(await a.value('输入消息'),'工作区甲 · 我的草稿');
+    note('section-change',{mainUpdated:true,inOtherWindow:true});
     await assertMain();
     await a.click('收起侧栏');
     assert.equal(await a.value('输入消息'),'工作区甲 · 我的草稿');
@@ -193,7 +222,31 @@ async function exercise() {
     assert.equal(await b.value('输入消息'),'工作区乙 · 独立输入');
     await b.shot('05-B');
     await assertMain();
-    note('twoWindows',{draftsIndependent:true,sameBackend:true});
+    const browserPool=join(box.local,'LuminaDSH/WebView2');
+    const groups=fs.readdirSync(browserPool).filter(f=>/^g-[a-f0-9]{32}-[a-f0-9]+$/i.test(f));
+    assert.equal(groups.length,1);
+    const members=fs.readdirSync(join(browserPool,groups[0])).filter(f=>f.startsWith('member-'));
+    assert.equal(members.length,2);
+    note('twoWindows',{draftsIndependent:true,sameBackend:true,groups:groups.length,members:members.length});
+    await b.click('在主窗打开设置');
+    const prefs=page.locator('.lm-settings:visible').first();
+    await prefs.waitFor();
+    for(const enabled of [false,true]){
+      const control=prefs.getByRole('switch',{name:'多窗口',exact:true});
+      assert.equal(await control.getAttribute('aria-checked'),String(!enabled));
+      await control.click();
+      await until(async()=>await control.getAttribute('aria-checked')===String(enabled),'保存多窗口开关');
+      for(const w of [a,b]){
+        await until(async()=>await w.has('在新窗口中打开')===enabled,'所有副窗同步设置');
+      }
+      assert.equal(await a.value('输入消息'),'工作区甲 · 我的草稿');
+      assert.equal(await b.value('输入消息'),'工作区乙 · 独立输入');
+      await b.shot(enabled?'05-restored':'05-disabled');
+    }
+    await page.keyboard.press('Escape');
+    await prefs.waitFor({state:'hidden'});
+    await assertMain();
+    note('preferences',{bothWindows:true,visibility:'off-on',draftsAndNavigation:true});
     if(!process.argv.includes('--skip-move')){
       const probe=async(w,label,action='inspect',extra=[])=>{
         const script=fs.realpathSync.native(join(box.home,'profiles/desktop/node_modules/@lumi-ember/dsh-lumina/suite/dsh-webview.ps1'));
@@ -216,7 +269,12 @@ async function exercise() {
         return v;
       };
       const baseline=await probe(a,'A');
-      await probe(b,'B');
+      const second=await probe(b,'B');
+      const parts=[baseline,second].flatMap(p=>p.metrics.end.processes);
+      const dedup=new Map(parts.map(row=>[row.pid,row]));
+      note('shared-sample',{processes:dedup.size,privateMiB:+([...dedup.values()].reduce((a,n)=>a+n.privateWorkingSetBytes,0)/1048576).toFixed(2),
+        startEndStable:[baseline,second].every(p=>p.metrics.start.count===p.metrics.stableProcessCount&&p.metrics.end.count===p.metrics.stableProcessCount&&!p.metrics.start.unknownPids.length&&!p.metrics.end.unknownPids.length),
+        note:'sequential process-tree samples, including a shared browser attributed to first root'});
       for(const m of baseline.monitors) {
         const v=await probe(a,'move-'+m.index,'move',['-Monitor',String(m.index)]);
         assert.equal(v.after.monitor,m.index);assert.equal(v.after.fullyVisible,true);
@@ -319,6 +377,7 @@ async function exercise() {
     const again=await open(7);
     await waitMessage(again,6);await again.shot('20-reopened');
     await again.call('close');await until(async()=>!(await windows()).length,'再次关闭');
+    await until(()=>!fs.readdirSync(released).length,'再次启动后释放末窗');
     note('passed',{realDSH:true,model:'local-synthetic',runs:6,allClosed:true});
 
   }catch(e){
