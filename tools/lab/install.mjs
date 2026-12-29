@@ -14,7 +14,7 @@ const output=join(root,'evidence','ASTRA','MAIN','install-'+name);
 fs.mkdirSync(output,{recursive:true});
 const clean=s=>s.replace(/\x1b\[[\d;]*m/g,'').replaceAll(box.lab,'<lab>').replaceAll(root,'<project>').replace(/https?:\/\/\S+/g,'<registry>').replace(/([A-Z]:\\Users\\)[^\\]+/ig,'$1<user>');
 const before=manifest();
-const args=action==='remove'?['remove',pkg.name]:['add',resolve(file||'.astra/package-trial/lumi-ember-dsh-lumina-0.0.1.tgz'),'--offline','--ignore-scripts'];
+const args=action==='remove'?['remove',pkg.name]:['add',resolve(file||'.astra/package-trial/'+pkg.name.replace('/','-')+'-'+pkg.version+'.tgz'),'--offline','--ignore-scripts'];
 if(!['add','upgrade','remove'].includes(action))throw Error('invalid test action');
 if(action==='add')fs.writeFileSync(join(dir,'pnpm-workspace.yaml'),'packages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\n');
 if(!fs.existsSync(join(dir,'pnpm-workspace.yaml')))throw Error('Invalid isolated profile');

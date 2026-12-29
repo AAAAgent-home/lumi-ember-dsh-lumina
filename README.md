@@ -1,6 +1,6 @@
 # 流眄 · DSH Desktop 综合增强套件
 
-**0.0.1 候选版**，面向 Windows 版 DeepSeek Harness Desktop 0.4.0-rc.1。作者为 Lumi-Ember / Codex。首次分享采用独立包名 `@lumi-ember/dsh-lumina`。本包使用本机 DSH 已授权的 Host，收件人无需开发仓库、Node、Python、NAS 或额外皮肤管理器。
+**0.0.1-alpha 候选版（预发布）**，面向 Windows 版 DeepSeek Harness Desktop 0.4.0-rc.1。作者为 Lumi-Ember / Codex。首次分享采用独立包名 `@lumi-ember/dsh-lumina`。本包使用本机 DSH 已授权的 Host，收件人无需开发仓库、Node、Python、NAS 或额外皮肤管理器。
 
 ## 安装
 
@@ -14,7 +14,7 @@
 ```powershell
 $cli = Join-Path $env:LOCALAPPDATA 'Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd'
 & $cli --version
-& $cli plugin --profile desktop add (Resolve-Path '.\lumi-ember-dsh-lumina-0.0.1.tgz').Path --offline --ignore-scripts
+& $cli plugin --profile desktop add (Resolve-Path '.\lumi-ember-dsh-lumina-0.0.1-alpha.tgz').Path --offline --ignore-scripts
 ```
 
 仅在版本返回 `0.4.0-rc.1` 时执行添加。遇到依赖缺失、组织策略或用户目录权限错误时停止安装，保存终端输出。不要改执行策略、放宽目录权限、替换 DSH 文件或重复提交操作。启动后若插件无法加载，请退出 DSH 后按下方卸载。
