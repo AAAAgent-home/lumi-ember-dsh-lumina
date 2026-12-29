@@ -26,10 +26,16 @@ try{
  await page.addLocatorHandler(page.getByText('开始使用',{exact:true}).first(),async()=>{await page.getByRole('button',{name:'关闭',exact:true}).last().click();});
  if(action==='removed'){
    assert.equal(await launcher.count(),0);
-   assert.equal(await page.locator('.lm-side,.lm-manager,link[data-lm-suite],[data-dsh-lumina-amber]').count(),0);
+   assert.equal(await page.locator('.lm-side,.lm-manager,link[data-lm-suite],[data-dsh-lumina-amber],[data-lm-windows],.lm-window-hub').count(),0);
    await shot('native');check('uninstalled profile starts with no suite or theme');
  }else{
    await launcher.waitFor({timeout:50000});await shot('home');
+   assert.equal(await page.locator('[data-lm-windows]').count(),1);
+   await page.locator('[data-lm-windows]').click();
+   const hub=page.locator('dialog.lm-window-hub[open]');
+   await hub.getByText('还没有独立窗口',{exact:true}).waitFor();
+   await shot('workspace-entry');await page.keyboard.press('Escape');await hub.waitFor({state:'hidden'});
+   check('window hub opens without creating a workspace');
    await launcher.click();const manager=page.locator('.lm-manager');
    await manager.locator('.lm-row,.lm-empty').first().waitFor();
    await shot('manager');check('packed manager opens with no fixture plugin');
@@ -56,7 +62,7 @@ try{
    const state=async()=>{
      const value=await page.evaluate(()=>({
        skins:document.querySelectorAll('body[data-dsh-lumina-amber]').length,
-       launchers:document.querySelectorAll('[data-lm-launch]').length, css:document.querySelectorAll('link[data-lm-suite]').length,
+       launchers:document.querySelectorAll('[data-lm-launch]').length, windows:document.querySelectorAll('[data-lm-windows]').length, css:document.querySelectorAll('link[data-lm-suite]').length,
        pet:document.querySelectorAll('#lumina-sidebar-mascot,.lm-pet').length,
        listeners:document.querySelectorAll('.lm-side').length,
        own:document.querySelectorAll('#lumina-archive-layer,#lumina-settings').length,
@@ -81,7 +87,7 @@ try{
      await wait(880);
      const values=await state();report.states.push({enabled,...values});
      await shot(enabled?'reenabled':'disabled');console.log('STATE',JSON.stringify(values));
-     for(const key of ['skins','launchers','css','listeners','media'])assert.equal(values[key],Number(enabled),key);
+     for(const key of ['skins','launchers','windows','css','listeners','media'])assert.equal(values[key],Number(enabled),key);
      if(!enabled)assert.deepEqual(values.globals,[]);
      check('Desktop plugin manager '+(enabled?'re-enabled with 1 instance':'disabled, UI removed'));
    }

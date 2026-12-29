@@ -13,7 +13,21 @@ def probe(path):
     assert track['codec_name']=='h264' and track['pix_fmt']=='yuv420p'
     return dict(bytes=path.stat().st_size,sha256=digest(path),width=track['width'],height=track['height'],
         fps=track['avg_frame_rate'],seconds=float(track['duration']),frames=int(track['nb_frames']),audio=False)
-def publish(card):
+def thumbnail(poster):
+    folder=out/'thumbs'
+    assert folder.resolve()==folder
+    folder.mkdir(exist_ok=True)
+    target=folder/poster.name
+    assert target.resolve()==target and poster.resolve()==poster
+    options=['-vf','scale=384:216:flags=lanczos','-c:v','libwebp','-q:v','83','-frames:v','1']
+    data=run([ffmpeg,'-v','error','-threads','1','-i',poster,*options,'-f','webp','pipe:1'])
+    assert data[:4]==b'RIFF' and data[8:12]==b'WEBP' and len(data)<120000
+    if target.exists():
+        assert target.read_bytes()==data,'thumbnail drift '+target.name
+    else:
+        with target.open('xb') as f:f.write(data)
+    return dict(sha256=digest(target),bytes=len(data),width=384,height=216,args=options)
+def publish(card,thumbs_only):
     assert re.fullmatch('0[1-4]-[a-z]+',card)
     src=root/'visual-lab/r01'/card
     assert src.resolve()==src
@@ -25,7 +39,15 @@ def publish(card):
     out.mkdir(parents=True,exist_ok=True)
     assert out.resolve()==out
     summary={'id':key,'master':meta['source']['sha256'],'files':{}}
+    if thumbs_only:
+        proof=root/'evidence/ASTRA/MAIN/wallpaper-package'/(key+'.json')
+        summary=json.loads(proof.read_text(encoding='utf-8'))
+        assert summary['id']==key and summary['master']==meta['source']['sha256']
+        assert files[key+'.webp']==digest(out/(key+'.webp'))
     for name,sha in files.items():
+        if thumbs_only:
+            assert digest(out/name)==summary['files'][name]['sha256']
+            continue
         source=src/'exports'/name
         dest=out/name
         assert source.resolve()==source and dest.resolve()==dest and digest(source)==sha
@@ -53,13 +75,15 @@ def publish(card):
         summary['files'][name]={**small,'derivedFrom':master,'args':options,
             'pixelsPerSecondRatio':round(small['width']*small['height']*.5/master['width']/master['height'],4)}
         print(key,'low',master['bytes'],'->',small['bytes'],'bytes',flush=True)
+    summary['files']['thumbs/'+key+'.webp']=thumbnail(out/(key+'.webp'))
     dst=root/'evidence/ASTRA/MAIN/wallpaper-package'
     dst.mkdir(parents=True,exist_ok=True)
     (dst/(key+'.json')).write_text(json.dumps(summary,indent=2)+'\n',encoding='utf-8')
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('cards',nargs='+')
+    parser.add_argument('--thumbs-only',action='store_true',help='refresh proof against existing verified motion masters')
     args=parser.parse_args()
     ffmpeg=os.getenv('FFMPEG_PATH','ffmpeg')
     ffprobe=os.getenv('FFPROBE_PATH','ffprobe')
-    for card in args.cards:publish(card)
+    for card in args.cards:publish(card,args.thumbs_only)

@@ -14,15 +14,14 @@ import { MODULES, MODULE_IDS, SUITE_VERSION } from './model.js';
 
 // 模块定义。dependsOn：本模块生效所需的开关（入口/能力依赖）。
 // canOperateAlone：其余模块全部关闭时本模块仍可独立工作。
-// multiWindow 的副窗入口由右键菜单提供（任务书 06「右键打开选中的会话」），
-// 故依赖 contextMenu；其余模块彼此独立。
+// 多窗口同时支持主窗独立入口和工作区内新建，右键菜单只控制菜单扩展。
 const DEFINITION_LIST = [
   { id: MODULES.appearance, label: '外观（琥珀皮肤）', dependsOn: [], canOperateAlone: true },
   { id: MODULES.mascot, label: '桌宠', dependsOn: [], canOperateAlone: true },
   { id: MODULES.sidebar, label: '增强侧栏', dependsOn: [], canOperateAlone: true },
   { id: MODULES.manager, label: '会话管理器', dependsOn: [], canOperateAlone: true },
   { id: MODULES.contextMenu, label: '右键增强', dependsOn: [], canOperateAlone: true },
-  { id: MODULES.multiWindow, label: '多窗口', dependsOn: [MODULES.contextMenu], canOperateAlone: false },
+  { id: MODULES.multiWindow, label: '多窗口', dependsOn: [], canOperateAlone: true },
   { id: MODULES.worktree, label: 'Git 工作树', dependsOn: [], canOperateAlone: true },
 ];
 

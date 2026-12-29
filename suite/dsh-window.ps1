@@ -16,11 +16,60 @@ $state = @{
     sidebar = $false; updating = $false; drafts = [Collections.Hashtable]::new([StringComparer]::Ordinal); items = @(); projects = @()
     waiting = $null; pending = 0; run = $false; history = $false; earlier = 0
     read = $null; detached = $null; status = '正在连接 DSH 主窗…'
+    ready = $false; reported = $null; confirming = $false; requestClose = $false
+    draftChanged = $false
 }
 function Send-ViewEvent($Message) {
     if ($state.ending) { return }
     try { $writer.WriteLine((ConvertTo-Json -InputObject $Message -Compress -Depth 4)) }
     catch { $state.ending = $true; $form.Close() }
+}
+function Test-ViewDraft {
+    if ($composer.TextLength -gt 0) { return $true }
+    foreach ($key in $state.drafts.Keys) {
+        if ($key -cne $state.id -and $state.drafts[$key]) { return $true }
+    }
+    return $false
+}
+function Publish-ViewState {
+    if (-not $state.ready -or $state.ending -or $form.IsDisposed -or -not $form.IsHandleCreated) { return }
+    $visible = $form.Visible -and $form.WindowState -ne 'Minimized'
+    $focused = $visible -and -not $state.confirming -and [Windows.Forms.Form]::ActiveForm -eq $form
+    $draft = Test-ViewDraft
+    $device = [Windows.Forms.Screen]::FromHandle($form.Handle).DeviceName
+    $last = $state.reported
+    if ($last -and $last.visible -eq $visible -and $last.focused -eq $focused -and
+        $last.draft -eq $draft -and $last.screen -ceq $device) { return }
+    $state.reported = [ordered]@{type='windowState';visible=$visible;focused=$focused;draft=$draft;screen=$device}
+    Send-ViewEvent $state.reported
+}
+function Test-ViewPlacement($Packet) {
+    if ($Packet -isnot [pscustomobject] -or $Packet.type -isnot [string] -or $Packet.type -cne 'placement' -or
+        $Packet.action -isnot [string] -or $Packet.action -cnotin @('focus','minimize','close') -or
+        ($Packet.slot -isnot [int] -and $Packet.slot -isnot [long]) -or
+        ($Packet.total -isnot [int] -and $Packet.total -isnot [long]) -or
+        $Packet.slot -ne 0 -or $Packet.total -ne 1) { return $false }
+    foreach ($field in $Packet.PSObject.Properties.Name) {
+        if ($field -cnotin @('type','action','slot','total')) { return $false }
+    }
+    return $true
+}
+function Invoke-ViewPlacement($Packet) {
+    if (-not $state.ready -or $state.ending -or $state.confirming -or $state.requestClose -or -not (Test-ViewPlacement $Packet)) { return }
+    switch -CaseSensitive ($Packet.action) {
+        'focus' {
+            if ($form.WindowState -eq 'Minimized') { $form.WindowState = 'Normal' }
+            $form.Activate()
+        }
+        'minimize' { $form.WindowState = 'Minimized' }
+        'close' {
+            # A management request follows the same confirmation as the X.
+            # In particular it must not mark the renderer as ending.
+            $state.requestClose = $true
+            try { $form.Close() } finally { $state.requestClose = $false }
+        }
+    }
+    Publish-ViewState
 }
 function New-ViewControl($Parent, $Kind, $ControlName, $Caption) {
     $control = New-Object ('System.Windows.Forms.' + $Kind)
@@ -236,6 +285,7 @@ function Submit-ViewPrompt {
 function Set-ViewPacket($Packet) {
     switch ($Packet.type) {
         'quit' { $state.ending = $true; $form.Close(); return }
+        'placement' { Invoke-ViewPlacement $Packet; return }
         'link' {
             $state.online = [bool]$Packet.online
             if ($state.online) { $state.status = '' }
@@ -308,8 +358,14 @@ function Set-ViewPacket($Packet) {
         }
     }
     Update-ViewActions
+    Publish-ViewState
 }
-$form.add_Resize({ Update-ViewLayout })
+$form.add_Resize({ Update-ViewLayout; Publish-ViewState })
+$form.add_Activated({ Publish-ViewState })
+$form.add_Deactivate({ Publish-ViewState })
+$form.add_LocationChanged({ Publish-ViewState })
+$form.add_VisibleChanged({ Publish-ViewState })
+$form.add_FormClosed({ $state.ready = $false })
 $menu.add_Click({
     $state.sidebar = -not $state.sidebar
     if ($state.sidebar) {
@@ -360,7 +416,9 @@ $reload.add_Click({
     Send-ViewEvent @{ type='refresh'; id=$state.id }
     if ($state.sidebar) { Invoke-ViewCatalog }
 })
-$composer.add_TextChanged({ Update-ViewActions })
+# An edit replacing a selection can emit separate clear and insert events.
+# Publish only the settled draft flag, but check the live text when closing.
+$composer.add_TextChanged({ Update-ViewActions; $state.draftChanged = $true })
 $composer.add_KeyDown({
     param($sender,$e)
     if ($e.Control -and $e.KeyCode -eq 'Enter') { $e.SuppressKeyPress = $true; Submit-ViewPrompt }
@@ -368,26 +426,37 @@ $composer.add_KeyDown({
 $send.add_Click({ Submit-ViewPrompt })
 $form.add_FormClosing({
     param($sender,$e)
-    if ($state.ending -or $e.CloseReason -ne 'UserClosing') { return }
-    $unsent = $composer.TextLength -gt 0
-    foreach ($key in $state.drafts.Keys) {
-        if ($key -cne $state.id -and $state.drafts[$key]) { $unsent = $true }
-    }
-    if ($unsent) {
-        $choice = [Windows.Forms.MessageBox]::Show($form,'此窗口仍有未发送的草稿。关闭将丢弃本窗草稿，已开始的任务将继续。确认关闭？','流眄独立会话','YesNo','Question','Button2')
-        if ($choice -ne 'Yes') { $e.Cancel = $true }
+    # WM_CLOSE from accessibility tools need not be classified UserClosing.
+    if ($state.ending -or $e.CloseReason -eq 'WindowsShutDown') { return }
+    if ($state.confirming) { $e.Cancel = $true; return }
+    if (Test-ViewDraft) {
+        $e.Cancel = $true
+        $state.confirming = $true
+        try {
+            Publish-ViewState
+            $choice = [Windows.Forms.MessageBox]::Show($form,'此窗口仍有未发送的草稿。关闭将丢弃本窗草稿，已开始的任务将继续。确认关闭？','流眄独立会话','YesNo','Question','Button2')
+            if ($choice -eq 'Yes') { $e.Cancel = $false }
+        } finally {
+            $state.confirming = $false
+            if ($e.Cancel) { Publish-ViewState }
+        }
     }
 })
 $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 90
 $timer.add_Tick({
+    if (-not $state.ready -or $state.confirming) { return }
     try {
         for ($i = 0; $i -lt 12 -and $state.read.IsCompleted; $i++) {
             $line = $state.read.GetAwaiter().GetResult()
             if ($null -eq $line -or $line.Length -gt 1048576) { $state.ending = $true; $form.Close(); return }
             $state.read = $reader.ReadLineAsync()
             if ($line.Length) { Set-ViewPacket (ConvertFrom-Json -InputObject $line) }
-            if ($state.ending) { return }
+            if ($state.ending -or -not $state.ready) { return }
+        }
+        if ($state.draftChanged) {
+            $state.draftChanged = $false
+            Publish-ViewState
         }
     } catch {
         [Console]::Error.WriteLine('View update failed at ' + $_.InvocationInfo.ScriptLineNumber + ' (' + $_.Exception.GetType().Name + ')')
@@ -401,6 +470,9 @@ $form.add_Shown({
     $form.Hide()
     $form.Show()
     Send-ViewEvent @{ type='ready'; version='1'; handle=$form.Handle.ToInt64(); visible=$form.Visible }
+    if ($state.ending) { return }
+    $state.ready = $true
+    Publish-ViewState
     $state.read = $reader.ReadLineAsync()
     $timer.Start()
     $form.Activate()

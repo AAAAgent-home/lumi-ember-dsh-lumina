@@ -151,7 +151,9 @@ try {
   assert.equal(await page.getByText('已修改',{exact:true}).count(),1);
   await click(toggle('multiWindow'));await click(toggle('contextMenu'));
   assert.equal(registry.get('multiWindow'),true);
-  await click(button('启用右键增强'));
+  assert.equal(registry.get('contextMenu'),false);
+  assert.equal(await button('启用右键增强').count(),0);
+  await click(toggle('contextMenu'));
   assert.equal(registry.get('contextMenu'),true);
   await click(button('另存当前开关'));
   await input.fill('完整流眄');

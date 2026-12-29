@@ -201,7 +201,7 @@ dialog #stopName{font-weight:600;color:var(--ink);margin-bottom:9px}
 select{width:100%;min-width:0;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:var(--tint);padding:9px}
 .confirm{justify-content:flex-end;margin-top:22px}
 .confirm button{padding-inline:16px}
-#lookDialog{width:min(516px,93vw);max-height:91dvh;overflow:auto;padding:22px 25px}
+#lookDialog{width:min(556px,93vw);max-height:91dvh;overflow:auto;padding:22px 25px}
 .lookTitle,.lookClothes{display:flex;gap:10px;align-items:center}
 .lookTitle svg{color:var(--gold);height:26px;width:26px;stroke-width:1.3}
 .lookTitle h2{margin:0}
@@ -211,17 +211,21 @@ select{width:100%;min-width:0;margin-top:6px;border:1px solid var(--line);border
 #pickOutfit{width:auto;margin:0;min-width:129px}
 #pickScene{width:100%;margin:0}
 #scenes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 0 10px}
+#scenes b{grid-column:1/-1;font-weight:600;font-size:13px;display:flex;align-items:center;justify-content:space-between;margin-top:3px}
+#scenes b small{font-size:11px;font-weight:400;color:var(--muted)}
+:root[data-wall^="wall-lm-still-"] #wall{background-position:var(--still-x) var(--still-y)}
+@media(max-aspect-ratio:1/1){:root[data-wall^="wall-lm-still-"] #wall{background-position:var(--still-narrow) var(--still-y)}}
 #scenes button{
   display:flex;align-items:stretch;flex-direction:column;gap:0;padding:0 0 6px;
   font-size:12px;overflow:hidden;border-radius:8px;background:var(--surface);border:1px solid var(--line)
 }
-#scenes button::before{content:"";width:100%;aspect-ratio:1.4;background:center 4% / cover no-repeat;margin-bottom:6px}
+#scenes button::before{content:"";width:100%;aspect-ratio:16/9;background:center 4% / cover no-repeat;margin-bottom:6px}
 #scenes button:is([aria-current=true],:hover,:focus-visible){border-color:var(--gold);color:var(--gold);background:var(--active)}
 #scenes button[aria-current=true]::after{content:"✓";position:absolute;top:5px;right:5px;background:var(--gold);color:var(--dark);border-radius:50%;height:19px;width:19px}
-#lookDialog[open] [data-scene=wall-observatory]::before{background-image:url("./walls/observatory.webp")}
-#lookDialog[open] [data-scene=wall-train]::before{background-image:url("./walls/train.webp")}
-#lookDialog[open] [data-scene=wall-aurora]::before{background-image:url("./walls/aurora.webp")}
-#lookDialog[open] [data-scene=wall-orbit]::before{background-image:url("./walls/orbit.webp")}
+#lookDialog[open] [data-scene=wall-observatory]::before{background-image:url("./walls/thumbs/observatory.webp")}
+#lookDialog[open] [data-scene=wall-train]::before{background-image:url("./walls/thumbs/train.webp")}
+#lookDialog[open] [data-scene=wall-aurora]::before{background-image:url("./walls/thumbs/aurora.webp")}
+#lookDialog[open] [data-scene=wall-orbit]::before{background-image:url("./walls/thumbs/orbit.webp")}
 #lookNote{font-size:12px;margin-top:9px;line-height:1.7}
 #inheritLook{margin-right:auto;padding-inline:3px;color:var(--muted)}
 @media (max-width:480px){
@@ -307,3 +311,50 @@ select{width:100%;min-width:0;margin-top:6px;border:1px solid var(--line);border
 @keyframes mark{from{opacity:.3;transform:scaleX(.5)}to{opacity:1;transform:none}}
 @keyframes enterSide{from{opacity:.85;transform:translateX(-11px)}to{opacity:1;transform:none}}
 @keyframes pulse{0%,65%,100%{opacity:.5;transform:none}32%{opacity:1;transform:translateY(-3px)}}
+
+#travel{display:flex;gap:1px;flex:none}
+#travel button:disabled{opacity:.3}
+:root[data-home=true] .tabs,:root[data-home=true] .composerRow{display:none}
+:root[data-home=true] #chat{display:flex;align-items:safe center}
+:root[data-home=true] #paper{flex:none;width:min(440px,calc(100% - 26px));padding:0;border:0;overflow:hidden;
+ background:color-mix(in srgb,var(--paper) 94%,transparent);box-shadow:0 12px 32px #04051a19}
+:root[data-wall=none][data-home=true] #paper{background:none;box-shadow:none}
+.home{padding:28px;display:flex;flex-direction:column;align-items:center;gap:7px}
+.home>svg{width:46px;height:46px;stroke-width:1.1;color:var(--gold)}
+.home h2{font-size:22px;font-weight:620;letter-spacing:.025em}
+.home p{font-size:13px;text-align:center}
+.homeActions{display:flex;justify-content:center;gap:9px;margin:12px 0 5px}
+.homeActions button{padding-inline:17px;min-height:37px}
+.homeList{width:100%}
+.homeList h3{font-size:12px;font-weight:500;border-top:1px solid var(--line);padding-top:15px;margin-bottom:6px}
+.homeList button{display:flex;width:100%;justify-content:start;gap:9px;padding:8px 6px;font-size:13px}
+.homeList button svg{width:16px;color:var(--gold)}
+.homeList button span,.homeList button small{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.homeList button small{font-size:12px;color:var(--muted);margin-inline-start:auto;max-width:35%}
+@media(max-width:575px){#travel{display:none}.home{padding:19px}}
+@media(max-width:392px){#sync{display:none}.topline .icon{width:27px}.topline{gap:2px}}
+@media(max-height:500px){
+  .home{padding:12px;gap:4px}.home>svg{width:28px;height:28px}
+  .home h2{font-size:17px}.homeActions{margin:4px 0}
+  .homeList h3{display:none}.homeList button{padding:2px 4px;min-height:29px}
+  #draft{max-height:22dvh}
+}
+
+#lookDialog .confirm{position:sticky;bottom:-1px;margin-top:4px;padding:12px 0 3px;z-index:2;background:var(--paper);border-top:1px solid var(--line)}
+#lookDialog button{scroll-margin-block:15px 62px}
+#lookDialog{scrollbar-width:thin}
+
+/* Leave the portrait's focal area clear on wide home screens. */
+:root[data-home=true] #chat{container-type:inline-size}
+@container (min-width:700px){
+  :root[data-home=true]:not([data-wall=none]) #paper{margin-inline-start:clamp(36px,calc(36cqi - 220px),calc(50cqi - 280px))}
+}
+#travel .icon{width:26px}
+@media(max-height:720px) and (min-height:491px) and (min-width:481px){
+  #lookDialog{padding-block:13px}
+  #lookName{margin-bottom:8px}
+  .lookClothes{padding-block:6px;margin-bottom:7px}
+  #scenes{gap:6px;padding:5px 0}
+  #scenes button::before{aspect-ratio:2.35;margin-bottom:4px}
+  #lookDialog .confirm{padding-top:6px}
+}

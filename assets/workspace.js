@@ -11,6 +11,7 @@
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const drafts=new Map(), collapsed=new Set(), clocks=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
   let skin={}, session=null, list=null, online=false, hold=null, foreground=true, visible=true;
+  let windowNumber='';
   let lastForm='', lastMessages='', lastActivity='', lastSignal='', searchTimer, noticeTimer;
   let activeTab='chat', target=null, scrollBottom=true, listPending=false, lastDraft='';
   const node=(tag,cls,text)=>{
@@ -38,9 +39,25 @@
       online=false;notify('与窗口组件的连接中断，草稿保留在此窗口。',true);paintControls();return false;
     }
   }
+  const hub=createLuminaWindowHub({
+    send(action,target){
+      if(!emit({type:'windows',action,target}))throw Error('窗口组件未连接。');
+    },
+    canCreate:()=>!!(online && session && !hold && skin.canOpen),
+    create:()=>{
+      if(!online||!session||hold||!skin.canOpen)throw Error('暂时无法新建工作区。');
+      perform('open',{home:true});
+    }
+  });
+  $('windows').onclick=()=>hub.show();
+  $('windows').title='窗口管理 · Ctrl + Alt + L';
+  $('goBack').title='返回上一会话 · Alt + ←';
+  $('goForward').title='前进到下一会话 · Alt + →';
+  $('goBack').onclick=()=>perform('select',{move:'back'});
+  $('goForward').onclick=()=>perform('select',{move:'forward'});
   function caption(){
     if(!session)return;
-    const title=session.title;
+    const title=windowNumber+session.title;
     const hasDraft=drafts.size>0 || hold?.kind==='send';
     const label=JSON.stringify([title,hasDraft]);
     if(label!==lastForm && emit({type:'ui',title,hasDraft}))lastForm=label;
@@ -85,16 +102,17 @@
   function appearance(v){
     skin=v;
     root.dataset.theme=v.theme;
+    root.dataset.stillQuality=v.stillQuality==='native'?'native':'lite';
     root.dataset.wall=v.wall;
     root.dataset.skin=String(v.skin);
     root.dataset.outfit=v.outfit;
     root.style.setProperty('--scene-opacity',String(v.opacity/100));
     $('mascot').hidden=!v.pet;
-    $('quickLook').hidden=$('appearance').hidden=!v.skin;
+    $('quickLook').hidden=$('appearance').hidden=!v.skin||!!session?.home;
     $('quickLook').disabled=$('appearance').disabled=!online||!!hold||!session||v.sessionId!==session.id||!v.choice;
     if(!v.skin&&lookDialog.open)lookDialog.close();
     $('another').hidden=!v.canOpen;
-    $('manage').hidden=!v.manager;
+    $('manage').hidden=!v.manager;hub.draw();
     changeMotion();
   }
   reduced.addEventListener('change',changeMotion);
@@ -125,6 +143,13 @@
     for(const id of ['main','manage','settings','appearance','another','approve','fullTask','confirmStop'])$(id).disabled=!available;
     $('quickLook').disabled=$('appearance').disabled=!available||skin.sessionId!==session?.id||!skin.choice||!!session?.unavailable;
     $('sync').disabled=!available;
+    $('goBack').disabled=!available||!session?.canBack;
+    $('goForward').disabled=!available||!session?.canForward;
+    for(const id of ['main','sync','composer'])$(id).hidden=!!session?.home;
+    $('quickLook').hidden=$('appearance').hidden=!skin.skin||!!session?.home;
+    root.dataset.home=String(!!session?.home);
+    $('another').title=session?.home?'新建工作区窗口':'在新窗口中打开';
+    hub.draw();
     $('create').disabled=$('quickNew').disabled=$('make').disabled=!available||!list?.projects?.length;
     $('prev').disabled=!available||listPending||!list?.offset;
     $('next').disabled=!available||listPending||!list?.next;
@@ -139,15 +164,17 @@
     $('working').hidden=!session?.running||!!session.pending||session.history;
     $('taskStatus').dataset.busy=String(!!session?.running);
     const status=session?.pending?'等待审批':session?.running?'执行中':session?.canSend||session?.history?'就绪':bound?'状态待确认':'';
-    $('taskStatus').textContent=status;
+    $('taskStatus').textContent=session?.home?'':status;
     syncPet();
     $('mood').textContent=session?.pending?'等你确认':session?.running?'专注陪伴 · 运算中':'随时待命';
-    draft.disabled=!bound||!!hold;
+    draft.disabled=!bound||!!hold||!!session?.home;
+    if($('homeNew'))$('homeNew').disabled=!available||!list?.projects?.length;
+    if($('homeFind'))$('homeFind').disabled=!available;
     send.hidden=canStop;stop.hidden=!canStop;stop.disabled=!available;
     const hint=hold?.kind==='send'?'正在等待 DSH 确认…':!online?'等待主窗连接，可先编辑草稿':
       session?.history?'当前为历史页，回到最新后可发送':session?.pending?'请在主窗处理审批，草稿已保留':
       session?.running?'可先写下一条，任务结束后发送':!session?.canSend?'暂时无法发送，请刷新会话':'Enter 发送 · Shift + Enter 换行';
-    $('hintText').textContent=hint;
+    $('hintText').textContent=session?.home?'Ctrl + K 搜索会话 · Ctrl + N 新建会话':hint;
     $('hintText').title=hint;
     catalog.inert=!!hold || !online;
     setDraft();
@@ -158,7 +185,7 @@
     if(kind==='send' && (!canWrite()||!draft.value.trim()))return;
     const packet={type:kind,id,...extra};
     if(!emit(packet))return;
-    hold={kind,id,text:kind==='send'?draft.value:undefined};
+    hold={kind:kind==='select'&&extra.move?'travel':kind,id,text:kind==='send'?draft.value:undefined};
     notify('');paintControls();
   }
   function reload(move){
@@ -292,6 +319,7 @@
     const previous=list;list=data;listPending=false;
     catalog.removeAttribute('aria-busy');
     renderCatalog(!previous||previous.offset!==data.offset||previous.query!==data.query);
+    if(session?.home)drawHome();
     if(again && search.value.trim()!==(data.query||''))reload();
   }
   function endScroll(){chat.scrollTop=chat.scrollHeight;scrollBottom=true;$('bottom').hidden=true;}
@@ -321,11 +349,16 @@
   $('later').onclick=()=>perform('earlier',{move:'back'});
   $('latest').onclick=()=>perform('latest');
   $('sync').onclick=()=>perform('refresh');
-  $('another').onclick=()=>perform('open');
+  $('another').onclick=()=>perform('open',session?.home?{home:true}:{});
   $('main').onclick=$('approve').onclick=$('fullTask').onclick=()=>perform('main');
   const lookDialog=$('lookDialog'), pickScene=$('pickScene'), pickOutfit=$('pickOutfit');
   let editLook;
   function syncLook(){
+    const selectedName=pickScene.selectedOptions[0]?.textContent||'跟随全局';
+    const still=pickScene.value.startsWith('wall-lm-still-');
+    const quality=skin.stillQuality==='native'?'高清':'轻量';
+    $('lookNote').textContent=still?('静景 · '+selectedName+' · '+quality+'。主窗和副窗都只显示插画。'):
+      ('仅此会话 · '+selectedName+'。副窗只使用静态画面。');
     for(const card of $('scenes').querySelectorAll('button')){
       const selected=card.dataset.scene===pickScene.value;
       card.setAttribute('aria-current',String(selected));
@@ -333,6 +366,8 @@
     }
   }
   for(const card of $('scenes').querySelectorAll('button')){
+    // Keep the accessible name fixed when the CSS checkmark appears.
+    card.setAttribute('aria-label',card.textContent);
     card.onclick=()=>{pickScene.value=card.dataset.scene;syncLook();};
   }
   pickScene.onchange=syncLook;
@@ -403,7 +438,14 @@
     e.preventDefault();if(!e.repeat)submit();
   };
   document.addEventListener('keydown',e=>{
-    if(e.isComposing||newDialog.open||stopDialog.open||lookDialog.open)return;
+    if(e.isComposing||e.repeat||newDialog.open||stopDialog.open||lookDialog.open||hub.visible)return;
+    if(e.ctrlKey&&e.shiftKey&&!e.altKey&&e.code==='KeyN'){
+      e.preventDefault();if(skin.canOpen)perform('open',{home:true});else notify('请在流眄设置里启用多窗口。');return;
+    }
+    if(e.ctrlKey&&e.altKey&&!e.shiftKey&&e.code==='KeyL'){e.preventDefault();hub.show();return;}
+    if(!e.ctrlKey&&e.altKey&&!e.shiftKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
+      e.preventDefault();$(e.key==='ArrowLeft'?'goBack':'goForward').click();return;
+    }
     if(e.key==='Escape' && narrow.matches && root.dataset.side==='open'){e.preventDefault();side(false,true);}
     if(!e.ctrlKey||e.altKey||e.shiftKey||e.repeat)return;
     const key=e.key.toLowerCase();
@@ -424,7 +466,43 @@
     }catch{}
     notify('文字已选中，请按 Ctrl + C 复制。');
   }
+  function drawHome(){
+    if(!session?.home)return;
+    let hero=$('welcome');
+    if(!hero){
+      hero=node('section','home');hero.id='welcome';
+      hero.append(icon('orbit'),node('h2','','从这里开始'),node('p','muted','选择一段对话，或在项目里新建会话。'));
+      const actions=node('div','homeActions'),create=node('button','primary','新会话'),find=node('button','outlined','找会话');
+      create.id='homeNew';create.prepend(icon('dialog'));tip(create,'选择项目新建会话');
+      find.id='homeFind';find.prepend(icon('search'));tip(find,'从侧栏查找会话');
+      create.onclick=()=>$('create').click();
+      find.onclick=()=>{side(true);search.focus();search.select();};
+      actions.append(create,find);hero.append(actions);
+      const recent=node('div','homeList');recent.id='recent';hero.append(recent);
+      messages.replaceChildren(hero);chat.scrollTop=0;
+    }
+    const box=$('recent');
+    if(list && !list.query){
+      const fragment=document.createDocumentFragment();
+      if(list.items.length){
+        fragment.append(node('h3','muted','继续工作'));
+        for(const item of list.items.slice(0,3)){
+          const b=node('button','recent');
+          tip(b,'继续会话 '+item.title);b.title=rowTip(item);
+          b.append(icon(item.running?'sync':'dialog'),node('span','',item.title),node('small','',item.project||''));
+          b.onclick=()=>{
+            if(hold||!online)return;
+            if(!emit({type:'select',id:item.id}))return;
+            hold={kind:'select',id:item.id};paintControls();
+          };fragment.append(b);
+        }
+      }else if(!list.projects.length)fragment.append(node('p','muted','先在 DSH 主窗中添加项目，就可以新建会话。'));
+      box.replaceChildren(fragment);
+    }else box.replaceChildren();
+    paintControls();
+  }
   function renderTranscript(data,reset){
+    if(data.home){lastMessages='';drawHome();return;}
     const stamp=JSON.stringify([data.id,data.messages]);
     if(stamp===lastMessages&&!reset)return;
     const bottom=reset||scrollBottom;
@@ -468,7 +546,7 @@
   function renderSession(data){
     const first=!session,changed=session?.id!==data.id;
     if(session?.unavailable)notify('');
-    const navigation=['earlier','latest','select','refresh'].includes(hold?.kind);
+    const navigation=['earlier','latest','select','refresh','travel'].includes(hold?.kind);
     const created=hold?.kind==='create' && changed;
     const reset=changed || session?.unavailable || ['earlier','latest'].includes(hold?.kind);
     if(changed&&lookDialog.open)lookDialog.close();
@@ -479,9 +557,9 @@
       draft.value=drafts.get(data.id)||'';
       lastDraft=draft.value;
       choose('chat');
-      if(created)search.value='';
+      if(created||hold?.kind==='travel')search.value='';
     }
-    if(navigation && (hold.kind!=='select'||hold.id===data.id))hold=null;
+    if(navigation && (hold.kind==='travel'?changed:(hold.kind!=='select'||hold.id===data.id)))hold=null;
     session=data;
     const signal=JSON.stringify([data.title,data.model,data.preset,data.effort]);
     if(signal!==lastSignal){
@@ -501,6 +579,12 @@
   function receive(data){
     if(!data||typeof data!=='object')return;
     switch(data.type){
+      case 'windows':{
+        const self=data.items?.find(row=>row.id===data.current);
+        if(Number.isSafeInteger(self?.no)){windowNumber=String(self.no).padStart(2,'0')+'  ·  ';caption();}
+        hub.update(data);break;
+      }
+      case 'windowError':if(hub.visible)hub.tell(data.message);else notify(data.message);break;
       case 'appearance':appearance(data);break;
       case 'visibility':
         foreground=!!data.focused;visible=!!data.visible;changeMotion();

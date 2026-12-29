@@ -43,6 +43,10 @@ public static class LuminaTestUi {
  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
  [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h,uint cmd);
  [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
+ public static int[] Position(IntPtr h){
+  Rect r; if(!GetWindowRect(h,out r)) throw new Exception("position");
+  return new int[]{r.X,r.Y,r.Right-r.X,r.Bottom-r.Y};
+ }
  public static int[] Bounds(IntPtr h){
   Rect r; if(!GetWindowRect(h,out r)) throw new Exception("bounds");
   return new int[]{r.Right-r.X,r.Bottom-r.Y};
@@ -61,7 +65,7 @@ public static class LuminaTestUi {
         if($owned.Current.ProcessId -eq $OwnerPid -and $owned.Current.Name -eq '关闭独立窗口'){$prompt=$owned}
     }
     if($Action -eq 'inspect'){
-        $summary=@{title=$frame.Current.Name;handle=$WindowHandle;pid=$OwnerPid;size=[LuminaTestUi]::Bounds($handle);items=@();prompt=[bool]$prompt}
+        $summary=@{title=$frame.Current.Name;handle=$WindowHandle;pid=$OwnerPid;size=[LuminaTestUi]::Bounds($handle);rect=[LuminaTestUi]::Position($handle);items=@();prompt=[bool]$prompt}
         $summary.state=$frame.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Current.WindowVisualState.ToString()
         foreach($scope in @($frame,$prompt)) {
             if(!$scope){continue}
@@ -92,7 +96,15 @@ public static class LuminaTestUi {
         $found=$scope.FindAll([Windows.Automation.TreeScope]::Descendants,$query)
         $actions=@()
         foreach($item in $found) {
-            if(!$item.Current.IsEnabled -or $item.Current.IsOffscreen){continue}
+            if(!$item.Current.IsEnabled){continue}
+            if($item.Current.IsOffscreen -and $found.Count -eq 1 -and $Action -eq 'click'){
+                $scrollPattern=$null
+                if($item.TryGetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scrollPattern)){
+                    $scrollPattern.ScrollIntoView()
+                    Start-Sleep -Milliseconds 180
+                }
+            }
+            if($item.Current.IsOffscreen){continue}
             # .NET Framework 4.8 can expose WinForms buttons as Pane without
             # InvokePattern. Only the two exact controls on this owned modal
             # can use a targeted native BM_CLICK, never the current focus.

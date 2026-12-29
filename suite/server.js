@@ -86,10 +86,11 @@ export function createOwnerHandler(ctx){
     }],
     ['archive',({ids},signal)=>archive.archive(ids,signal)],
     ['restore',({ids},signal)=>archive.restore(ids,signal)],
-    ['windowOpen',async({id,mode,appearance},signal)=>{
-      await ensure('multiWindow');await ensure('contextMenu');
-      return windows.open(id,{mode,appearance},signal);
+    ['windowOpen',async({id,mode,appearance,home},signal)=>{
+      await ensure('multiWindow');
+      return windows.open(id,{mode,appearance,home},signal);
     }],
+    ['windowManage',(args,signal)=>windows.manage(args,signal)],
     ['windowSync',(args,signal)=>windows.sync(args,signal)],
     ['copy',({id},signal)=>suite.data.copy(id,signal)],
     ['forkOptions',({id},signal)=>suite.forkOptions(id,signal)],

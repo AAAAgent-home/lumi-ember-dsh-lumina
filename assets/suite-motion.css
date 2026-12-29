@@ -25,10 +25,10 @@
   :root[data-lm-motion=auto] :is(.lm-row,.lm-side-line,.lm-check,.lm-search,.lm-side-tools input,.lm-set-track,.lm-set-segments span,.lm-dialog :is(select,input),.lm-set-input){
     transition:background-color 120ms ease-out,color 120ms ease-out,border-color 120ms ease-out;
   }
-  :root[data-lm-motion=auto] :is(.lm-org-chip,.lm-button,.lm-launch,.lm-control,.lm-side-button,.lm-set-button,.lm-set-toggle,#lumina-settings button,#lumina-archive-trigger,.lumina-scene-control,.lumina-archive-panel button){
+  :root[data-lm-motion=auto] :is(.lm-org-chip,.lm-button,.lm-launch,.lm-desk-launch,.lm-control,.lm-side-button,.lm-set-button,.lm-set-toggle,#lumina-settings button,#lumina-archive-trigger,.lumina-scene-control,.lumina-archive-panel button){
     transition:scale var(--lm-control-duration) var(--lm-control-ease),background-color 120ms ease-out,color 120ms ease-out,border-color 120ms ease-out,opacity 120ms ease-out;
   }
-  :root[data-lm-motion=auto] :is(.lm-button,.lm-launch,.lm-control,.lm-side-button,.lm-set-button,.lm-set-toggle,#lumina-settings button,#lumina-archive-trigger,.lumina-scene-control,.lumina-archive-panel button):enabled:active{
+  :root[data-lm-motion=auto] :is(.lm-button,.lm-launch,.lm-desk-launch,.lm-control,.lm-side-button,.lm-set-button,.lm-set-toggle,#lumina-settings button,#lumina-archive-trigger,.lumina-scene-control,.lumina-archive-panel button):enabled:active{
     scale:.966;transition-duration:65ms;
   }
   :root[data-lm-motion=auto] :is(.lm-read,.lm-side-open):enabled:active{scale:.99}

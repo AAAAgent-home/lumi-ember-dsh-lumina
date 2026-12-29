@@ -12,7 +12,9 @@ const here=dirname(fileURLToPath(import.meta.url)), src=resolve(here,'..');
 const repo=src;
 const profileName=process.env.LM_WINDOW_LAB || 'workspace-main';
 assert.match(profileName,/^[a-zA-Z0-9_-]{2,42}$/);
-const proof=join(repo,'evidence/ASTRA/MAIN',profileName);
+const proofName=process.env.LM_WINDOW_PROOF||profileName;
+assert.match(proofName,/^[a-zA-Z0-9_-]{2,42}$/);
+const proof=join(repo,'evidence/ASTRA/MAIN',proofName);
 const records=[];
 function note(kind,value) {
   const data = {kind,value};
@@ -76,16 +78,24 @@ async function exercise() {
   fs.mkdirSync(proof,{recursive:true});
   const {launch}=await import('../tools/lab/launch.mjs');
   const preserveProfile=process.argv.includes('--preinstalled');
+  const gallery=process.argv.includes('--gallery'),restart=process.argv.includes('--restart');
+  const media=[],posters=[];
+  const track=url=>{if(url.includes('/skin-assets/lumina-amber/'))media.push(url.split('/skin-assets/lumina-amber/').pop().split('?')[0]);};
   const session=await launch({kind:'desktop',name:profileName,source:process.env.LUMINA_PACKAGE||repo,
     options:{models:true,fixtures:true,worktrees:true,synthetic:16000,approvalTest:true,ownedTemp:true,preserveProfile}});
   const {page,box}=session;
   let ui;
   const capture=async name=>page.screenshot({path:join(proof,'W-'+name+'.png')});
+  if(gallery)page.on('request',req=>track(req.url()));
   const seen=[];
   page.on('response',async response=>{
     if(!response.url().endsWith('/api/dsh/lumina-suite'))return;
     try{
       const data=await response.json();const args=response.request().postDataJSON();
+      if(gallery&&['windowOpen','windowSync'].includes(args.op)&&args.args.appearance){
+        const {wall,theme,stillQuality}=args.args.appearance;
+        posters.push({wall,theme,stillQuality,result:response.status()});
+      }
       if(args.op==='windowSync' && !data.result?.command && !args.args.ack && data.ok)return;
       if(args.op==='revisions')return;
       const info={op:args.op,id:args.args.id,status:response.status(),code:data.code,kind:data.result?.command?.kind,
@@ -149,9 +159,11 @@ async function exercise() {
       localStorage.setItem(key,JSON.stringify({...prev,values:{...prev.values,...values}}));
     },values);
     // Start from the real appearance settings and reopen the isolated renderer.
-    await setSkin({sceneChoice:'wall-train',scene:true,sceneDuringChat:true,theme:'dark',
-      wallpaperMode:'still',displayRig:'holo',boot:false,sceneStrength:42});
-    await page.reload({waitUntil:'domcontentloaded'});
+    if(!gallery||!restart){
+      await setSkin({sceneChoice:gallery?'wall-lm-still-glasshouse':'wall-train',scene:true,sceneDuringChat:true,theme:gallery?'light':'dark',
+        wallpaperMode:gallery?'auto':'still',stillQuality:'lite',displayRig:'holo',boot:false,sceneStrength:42});
+      await page.reload({waitUntil:'domcontentloaded'});
+    }
     await page.locator('[data-lm-launch]').waitFor({timeout:42000});
     await wait(1600);
     const skip=page.locator('.lumina-boot-skip:visible').first();
@@ -167,6 +179,197 @@ async function exercise() {
     },{version:pkg.version,op,args});
     assert.equal(id(7),'session-10000000-0000-4000-8000-000000000007');
     assert.equal(json(join(box.lab,'isolation.json')).root,box.lab);
+    if(gallery){
+      const {luminaMedia:{stills}}=await import('../lib/media.js');
+      const saved=async()=>page.evaluate(()=>JSON.parse(localStorage.getItem('lumina:session-appearance:v2')||'{}'));
+      const key=w=>'wall-'+w.id;
+      if(restart){
+        assert.equal((await saved())[id(2)]?.sceneChoice,key(stills[7]));
+        const initial=await page.evaluate(()=>performance.getEntriesByType('resource').map(e=>e.name));
+        initial.forEach(track);
+      }
+      const a=await open(2);await a.showing('哪些聚落');
+      const closeLook=()=>a.click('取消');
+      const openLook=async()=>{
+        const buttons=(await a.inspect()).items.filter(n=>n.enabled&&!n.offscreen);
+        const activity=buttons.find(b=>b.name==='会话外观')||buttons.find(b=>b.name==='打开会话外观');
+        assert.ok(activity,'会话外观入口');
+        await a.click(activity.name);await a.enabled('保存外观');
+      };
+      const checkNotice=async(art,quality='轻量')=>a.showing('静景 · '+art.label+' · '+quality);
+      const settle=async w=>{
+        await until(async()=>(await saved())[id(2)]?.sceneChoice===(w?key(w):undefined),'会话选项回读');
+        await until(async()=>posters.at(-1)?.wall===key(w||stills[0]),'工作区主窗回执');
+        await wait(1200);
+      };
+      await a.enabled('会话外观');
+      if(!restart){
+        await a.shot('art-00-follow-light');
+        for(const [i,w] of stills.entries()){
+          await openLook();
+          if(i===0)await a.shot('art-00-gallery-light');
+          await a.click(w.label);
+          await checkNotice(w);await a.click('保存外观');
+          await settle(w);await a.shot('art-0'+(i+1)+'-lite');
+        }
+        await page.locator('[data-lm-launch]').click();
+        const button=(el,name)=>el.getByRole('button',{name,exact:true});
+        await button(page.locator('.lm-manager:visible').first(),'套件设置').click();
+        await button(page.locator('.lm-settings:visible').first(),'全局外观设置').click();
+        const appearance=page.locator('#lumina-settings');
+        await appearance.locator('[data-key="theme"]').selectOption('dark');
+        await appearance.locator('[data-key="stillQuality"]').selectOption('native');
+        await until(async()=>posters.at(-1)?.theme==='dark'&&posters.at(-1)?.stillQuality==='native','工作区跟随全局画质与主题');
+        await button(appearance,'关闭').click();await wait(700);await page.keyboard.press('Escape');
+        await openLook();await checkNotice(stills[7],'高清');await a.shot('art-09-dark-gallery');
+        await closeLook();await a.shot('art-10-dark-hd');
+      }else{
+        assert.equal(posters.at(-1).theme,'dark');
+        assert.equal(posters.at(-1).stillQuality,'native');
+        await a.shot('art-11-restart');
+        await openLook();await checkNotice(stills[7],'高清');await a.shot('art-12-readback');
+        await closeLook();
+      }
+      await a.call('resize',{width:770,height:1152});await wait(850);
+      const s=await a.inspect();assert.ok(s.size[0]<s.size[1]);
+      await a.shot(restart?'art-13-narrow':'art-10-narrow-dark');
+      if(restart){
+        await openLook();await checkNotice(stills[7],'高清');
+        await a.click('跟随全局');await a.click('保存外观');await settle(null);
+        await a.shot('art-14-follow-glasshouse');
+        await side(2).click();
+        await page.waitForFunction(()=>document.querySelector('#lumina-scene')?.dataset.lmWall==='lm-still-glasshouse');
+        await capture('art-15-main-follow');
+      }
+      const videos=media.filter(p=>p.startsWith('walls/')&&/\.mp4$/.test(p));
+      note('art',{restart,posters,mainRequests:media.filter(p=>/^(stills|walls)\//.test(p)),videos,rect:s.rect,mode:'static webp via WebView2 local resources'});
+      assert.deepEqual(videos,[]);
+      await a.call('close');await until(async()=>!(await windows()).length,'关窗');
+      await until(()=>!fs.readdirSync(join(box.local,'LuminaDSH/WebView2')).length,'临时数据释放');
+      note('gallery-pass',{restart,persisted:true,desktop:true,localOnly:true});return;
+    }
+    if(process.argv.includes('--hub')){
+      const count=async()=>(await invoke('list',{view:'active',limit:60})).result.total;
+      const before=await count();
+      const blank=async run=>{
+        const known=await windows(),start=Date.now();
+        await run();
+        const v=await until(async()=>(await windows()).find(n=>!known.some(k=>k.pid===n.pid)&&n.title.includes('新工作区')),'打开空白工作区',30000);
+        const w=ui.connect(v);await w.enabled('选择项目新建会话');
+        note('blank',{number:known.length+1,loadMs:Date.now()-start,home:true,canCreate:true});
+        return w;
+      };
+      const windowHub=page.locator('dialog.lm-window-hub[open]');
+      const useCenter=async()=>{
+        if(!await windowHub.count())await page.keyboard.press('Control+Alt+l');
+        await windowHub.waitFor();
+        await windowHub.locator('.lm-wh-count').filter({hasText:/\d+ \/ 6/}).waitFor();
+      };
+      const centerAction=label=>windowHub.getByRole('button',{name:label,exact:true}).click();
+      const a=await blank(()=>page.keyboard.press('Control+Shift+n'));
+      await a.shot('hub-01-home');
+      assert.equal(await count(),before,'打开空白工作区不产生会话');
+      await a.select(title(7),'整理访谈');
+      await a.showing('第一轮提问');await a.fill('窗口 1 留在这里的草稿');
+      await a.select(title(2),'走访提纲');await a.enabled('返回上一会话');
+      await a.click('返回上一会话');await a.showing('第一轮提问');
+      assert.equal(await a.value('输入消息'),'窗口 1 留在这里的草稿');
+      await a.enabled('前进到下一会话');await a.click('前进到下一会话');
+      await a.showing('哪些聚落');await a.enabled('返回上一会话');await a.click('返回上一会话');
+      await a.showing('第一轮提问');
+      await a.click('窗口管理');await a.enabled('新建工作区窗口');await a.shot('hub-02-new');
+      const b=await blank(()=>a.click('新建工作区窗口'));
+      assert.equal(await count(),before);
+      note('travel',{homeWithoutRecord:true,back:true,forward:true,retained:true});
+      await b.select(title(2),'走访提纲');await b.showing('哪些聚落');
+      const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('lumina:session-appearance:v2')||'{}'));
+      await b.enabled('会话外观');await b.click('会话外观');await b.enabled('星坠镜湖');await b.shot('hub-03-still-gallery');
+      await b.click('星坠镜湖');await b.click('保存外观');
+      await until(async()=>(await saved())[id(2)]?.sceneChoice==='wall-lm-still-mirror','副窗静景集应用');
+      await wait(1800);await b.shot('hub-04-still');
+      const c=await open(2,b);await c.showing('哪些聚落');await c.shot('hub-05-clone');
+      await c.click('会话外观');await c.enabled('温室初晴');await c.click('温室初晴');await c.click('保存外观');
+      await until(async()=>(await saved())[id(2)]?.sceneChoice==='wall-lm-still-glasshouse','另一窗口切换静景');
+      await wait(1700);await b.shot('hub-06-after-sync');
+      await b.click('会话外观');await b.click('跟随全局');await b.click('保存外观');
+      await until(async()=>!(await saved())[id(2)]?.sceneChoice,'副窗跟随全局');
+      await wait(1500);await c.shot('hub-07-inherit');
+      note('still-siblings',{id:id(2),applied:['lm-still-mirror','lm-still-glasshouse','inherit'],mainSelectionUnchanged:await main.isVisible()});
+      const live=[a,b,c];
+      if(process.argv.includes('--four')){
+        const launcher=page.locator('[data-lm-windows]');
+        assert.equal(await launcher.count(),1);
+        await launcher.click();await windowHub.waitFor();
+        await until(async()=>await windowHub.locator('.lm-wh-item').count()===3,'侧栏窗口管理入口');
+        await capture('hub-08-main-management');
+        const d=await blank(()=>centerAction('新建工作区窗口'));
+        await d.select(title(7),'整理访谈');await d.showing('第一轮提问');
+        await d.click('收起侧栏');live.push(d);
+      }
+      await b.fill('第二个窗口的内容只在这里');
+      await c.fill('第三个窗口的独立草稿');await c.click('收起侧栏');
+      assert.equal(await b.value('输入消息'),'第二个窗口的内容只在这里');
+      assert.ok(await main.isVisible());
+      const mode=async(style,label)=>{
+        const rects=[];
+        for(let n=0;n<live.length;n++){
+          const w=live[n],s=await w.inspect();
+          const name='hub-'+label+'-'+(n+1);
+          assert.ok(s.rect[2]>0&&s.rect[3]>0);
+          await w.shot(name);
+          rects.push({no:n+1,rect:s.rect,name:s.title,file:'W-'+name+'.png'});
+        }
+        for(const [i,{rect:[x,y,w,h]}] of rects.entries()){
+          for(const {rect:[rx,ry,rw,rh]} of rects.slice(i+1)){
+            if(style==='tile')assert.ok(Math.min(x+w,rx+rw)<=Math.max(x,rx)+2||Math.min(y+h,ry+rh)<=Math.max(y,ry)+2,'各窗口不重叠');
+            else assert.ok(rx>x&&ry>y&&rx<x+w&&ry<y+h,'层叠窗口必须有位移和重叠');
+          }
+        }
+        note(style,rects);
+      };
+      await useCenter();
+      await until(async()=>await windowHub.locator('.lm-wh-item').count()===live.length,'主窗管理清单');
+      assert.ok((await windowHub.innerText()).includes('有草稿'));
+      assert.ok(!(await windowHub.innerText()).includes('第二个窗口的内容只在这里'));
+      await capture('hub-09-list');
+      await centerAction('平铺工作区窗口');await wait(1350);
+      await mode('tile','10-tile');
+      await a.click('窗口管理');await a.enabled('层叠工作区窗口');await a.shot('hub-11-narrow-center');
+      await a.click('层叠工作区窗口');await wait(1400);
+      await mode('cascade','12-cascade');
+      await b.click('窗口管理');await b.enabled('最小化窗口 1');
+      await b.shot('hub-12-controls');
+      await b.click('最小化窗口 1');
+      await until(async()=>(await a.inspect()).state==='Minimized','窗口 1 最小化');
+      await b.enabled('还原窗口 1');await b.shot('hub-13-minimized');
+      await b.click('还原窗口 1');await until(async()=>(await a.inspect()).state==='Normal','窗口 1 还原');
+      assert.equal(await a.value('输入消息'),'窗口 1 留在这里的草稿');
+      await useCenter();await centerAction('关闭窗口 3');
+      await until(async()=>(await c.inspect()).prompt,'从主窗远程关闭时草稿询问');
+      await c.shot('hub-14-draft-guard');await c.click('继续编辑');
+      assert.equal(await c.value('输入消息'),'第三个窗口的独立草稿');
+      assert.equal((await windows()).length,live.length);
+      assert.equal(await windowHub.locator('.lm-wh-item').count(),live.length);
+      await centerAction('关闭窗口 3');await until(async()=>(await c.inspect()).prompt,'重新关闭');
+      await c.click('丢弃并关闭');
+      await until(async()=>await windowHub.locator('.lm-wh-item').count()===live.length-1,'关闭后移除清单');
+      await capture('hub-15-after-close');
+      await centerAction('关闭窗口管理');
+      assert.equal(await b.value('输入消息'),'第二个窗口的内容只在这里');
+      assert.ok(await main.isVisible());assert.equal(await count(),before);
+      for(const w of live.filter(x=>x.pid!==c.pid)){
+        const old=(await windows()).length;
+        await w.call('close');
+        await until(async()=>{if((await windows()).length===old-1)return true;
+          if((await w.inspect()).prompt)await w.click('丢弃并关闭');
+          return false;
+        },'关闭其余窗');
+      }
+      await until(()=>!fs.readdirSync(join(box.local,'LuminaDSH/WebView2')).length,'工作区全部回收');
+      note('hub-pass',{windows:live.length,actions:['home','clone','back','forward','tile','cascade','minimize','restore','draft-cancel','close'],
+        sessionCountBefore:before,sessionCountAfter:await count(),preserved:true,privateProfiles:0});
+      return;
+    }
     if(process.argv.includes('--fork-window')){
       const preview=async target=>(await invoke('preview',{id:target})).result.messages;
       const source=await preview(id(7));

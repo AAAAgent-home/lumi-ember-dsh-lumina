@@ -14,7 +14,14 @@ assert.ok(grad && grad.includes('linear-gradient(180deg'), 'the gradient mode re
 
 // The mode comes from the runtime, so it is reachable from the appearance panel.
 assert.ok(runtime.includes("select('readingVeil'"), 'the appearance panel exposes the reading switch');
-assert.ok(runtime.includes("doc.body.setAttribute('data-lumina-reading'"), 'the runtime writes the hook the CSS reads');
+assert.ok(runtime.includes("setAttr(doc.body,'data-lumina-reading',oneOf(merged.readingVeil,['solid','gradient','open'],'gradient'))") &&
+  runtime.includes('if(node.getAttribute(key)!==value)node.setAttribute(key,value)'),
+  'reading hook changes via the idempotent attribute writer');
+const wallpaper=fs.readFileSync(new URL('./assets/wallpaper.css',import.meta.url),'utf8');
+for(const mode of ['solid','gradient','open']){
+  assert.ok(wallpaper.includes('[data-lumina-reading='+mode+']:has(#lumina-scene[data-lm-wall])'),
+    'reading mode on an illustrated scene '+mode);
+}
 assert.ok(runtime.includes("'data-lumina-reading']"), 'the hook is cleaned up on dispose');
 
 // A maximised panel covers the chat with an opaque ground, but that ground never comes

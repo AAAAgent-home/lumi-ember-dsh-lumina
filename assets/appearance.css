@@ -77,7 +77,9 @@ dialog#lumina-settings output{font-size:13px;color:var(--la-muted);text-align:ri
 dialog#lumina-settings audio{display:block;width:100%;max-height:42px;margin:8px 0 12px}
 dialog#lumina-settings :focus-visible{outline:2px solid var(--la-spot);outline-offset:2px}
 dialog#lumina-settings .lm-ap-scroll:focus-visible{outline-offset:-3px}
-dialog#lumina-settings .lm-ap-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:12px;margin:4px 0 12px}
+dialog#lumina-settings h4{display:flex;align-items:center;gap:10px;margin:16px 0 10px;font-size:14px;font-weight:630;letter-spacing:.03em}
+dialog#lumina-settings h4 small{font-size:12px;font-weight:400;letter-spacing:0;color:var(--la-muted)}
+dialog#lumina-settings .lm-ap-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:4px 0 12px}
 dialog#lumina-settings .lm-ap-gallery button{
   width:100%;min-width:0;padding:0;border-radius:10px;text-align:left;overflow:hidden;
   background:var(--la-quiet);border:1px solid transparent;

@@ -16,7 +16,7 @@ try {
   const origin='https://lumina-window.example.invalid';
   await page.route('**/*',async route=>{
     const {origin:from,pathname}=new URL(route.request().url());
-    if(from!==origin || !/^\/(?:workspace\.(?:css|js|html)|suite-springs\.css|(?:walls\/)?[a-z-]+\.webp)$/.test(pathname)){
+    if(from!==origin || !/^\/(?:workspace\.(?:css|js|html)|window-hub\.js|suite-springs\.css|(?:walls\/(?:thumbs\/)?|stills\/(?:thumbs|lite|native)\/)?[a-z-]+\.webp)$/.test(pathname)){
       errors.push('unknown request '+pathname);return route.abort();
     }
     await route.fulfill({path:join(root,pathname.slice(1))});
@@ -84,6 +84,70 @@ try {
   await click('inheritLook');assert.equal(await page.locator('#pickOutfit').inputValue(),'inherit');
   await page.keyboard.press('Escape');await post(appearance);assert.equal(await draft.inputValue(),'甲的草稿');
   check('session appearance scoped to current selection, inheritance and cancel preserve draft');
+  const photos=[];
+  for(const [quality,amount] of [['lite',1280],['native',1672]]){
+    const w='wall-lm-still-aquarium';
+    await post({...appearance,wall:w,stillQuality:quality,choice:{outfit:'inherit',sceneChoice:w}});
+    const selected=await page.locator('#wall').evaluate(async n=>{
+      const style=getComputedStyle(n),image=new Image();
+      image.src=style.backgroundImage.split('"')[1];await image.decode();
+      return {file:new URL(image.src).pathname,width:image.naturalWidth,position:style.backgroundPosition};
+    });
+    assert.equal(selected.file,'/stills/'+quality+'/lm-still-aquarium.webp');assert.equal(selected.width,amount);
+    assert.equal(selected.position,'76% 6%');photos.push(selected);
+  }
+  await click('appearance');
+  assert.equal(await page.locator('#scenes button').count(),12);
+  assert.equal(await page.locator('#pickScene optgroup[label="静景集 01"] option').count(),8);
+  await page.getByRole('button',{name:'温室初晴'}).click();
+  await click('saveLook');assert.equal((await last('appearance')).choice.sceneChoice,'wall-lm-still-glasshouse');
+  await post({type:'status',done:true,text:''});
+  await page.setViewportSize({width:515,height:680});
+  assert.equal(await page.locator('#wall').evaluate(n=>getComputedStyle(n).backgroundPosition),'83% 6%');
+  await shot('01-still-narrow');await page.setViewportSize({width:1200,height:814});
+  check('catalogue, source resolution and narrow focus for static-only images',{photos});
+  await post({...appearance,sessionId:null});
+  await post({type:'session',home:true,id:null,seq:0,messages:[],activity:[],title:'新工作区',canSend:false});
+  assert.equal(await page.locator('#draft').isVisible(),false);
+  await shot('01-home');
+  await click('homeNew');assert.ok(await page.locator('#newDialog').isVisible());await click('cancelNew');
+  await page.keyboard.press('Control+Shift+n');assert.deepEqual(await last('open'),{type:'open',id:null,home:true});
+  await post({type:'status',done:true,text:''});
+  await page.locator('#recent button').first().click();assert.equal((await last('select')).id,'s1');
+  await post({...first,canBack:true});await post(appearance);
+  await page.keyboard.press('Alt+ArrowLeft');
+  assert.deepEqual(await last('select'),{type:'select',id:'s1',move:'back'});
+  await post({...second,canForward:true});await click('goForward');
+  assert.deepEqual(await last('select'),{type:'select',id:'s2',move:'forward'});
+  await post(first);assert.equal(await draft.inputValue(),'甲的草稿');
+  const peers={type:'windows',version:1,current:'w1',items:[
+    {id:'w1',no:1,workspace:true,label:'走访提纲',draft:true,focused:true},
+    {id:'w2',no:2,workspace:true,label:'整理访谈',minimized:true,running:true},
+    {id:'w3',no:3,workspace:true,label:'<svg onload=alert(1)>',approval:true},
+    {id:'w4',no:4,workspace:false,label:'轻量窗口'},
+  ]};
+  await post(peers);
+  await page.keyboard.press('Control+Alt+l');
+  assert.equal((await last('windows')).action,'refresh');
+  const hub=page.locator('dialog.lm-window-hub');
+  const win=label=>hub.getByRole('button',{name:label,exact:true});
+  await shot('01-windows');
+  assert.equal(await hub.locator('.lm-wh-item').count(),4);assert.equal(await hub.locator('.lm-wh-info svg').count(),0);
+  const btn=win('最小化窗口 2');
+  await post({...peers,version:2,items:peers.items.map(v=>({...v,minimized:false}))});
+  const targetRect=await btn.boundingBox();
+  await page.mouse.move(targetRect.x+8,targetRect.y+8);await page.mouse.down();
+  await post({...peers,version:3,items:peers.items.map(v=>({...v,minimized:false,focused:true}))});
+  await page.mouse.up();
+  assert.deepEqual(await last('windows'),{type:'windows',action:'minimize',target:'w2'});
+  check('focus notification preserves pressed target until click');
+  await win('关闭窗口 3').click();assert.deepEqual(await last('windows'),{type:'windows',action:'close',target:'w3'});
+  assert.equal(await hub.locator('.lm-wh-item').count(),4);
+  await post({...peers,version:4,items:peers.items.slice(0,3)});await post(peers);
+  assert.equal(await hub.locator('.lm-wh-item').count(),3);
+  await win('还原窗口 2').click();assert.deepEqual(await last('windows'),{type:'windows',action:'focus',target:'w2'});
+  await click('windows');await win('平铺工作区窗口').click();assert.equal((await last('windows')).action,'tile');
+  assert.equal(await draft.inputValue(),'甲的草稿');check('blank home, history and management keep drafts, reject stale snapshots and delegate placements');
   assert.equal(await page.locator('.group .group .group').count(),1);
   await page.getByRole('button',{name:'项目 田野调查'}).click();
   assert.ok(!await page.getByRole('button',{name:'会话 第二周复盘'}).isVisible());
@@ -147,7 +211,7 @@ try {
   await click('later');assert.equal((await last('earlier')).move,'back');
   await post({...first,title:'一个超长的会话名称'.repeat(40),model:'long-model-name'.repeat(20)});
   await draft.fill('跨行消息\n'.repeat(130));
-  for(const [width,height] of [[965,692],[768,560],[680,532],[515,480],[375,542]]){
+  for(const [width,height] of [[965,692],[768,560],[680,532],[515,480],[455,324],[340,355],[375,542]]){
     await page.setViewportSize({width,height});
     await shot('05-'+width);
   }
@@ -157,7 +221,7 @@ try {
   await page.keyboard.press('Escape');await page.emulateMedia({reducedMotion:'reduce'});
   await post(active);await page.waitForTimeout(300);
   assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
-  check('history, creation, six viewport sizes, keyboard search and zero reduced-motion animations');
+  check('history, creation, eight viewport sizes, keyboard search and zero reduced-motion animations');
   assert.deepEqual(errors,[]);
   check('no page errors or external requests');
 } finally {

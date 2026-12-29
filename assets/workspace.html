@@ -7,10 +7,12 @@
 <title>流眄 · 会话工作区</title>
 <link rel="stylesheet" href="./suite-springs.css">
 <link rel="stylesheet" href="./workspace.css">
+<script defer src="./window-hub.js"></script>
 <script defer src="./workspace.js"></script>
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-desks" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M11 9v11"/></symbol>
   <symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16"/></symbol>
   <symbol id="i-dialog" viewBox="0 0 24 24"><path d="M6 18a8.4 8.4 0 1 1 4 2l-6 1zM12 8v7m-3.5-3.5h7"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 6h18M3 12h9M3 18h7m9-2 3 3"/><circle cx="16.5" cy="13.5" r="3.5"/></symbol>
@@ -57,12 +59,17 @@
     <header class="topline">
       <button id="showSide" class="icon" aria-label="展开侧栏" hidden><svg><use href="#i-side"/></svg></button>
       <button id="quickNew" class="icon" aria-label="新建会话" hidden disabled><svg><use href="#i-dialog"/></svg></button>
+      <div id="travel">
+        <button id="goBack" class="icon small" aria-label="返回上一会话" disabled><svg><use href="#i-back"/></svg></button>
+        <button id="goForward" class="icon small" aria-label="前进到下一会话" disabled><svg><use href="#i-right"/></svg></button>
+      </div>
       <h1 id="title" dir="auto">正在连接 DSH…</h1>
       <span id="preset" hidden></span>
       <div class="right">
         <button id="quickLook" class="icon" aria-label="打开会话外观" hidden><svg><use href="#i-orbit"/></svg></button>
         <button id="sync" class="icon" aria-label="刷新会话" disabled><svg><use href="#i-sync"/></svg></button>
         <button id="another" class="icon" aria-label="在新窗口中打开" disabled><svg><use href="#i-new"/></svg></button>
+        <button id="windows" class="icon" aria-label="窗口管理"><svg><use href="#i-desks"/></svg></button>
         <button id="main" class="icon" aria-label="在主窗中打开" disabled><svg><use href="#i-open"/></svg></button>
       </div>
     </header>
@@ -111,17 +118,39 @@
   </select></div>
   <label for="pickScene">背景</label>
   <div id="scenes" role="group" aria-label="场景画廊">
+    <b>动态壁纸 <small>副窗使用海报</small></b>
     <button data-scene="wall-observatory">琥珀天文台</button><button data-scene="wall-train">雨幕列车</button>
     <button data-scene="wall-aurora">极光阵列</button><button data-scene="wall-orbit">星环归航</button>
+    <b>静景集 01 <small>8 幅插画</small></b>
+    <button data-scene="wall-lm-still-glasshouse" title="白蔷薇攀上玻璃穹顶，蓝蝶落在雨后的第一朵花上。">温室初晴</button>
+    <button data-scene="wall-lm-still-aquarium" title="隔着一层弧形玻璃，指尖碰到一封缓慢漂来的信。">水母来信</button>
+    <button data-scene="wall-lm-still-piano" title="最后一个和弦停在湖面。紫藤垂下来，琴盖接住了晚霞。">藤花间奏</button>
+    <button data-scene="wall-lm-still-archives" title="窗边的银杏落进书里。猫睡熟了，这一页晚些再翻。">书页藏秋</button>
+    <button data-scene="wall-lm-still-harbor" title="白墙边的风吹起三角梅，她眯着眼找到了远处的灯塔。">风往海边</button>
+    <button data-scene="wall-lm-still-lanterns" title="桥下的水还没结冰，掌心已经接住了今冬第一片雪。">雪落灯街</button>
+    <button data-scene="wall-lm-still-airmail" title="开往云上的飞艇刚刚靠岸。给你的信，还带着一点日光。">云港邮戳</button>
+    <button data-scene="wall-lm-still-mirror" title="一颗流星从山脊上滑过，湖里的那一颗也同时落下。">星坠镜湖</button>
   </div>
   <select id="pickScene" aria-label="选择背景">
     <option value="inherit">跟随全局</option><option value="auto">自动</option>
     <option value="observatory">原版观测室</option><option value="wide">全幅观测室</option>
     <option value="circuit">琥珀回路</option>
+    <optgroup label="动态壁纸">
     <option value="wall-observatory">琥珀天文台</option><option value="wall-train">雨幕列车</option>
     <option value="wall-aurora">极光阵列</option><option value="wall-orbit">星环归航</option>
+    </optgroup>
+    <optgroup label="静景集 01">
+    <option value="wall-lm-still-glasshouse">温室初晴</option>
+    <option value="wall-lm-still-aquarium">水母来信</option>
+    <option value="wall-lm-still-piano">藤花间奏</option>
+    <option value="wall-lm-still-archives">书页藏秋</option>
+    <option value="wall-lm-still-harbor">风往海边</option>
+    <option value="wall-lm-still-lanterns">雪落灯街</option>
+    <option value="wall-lm-still-airmail">云港邮戳</option>
+    <option value="wall-lm-still-mirror">星坠镜湖</option>
+    </optgroup>
   </select>
-  <p id="lookNote">只影响这个会话。副窗使用静态壁纸，主窗按全局动效设置播放。</p>
+  <p id="lookNote">只影响这个会话。副窗使用静态壁纸。</p>
   <div class="confirm">
     <button id="inheritLook">跟随全局</button><button id="cancelLook">取消</button>
     <button class="primary" id="saveLook">保存外观</button>

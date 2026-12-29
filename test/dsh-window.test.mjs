@@ -26,7 +26,9 @@ test('组件随附版本、编码和独立错误提示',async()=>{
   try {
     const path=join(tmp,'dsh-window.js');
     const source=await readFile(new URL('../suite/dsh-window.js',import.meta.url),'utf8');
-    await writeFile(path,source.replace("'./model.js'",JSON.stringify(new URL('../suite/model.js',import.meta.url).href))
+    await writeFile(path,source.replace("'./window-layout.js'",JSON.stringify(new URL('../suite/window-layout.js',import.meta.url).href))
+      .replace("'./model.js'",JSON.stringify(new URL('../suite/model.js',import.meta.url).href))
+      .replace("'../lib/media.js'",JSON.stringify(new URL('../lib/media.js',import.meta.url).href))
       .replace("'./copy.js'",JSON.stringify(new URL('../suite/copy.js',import.meta.url).href)));
     await writeFile(join(tmp,'package.json'),'{"type":"module"}');
     const service=await import(pathToFileURL(path));

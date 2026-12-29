@@ -136,6 +136,53 @@ async function exercise() {
     assert.equal(await b.value('composer'),'副窗乙 · 独立草稿');
     assert.ok(await main.isVisible());
     note('navigation',{independent:true, restored:true});
+    if(process.argv.includes('--mixed')){
+      const hub=page.locator('dialog.lm-window-hub[open]');
+      const button=(panel,name)=>panel.getByRole('button',{name,exact:true});
+      const click=async name=>button(hub,name).click();
+      const choose=async style=>{
+        await page.locator('[data-lm-launch]').click();
+        await button(page.locator('.lm-manager:visible').first(),'套件设置').click();
+        const settings=page.locator('.lm-settings:visible').first();
+        const radio=settings.getByRole('radiogroup',{name:'新窗口布局'}).locator('input[value="'+style+'"]');
+        await radio.locator('..').click();
+        assert.ok(await radio.isChecked());
+        await capture('layout-'+style);
+        await page.keyboard.press('Escape');await settings.waitFor({state:'hidden'});
+        if(await page.locator('.lm-manager:visible').count())await page.keyboard.press('Escape');
+        assert.equal(await page.evaluate(()=>localStorage.getItem('lumina:window-style:v1')),style);
+      };
+      const show=async n=>{
+        await page.locator('[data-lm-windows]').click();
+        await hub.waitFor();
+        await until(async()=>await hub.locator('.lm-wh-item').count()===n,'主窗混用窗口管理');
+      };
+      await choose('workspace');
+      await clickMenu(2);
+      const web=await until(async()=>{
+        const w=await windows();
+        return w.ids.find((pid,i)=>pid!==a.pid&&pid!==b.pid&&w.titles[i].includes('走访提纲'));
+      },'从轻量切换到工作区后新开',30000);
+      await choose('compact');
+      await show(3);
+      await until(async()=>await hub.getByText(/有草稿/).count()===2,'两处轻量窗口有草稿');
+      assert.equal(await hub.getByText(/轻量/).count(),2);
+      assert.equal(await button(hub,'平铺工作区窗口').isDisabled(),true);
+      await capture('mixed-hub');
+      await click('最小化窗口 1');
+      await until(async()=>(await a.call('frame')).state==='Minimized','管理轻量窗口最小化');
+      await button(hub,'还原窗口 1').waitFor();await capture('mixed-minimized');
+      await click('还原窗口 1');
+      await until(async()=>(await a.call('frame')).state==='Normal','管理轻量窗口恢复');
+      assert.equal(await a.value('composer'),'副窗甲 · 保留草稿');
+      await show(3);await click('关闭窗口 3');
+      await until(async()=>!(await windows()).ids.includes(web),'从轻量管理关闭工作区');
+      await until(async()=>await hub.locator('.lm-wh-item').count()===2,'关闭工作区保留轻量');
+      await capture('mixed-after');await click('关闭窗口管理');
+      assert.equal(await b.value('composer'),'副窗乙 · 独立草稿');
+      assert.ok(await main.isVisible());
+      note('mixed',{compact:2,workspace:1,changed:'compact-workspace-compact',minimize:true,restore:true,close:true,drafts:2,mainUnchanged:true});
+    }
     const screens=await a.call('screens');
     note('displays',screens);
     for (const [index,item] of [a,b].entries()){

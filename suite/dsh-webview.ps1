@@ -134,7 +134,7 @@ public sealed class LuminaView : Form {
 })();";
     static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
     static readonly HashSet<string> Allowed = new HashSet<string>(StringComparer.Ordinal) {
-        "catalog","select","send","create","main","refresh","earlier","latest","open","focusMain","copy","model","stop","appearance"
+        "catalog","select","send","create","main","refresh","earlier","latest","open","focusMain","copy","model","stop","appearance","windows"
     };
     [DataContract]
     sealed class Packet {
@@ -143,6 +143,28 @@ public sealed class LuminaView : Form {
         [DataMember] public string title {get;set;}
         [DataMember] public bool? hasDraft {get;set;}
     }
+    // Parsed only on the private Host pipe. The page cannot send placements.
+    [DataContract]
+    sealed class Placement {
+        [DataMember] public object action {get;set;}
+        [DataMember] public object slot {get;set;}
+        [DataMember] public object total {get;set;}
+        [DataMember] public object screen {get;set;}
+        [DataMember] public object handle {get;set;}
+        [DataMember] public object hwnd {get;set;}
+        [DataMember] public object target {get;set;}
+        [DataMember] public object pid {get;set;}
+        [DataMember] public object force {get;set;}
+    }
+    [DataContract]
+    sealed class WindowReport {
+        [DataMember(Order=1)] public string type {get;set;}
+        [DataMember(Order=2)] public bool visible {get;set;}
+        [DataMember(Order=3)] public bool focused {get;set;}
+        [DataMember(Order=4)] public bool draft {get;set;}
+        [DataMember(Order=5)] public string screen {get;set;}
+    }
+    static readonly DataContractJsonSerializer ReportJson=new DataContractJsonSerializer(typeof(WindowReport));
     sealed class Resource {
         public byte[] Bytes;
         public string Path;
@@ -152,6 +174,8 @@ public sealed class LuminaView : Form {
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr handle);
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr mode);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr handle);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point point,uint flags);
+    [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr monitor,int kind,out uint x,out uint y);
     // ProcessBasicInformation on this renderer only. Bind the UUID to the
     // live parent process and its creation time without a global WMI query.
     [StructLayout(LayoutKind.Sequential)]
@@ -186,6 +210,8 @@ public sealed class LuminaView : Form {
     Form confirmation;
     bool exited, shuttingDown, announced, pageLoaded, pageReady, navigated, hasDraft;
     bool? lastVisible, lastFocused;
+    bool placing,lastDraft;
+    string lastScreen;
     int result;
 
     static string DirectoryPath(string path) {
@@ -257,6 +283,7 @@ public sealed class LuminaView : Form {
     }
     LuminaView(string assets,string local,string key) {
         Map(assets,"workspace.html","text/html; charset=utf-8",CoreWebView2WebResourceContext.Document,true);
+        Map(assets,"window-hub.js","text/javascript; charset=utf-8",CoreWebView2WebResourceContext.Script,true);
         Map(assets,"workspace.js","text/javascript; charset=utf-8",CoreWebView2WebResourceContext.Script,true);
         Map(assets,"workspace.css","text/css; charset=utf-8",CoreWebView2WebResourceContext.Stylesheet,true);
         Map(assets,"suite-springs.css","text/css; charset=utf-8",CoreWebView2WebResourceContext.Stylesheet,false);
@@ -264,6 +291,13 @@ public sealed class LuminaView : Form {
         foreach(string name in new string[]{"everyday","field","walls/observatory","walls/train","walls/aurora","walls/orbit",
             "everyday-mascot-normal","field-mascot-normal","everyday-observatory","field-observatory","field-wide","wide","circuit"})
             Map(assets,name+".webp","image/webp",CoreWebView2WebResourceContext.Image,false);
+        // Reviewed, fixed names only. Bytes are opened lazily in Serve.
+        foreach(string name in new string[]{"observatory","train","aurora","orbit"})
+            Map(assets,"walls/thumbs/"+name+".webp","image/webp",CoreWebView2WebResourceContext.Image,false);
+        foreach(string name in new string[]{"lm-still-glasshouse","lm-still-aquarium","lm-still-piano","lm-still-archives",
+            "lm-still-harbor","lm-still-lanterns","lm-still-airmail","lm-still-mirror"})
+            foreach(string size in new string[]{"lite","native","thumbs"})
+                Map(assets,"stills/"+size+"/"+name+".webp","image/webp",CoreWebView2WebResourceContext.Image,false);
         string home=DirectoryPath(Path.Combine(DirectoryPath(local),"LuminaDSH"));
         string baseDir=DirectoryPath(Path.Combine(home,"WebView2"));
         if(String.IsNullOrEmpty(key)) {
@@ -303,6 +337,7 @@ public sealed class LuminaView : Form {
         Activated+=delegate { PublishVisibility(); };
         Deactivate+=delegate { PublishVisibility(); };
         Resize+=delegate { PublishVisibility(); };
+        LocationChanged+=delegate { PublishVisibility(); };
         VisibleChanged+=delegate { PublishVisibility(); };
         FormClosing+=BeforeClose;
         FormClosed+=delegate {
@@ -424,7 +459,10 @@ public sealed class LuminaView : Form {
                 return;
             }
             if(data.type=="ui") {
-                if(data.hasDraft.HasValue) hasDraft=data.hasDraft.Value;
+                if(data.hasDraft.HasValue && data.hasDraft.Value!=hasDraft) {
+                    hasDraft=data.hasDraft.Value;
+                    PublishVisibility();
+                }
                 if(!String.IsNullOrWhiteSpace(data.title)) {
                     var title=new StringBuilder(Caption);
                     foreach(char c in data.title) {
@@ -449,17 +487,111 @@ public sealed class LuminaView : Form {
         } catch {Stop("handshake");}
     }
     void PublishVisibility() {
-        if(!announced || shuttingDown) return;
+        if(!announced || shuttingDown || placing) return;
         try {
             bool visible=VisibleWindow();
             bool focused=visible && ActiveForm==this;
-            if(lastVisible==visible && lastFocused==focused) return;
+            string screen=Screen.FromHandle(Handle).DeviceName;
+            bool changed=lastVisible!=visible || lastFocused!=focused;
+            if(!changed && lastDraft==hasDraft && lastScreen==screen) return;
             lastVisible=visible;
             lastFocused=focused;
+            lastDraft=hasDraft;
+            lastScreen=screen;
             timer.Interval=focused?1000:2500;
-            core.PostWebMessageAsJson("{\"type\":\"visibility\",\"visible\":"+(visible?"true":"false")+
+            if(changed) core.PostWebMessageAsJson("{\"type\":\"visibility\",\"visible\":"+(visible?"true":"false")+
                 ",\"focused\":"+(focused?"true":"false")+"}");
+            using(var stream=new MemoryStream()) {
+                ReportJson.WriteObject(stream,new WindowReport {type="windowState",visible=visible,
+                    focused=focused,draft=hasDraft,screen=screen});
+                output.WriteLine(Utf8.GetString(stream.ToArray()));
+            }
         } catch {Stop("visibility");}
+    }
+    static Placement ReadPlacement(string line) {
+        if(line.Length>2048) return null;
+        try {
+            Placement p;
+            using(var stream=new MemoryStream(Utf8.GetBytes(line),false))
+                p=(Placement)new DataContractJsonSerializer(typeof(Placement)).ReadObject(stream);
+            if(p==null || !(p.action is string) || !(p.slot is int) || !(p.total is int) ||
+               (p.screen!=null && !(p.screen is string)) || p.handle!=null || p.hwnd!=null ||
+               p.target!=null || p.pid!=null || p.force!=null) return null;
+            int n=(int)p.total,slot=(int)p.slot;
+            if(n<1 || n>6 || slot<0 || slot>=n) return null;
+            switch((string)p.action) {
+                case "focus": case "minimize": case "close": case "tile": case "cascade": return p;
+                default:return null;
+            }
+        } catch { return null; }
+    }
+    static int DpiAt(Rectangle area) {
+        try {
+            var center=new Point(area.Left+area.Width/2,area.Top+area.Height/2);
+            uint x,y;
+            if(GetDpiForMonitor(MonitorFromPoint(center,2),0,out x,out y)==0 && x>=96 && x<=960)
+                return (int)x;
+        } catch(EntryPointNotFoundException) {} catch(DllNotFoundException) {}
+        return 96;
+    }
+    static int Pixels(int units,int dpi) {return (units*dpi+48)/96;}
+    static Rectangle PlaceBounds(Rectangle area,string action,int slot,int total,int dpi) {
+        if(action=="tile") {
+            int cols=total<=1?1:total<=4?2:3;
+            int rows=(total+cols-1)/cols,row=slot/cols,col=slot%cols;
+            // Split odd pixel remainders by edges, not by repeating a rounded
+            // width. The last row spans the full work area even with 3 or 5.
+            int inRow=Math.Min(cols,total-row*cols);
+            int x0=area.Left+(int)((long)area.Width*col/inRow);
+            int x1=area.Left+(int)((long)area.Width*(col+1)/inRow);
+            int y0=area.Top+(int)((long)area.Height*row/rows);
+            int y1=area.Top+(int)((long)area.Height*(row+1)/rows);
+            return Rectangle.FromLTRB(x0,y0,x1,y1);
+        }
+        int steps=total-1;
+        int step=Math.Min(Pixels(35,dpi),Math.Min(area.Width,area.Height)/(steps+3));
+        int offset=steps*step;
+        int w=Math.Min(Pixels(1160,dpi),area.Width-offset);
+        int h=Math.Min(Pixels(800,dpi),area.Height-offset);
+        return new Rectangle(area.Left+(area.Width-w-offset)/2+slot*step,
+            area.Top+(area.Height-h-offset)/2+slot*step,w,h);
+    }
+    void ApplyPlacement(Placement p) {
+        if(p==null || shuttingDown || !IsHandleCreated || IsDisposed) return;
+        string action=(string)p.action;
+        try {
+            placing=true;
+            // Close via the same cancellable FormClosing path as the title bar.
+            if(action=="close") {Close();return;}
+            if(confirmation!=null) {
+                if(action=="focus") confirmation.Activate();
+                return;
+            }
+            if(action=="minimize") {WindowState=FormWindowState.Minimized;return;}
+            if(action=="focus") {
+                if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
+                Activate(); // Windows may decline this normal activation request.
+                return;
+            }
+            Screen target=Screen.FromHandle(Handle);
+            if(p.screen!=null)foreach(var panel in Screen.AllScreens) {
+                if(String.Equals(panel.DeviceName,(string)p.screen,StringComparison.OrdinalIgnoreCase)) {
+                    target=panel;break;
+                }
+            }
+            var area=target.WorkingArea;
+            if(area.Width<3 || area.Height<2) return;
+            int dpi=DpiAt(area);
+            var next=PlaceBounds(area,action,(int)p.slot,(int)p.total,dpi);
+            if(WindowState!=FormWindowState.Normal)WindowState=FormWindowState.Normal;
+            // Clear the old monitor's minimum before crossing DPI boundaries.
+            // An assigned cell on a small display may be below the usual minimum.
+            MinimumSize=Size.Empty;
+            Bounds=next;
+            MinimumSize=new Size(Math.Min(next.Width,Pixels(490,dpi)),Math.Min(next.Height,Pixels(410,dpi)));
+            if(Bounds!=next)Bounds=next;
+        } catch(ArgumentException) {} catch(InvalidOperationException) {} catch(ExternalException) {}
+        finally {placing=false;PublishVisibility();}
     }
     void CheckWindow(object sender, EventArgs args) {
         if(shuttingDown) return;
@@ -479,7 +611,8 @@ public sealed class LuminaView : Form {
                 if(packet!=null && packet.type=="quit") { Stop(null); return; }
                 if(!announced) await ready.Task;
                 if(shuttingDown) return;
-                if(packet!=null && core.Source==Page) core.PostWebMessageAsJson(line);
+                if(packet!=null && packet.type=="placement")ApplyPlacement(ReadPlacement(line));
+                else if(packet!=null && core.Source==Page) core.PostWebMessageAsJson(line);
                 if(++batch==16) {batch=0;await Task.Yield();}
             }
         } catch {Stop("downstream");}

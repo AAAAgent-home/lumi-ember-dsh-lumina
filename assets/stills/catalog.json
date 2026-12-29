@@ -1,0 +1,82 @@
+[
+  {
+    "id": "lm-still-glasshouse",
+    "label": "温室初晴",
+    "number": "01",
+    "description": "白蔷薇攀上玻璃穹顶，蓝蝶落在雨后的第一朵花上。",
+    "x": 81,
+    "y": 5,
+    "narrow": 88,
+    "stillOnly": true
+  },
+  {
+    "id": "lm-still-aquarium",
+    "label": "水母来信",
+    "number": "02",
+    "description": "隔着一层弧形玻璃，指尖碰到一封缓慢漂来的信。",
+    "x": 76,
+    "y": 6,
+    "narrow": 83,
+    "stillOnly": true
+  },
+  {
+    "id": "lm-still-piano",
+    "label": "藤花间奏",
+    "number": "03",
+    "description": "最后一个和弦停在湖面。紫藤垂下来，琴盖接住了晚霞。",
+    "x": 77,
+    "y": 7,
+    "narrow": 84,
+    "stillOnly": true
+  },
+  {
+    "id": "lm-still-archives",
+    "label": "书页藏秋",
+    "number": "04",
+    "description": "窗边的银杏落进书里。猫睡熟了，这一页晚些再翻。",
+    "x": 77,
+    "y": 6,
+    "narrow": 84,
+    "stillOnly": true
+  },
+  {
+    "id": "lm-still-harbor",
+    "label": "风往海边",
+    "number": "05",
+    "description": "白墙边的风吹起三角梅，她眯着眼找到了远处的灯塔。",
+    "x": 71,
+    "y": 7,
+    "narrow": 76,
+    "stillOnly": true
+  },
+  {
+    "id": "lm-still-lanterns",
+    "label": "雪落灯街",
+    "number": "06",
+    "description": "桥下的水还没结冰，掌心已经接住了今冬第一片雪。",
+    "x": 78,
+    "y": 4,
+    "narrow": 85,
+    "stillOnly": true
+  },
+  {
+    "id": "lm-still-airmail",
+    "label": "云港邮戳",
+    "number": "07",
+    "description": "开往云上的飞艇刚刚靠岸。给你的信，还带着一点日光。",
+    "x": 81,
+    "y": 6,
+    "narrow": 88,
+    "stillOnly": true
+  },
+  {
+    "id": "lm-still-mirror",
+    "label": "星坠镜湖",
+    "number": "08",
+    "description": "一颗流星从山脊上滑过，湖里的那一颗也同时落下。",
+    "x": 79,
+    "y": 11,
+    "narrow": 86,
+    "stillOnly": true
+  }
+]

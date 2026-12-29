@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:">
+<title>流眄 · 四窗实测</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#f3f0ea;--muted:#aaaec4;--gold:#efce87}
+body{margin:0;background:#0b0c13;color:var(--paper);font:15px/1.6 "Segoe UI","Microsoft YaHei UI",system-ui,sans-serif}
+main{width:min(100% - 52px,1412px);margin:auto;padding:24px 0 15px}
+header,footer,nav,section,.counter{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+h1{margin:0;font-size:25px;letter-spacing:.045em;line-height:1.4}
+h1 span{color:var(--gold);font-weight:500;margin-right:14px}
+a{color:var(--gold);text-decoration:none;border-bottom:1px solid #e7c88848}a:hover{border-color:currentColor}
+nav{gap:3px;padding:4px;border:1px solid #ffffff14;background:#ffffff04;border-radius:13px}
+button{border:0;background:none;font:inherit;color:var(--muted);border-radius:9px;cursor:pointer;padding:7px 19px}
+button:hover{color:white;background:#ffffff10}button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button[aria-pressed=true]{background:#efd297;color:#231a0e;font-weight:650}
+.counter{font-size:13px;letter-spacing:.055em;color:var(--muted)}
+.counter:before{content:"";width:7px;height:7px;border-radius:50%;background:#74d9b3}
+figure{margin:18px auto 12px}
+#desk,#one{position:relative;aspect-ratio:@@SCALE@@;overflow:hidden;border-radius:8px;background:radial-gradient(ellipse at 73% 100%,#293043,transparent 69%),#141621;box-shadow:0 0 0 1px #fff2,0 16px 46px #0004}
+#one{display:grid;place-items:center}
+#desk[hidden],#one[hidden]{display:none}
+#desk button,#one button{width:100%;height:100%;padding:0;overflow:hidden;border-radius:0;cursor:zoom-in}
+#desk button{position:absolute;inset:auto;box-shadow:0 0 0 1px #0005;transition:top .36s,left .36s,width .36s,height .36s}
+#desk[data-mode="1"] button{border-radius:10px;box-shadow:0 14px 54px #0008}
+#desk img,#one img{height:100%;width:100%;display:block;object-fit:contain}
+#desk button:focus-visible{z-index:10;outline-offset:-4px}
+#one button{position:absolute;inset:0}
+footer{font-size:14px;color:var(--muted)}
+p{margin:0}
+strong{font-weight:600;color:#f1ece4}
+dialog{background:#090a0feb;color:white;max-width:100%;max-height:100%;padding:0;border:none;width:100%;height:100%}
+dialog::backdrop{background:#05060a}
+dialog div{position:sticky;top:0;display:flex;justify-content:flex-end;background:#0c0d14ed;gap:18px;align-items:center;padding:5px 22px}
+dialog img{display:block;margin:auto;max-width:none;cursor:zoom-out}
+@media(max-width:840px){main{width:calc(100% - 28px);padding-top:15px}header{gap:8px}nav{order:3;width:100%;justify-content:space-between}h1{font-size:20px}button{font-size:14px;padding:6px 9px}footer{font-size:13px}figure{margin:14px 0}#desk,#one{border-radius:4px}}
+@media(max-width:410px){button{padding:6px}.counter{font-size:12px}}
+@media(prefers-reduced-motion:reduce){#desk button{transition:none}}
+</style>
+<main>
+<header>
+  <h1><span>流眄</span>四窗实测</h1>
+  <nav aria-label="窗口实测">
+    <button data-display="0" aria-pressed="true">平铺</button>
+    <button data-display="1">层叠</button>
+    <button data-display="2">管理</button>
+    <button data-display="3">最小化</button>
+    <button data-display="4">草稿保护</button>
+  </nav>
+  <div class="counter">隔离 DSH Desktop　·　合成会话</div>
+</header>
+<figure>
+  <div id="desk"></div>
+  <div id="one" hidden><button aria-label="放大实测截图"><img alt="实测截图"></button></div>
+</figure>
+<footer>
+  <p aria-live="polite" id="caption"></p>
+  <section><span>点击图像放大</span><a href="W-desktop.json">查看原始记录 ↗</a></section>
+</footer>
+</main>
+<dialog aria-label="原尺寸截图"><div><a target="_blank" rel="noopener" id="raw">打开原图 ↗</a><button id="close">关闭　Esc</button></div><img alt="原尺寸窗口截图"></dialog>
+<script>
+const states=/*DATA*/[],width=/*W*/0,height=/*H*/0;
+const $=s=>document.querySelector(s);
+const desk=$('#desk'),one=$('#one'),big=$('dialog');
+const desc=[
+  '四窗截图按实测坐标复排 · '+width+' × '+height+' 工作区，上排两窗展开侧栏，下排两窗收起侧栏。',
+  '四窗截图按实测坐标复排 · 各窗保有独立标题栏，叠放顺序用于展示。',
+  '从主窗排列和管理各个工作区。开窗前后均为 @@COUNT@@ 条会话，空白开窗没有新增记录。',
+  '在第二个窗口最小化第一个窗口后，清单显示还原选项。还原后草稿保留。',
+  '从主窗请求关闭第三个窗口，第三个窗口询问是否保留草稿。取消后仍能继续编辑。'
+];
+const shots=['W-hub-09-list.png','W-hub-13-minimized.png','W-hub-14-draft-guard.png'];
+function expand(img){
+  big.querySelector('img').src=img.src;$('#raw').href=img.src;big.showModal();
+  big.scrollTo(0,0);
+}
+$('#close').onclick=big.querySelector('img').onclick=()=>big.close();
+one.firstElementChild.onclick=()=>expand(one.querySelector('img'));
+const btns=[...document.querySelectorAll('nav button')];
+function show(n){
+  desk.hidden=n>1;one.hidden=n<2;
+  btns.forEach((b,i)=>b.setAttribute('aria-pressed',String(n===i)));
+  $('#caption').textContent=desc[n];
+  if(n>1){one.querySelector('img').src=shots[n-2];return}
+  desk.dataset.mode=n;
+  states[n].forEach(([x,y,w,h,file,id],i)=>{
+    let b=desk.children[i];
+    if(!b){
+      b=document.createElement('button');desk.append(b);
+      const img=new Image();img.alt='独立工作区 '+id;b.append(img);
+      b.onclick=()=>expand(img);
+    }
+    Object.assign(b.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%'});
+    b.firstChild.src=file;
+  });
+}
+btns.forEach((b,i)=>b.onclick=()=>show(i));
+show(0);
+</script></html>

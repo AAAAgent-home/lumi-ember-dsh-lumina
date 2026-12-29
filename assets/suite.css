@@ -3,6 +3,86 @@
 .lm-launch:hover,.lm-launch:focus-visible{background:var(--dsw-alias-interactive-bg-hover,color-mix(in srgb,currentColor 10%,transparent));color:var(--lumina-ink,CanvasText)}
 .lm-launch:focus-visible{outline:2px solid var(--lumina-accent,Highlight);outline-offset:1px}
 .lm-toast-status{position:fixed;z-index:2147483000;inset:auto 50% 32px auto;transform:translateX(50%);padding:12px 16px;background:var(--lumina-paper,Canvas);color:var(--lumina-ink,CanvasText);border:1px solid var(--lumina-border,ButtonBorder);box-shadow:0 6px 24px #0002;border-radius:12px;max-width:min(90vw,540px);overflow-wrap:anywhere;font:14px/1.55 'Segoe UI','Microsoft YaHei',sans-serif;pointer-events:none}
+
+.lm-desk-launch,.lm-desk-launch:focus{
+ display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;
+ border:0;width:28px;height:30px;padding:0;background:transparent;border-radius:8px;cursor:pointer;
+ color:var(--dsw-alias-label-secondary,CanvasText);-webkit-app-region:no-drag;
+}
+.lm-desk-launch:is(:hover,:focus-visible){background:var(--dsw-alias-interactive-bg-hover,color-mix(in srgb,currentColor 10%,transparent));color:var(--lumina-ink,CanvasText)}
+.lm-desk-launch:focus-visible{outline:2px solid var(--lumina-accent,Highlight);outline-offset:1px}
+body[data-lumina-sidebar-collapsed=true] .lm-desk-launch{display:none}
+/* Shared visual vocabulary in the two renderers. Never selects a native dialog. */
+dialog.lm-window-hub{
+  --wh-bg:var(--lumina-paper,var(--dsw-alias-bg-layer-1,Canvas));
+  --wh-ink:var(--lumina-ink,var(--dsw-alias-label-primary,CanvasText));
+  --wh-accent:var(--lumina-accent,var(--dsw-alias-brand-primary,Highlight));
+  --wh-line:color-mix(in srgb,var(--wh-ink) 13%,transparent);
+  --wh-muted:color-mix(in srgb,var(--wh-ink) 73%,var(--wh-bg));
+  --wh-tint:color-mix(in srgb,var(--wh-accent) 11%,var(--wh-bg));
+  color:var(--wh-ink);background:var(--wh-bg)!important;
+  width:min(498px,calc(100vw - 24px));max-width:none;max-height:min(700px,calc(100dvh - 28px));
+  margin:auto;inset:0;border:1px solid var(--wh-line);border-radius:16px;
+  padding:0;overflow:hidden;box-shadow:0 20px 76px #05071645;
+  font:14px/1.48 "Segoe UI Variable","Microsoft YaHei UI",system-ui,sans-serif;text-align:left;
+  color-scheme:light dark;box-sizing:border-box;
+}
+#desktop~dialog.lm-window-hub{
+  --wh-bg:var(--surface);--wh-ink:var(--ink);--wh-accent:var(--gold);
+}
+dialog.lm-window-hub::backdrop{background:rgba(8,12,25,.45)}
+dialog.lm-window-hub[open]{display:flex;flex-direction:column}
+.lm-window-hub *{box-sizing:border-box}
+.lm-window-hub :is(.lm-wh-top,.lm-wh-tool,.lm-wh-item){display:flex;align-items:center;flex:none;gap:8px}
+.lm-window-hub .lm-wh-top{padding:16px 18px 8px 20px}
+.lm-window-hub .lm-wh-tool{padding:4px 18px 14px 20px;gap:3px}
+.lm-window-hub h2{outline:none;font:inherit;font-weight:600;font-size:18px;line-height:28px;color:inherit;margin:0}
+.lm-window-hub svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+.lm-window-hub .lm-wh-top>svg{color:var(--wh-accent);width:22px;height:22px}
+.lm-window-hub .lm-wh-count{font-size:12px;color:var(--wh-muted);font-variant-numeric:tabular-nums;margin-right:auto}
+dialog.lm-window-hub button{
+  min-height:32px;min-width:32px;padding:0 7px;display:inline-flex;justify-content:center;align-items:center;
+  gap:6px;border:0;background:transparent;color:var(--wh-muted);font:inherit;font-size:13px;font-weight:500;
+  border-radius:8px;cursor:pointer;white-space:nowrap;
+}
+dialog.lm-window-hub button:disabled{opacity:.42;cursor:default}
+dialog.lm-window-hub button:not(:disabled):hover{background:var(--wh-tint);color:var(--wh-accent)}
+dialog.lm-window-hub button:focus-visible{outline:2px solid var(--wh-accent);outline-offset:1px}
+dialog.lm-window-hub button[data-window-action=create]{margin-right:auto;color:var(--wh-accent);background:var(--wh-tint);padding:5px 12px}
+dialog.lm-window-hub .lm-wh-item button[data-window-action=close]:hover{background:#da405018;color:var(--danger,#df5262)}
+.lm-window-hub .lm-wh-body{overflow:auto;min-height:0;overscroll-behavior:contain;padding:6px 10px;border-block:1px solid var(--wh-line);scrollbar-width:thin}
+.lm-window-hub .lm-wh-blank{padding:32px 16px 24px;text-align:center}
+.lm-window-hub .lm-wh-blank strong{font-size:15px}
+.lm-window-hub .lm-wh-item{padding:11px 8px;gap:4px;border-radius:9px;min-width:0}
+.lm-window-hub .lm-wh-item[data-self=true]{background:var(--wh-tint)}
+.lm-window-hub .lm-wh-no{
+  margin-right:7px;border:1px solid var(--wh-line);width:32px;height:32px;flex:none;
+  border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--wh-muted);
+  font-variant-numeric:tabular-nums;
+}
+.lm-window-hub .lm-wh-item[data-live=true] .lm-wh-no{border-color:var(--wh-accent);color:var(--wh-accent)}
+.lm-window-hub .lm-wh-info{flex:1;min-width:0;display:grid;gap:2px}
+.lm-window-hub .lm-wh-info>*{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.lm-window-hub .lm-wh-info>strong{font-size:14px;font-weight:570}
+.lm-window-hub .lm-wh-info>span,.lm-window-hub p{color:var(--wh-muted);font-size:12px;line-height:1.55}
+.lm-window-hub p{padding:12px 20px;margin:0;flex:none;text-wrap:pretty}
+@media(max-width:415px){
+  .lm-window-hub .lm-wh-tool{padding-inline:10px}
+  .lm-window-hub .lm-wh-item{padding-inline:2px;gap:1px}
+  .lm-window-hub .lm-wh-no{width:23px;height:24px;font-size:11px;border-radius:6px}
+  dialog.lm-window-hub button{min-width:28px;padding-inline:5px;gap:3px}
+  dialog.lm-window-hub button[data-window-action=create]{padding-inline:7px}
+}
+@media(max-height:395px){
+  .lm-window-hub .lm-wh-item{padding-block:4px}
+  .lm-window-hub .lm-wh-top,.lm-window-hub .lm-wh-tool,.lm-window-hub>p{padding-block:6px}
+}
+@keyframes lm-window-show{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-lm-motion=auto] .lm-window-hub[open]{animation:lm-window-show var(--lm-panel-duration,180ms) var(--lm-panel-ease,ease-out)}
+  :root[data-lm-motion=auto] .lm-window-hub button{transition:background-color 130ms,color 130ms,transform var(--lm-control-duration,125ms) var(--lm-control-ease,ease)}
+  :root[data-lm-motion=auto] .lm-window-hub button:enabled:active{transform:scale(.96)}
+}
 /* Separate from the optional skin. The same dialog must also work on stock DSH. */
 dialog#lumina-settings{
   --la-bg:var(--lumina-paper,var(--dsw-alias-bg-layer-1,Canvas));
@@ -82,7 +162,9 @@ dialog#lumina-settings output{font-size:13px;color:var(--la-muted);text-align:ri
 dialog#lumina-settings audio{display:block;width:100%;max-height:42px;margin:8px 0 12px}
 dialog#lumina-settings :focus-visible{outline:2px solid var(--la-spot);outline-offset:2px}
 dialog#lumina-settings .lm-ap-scroll:focus-visible{outline-offset:-3px}
-dialog#lumina-settings .lm-ap-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:12px;margin:4px 0 12px}
+dialog#lumina-settings h4{display:flex;align-items:center;gap:10px;margin:16px 0 10px;font-size:14px;font-weight:630;letter-spacing:.03em}
+dialog#lumina-settings h4 small{font-size:12px;font-weight:400;letter-spacing:0;color:var(--la-muted)}
+dialog#lumina-settings .lm-ap-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:4px 0 12px}
 dialog#lumina-settings .lm-ap-gallery button{
   width:100%;min-width:0;padding:0;border-radius:10px;text-align:left;overflow:hidden;
   background:var(--la-quiet);border:1px solid transparent;
@@ -855,10 +937,10 @@ dialog.lm-dialog.lm-trees-dialog { width:624px }
   :root[data-lm-motion=auto] :is(.lm-row,.lm-side-line,.lm-check,.lm-search,.lm-side-tools input,.lm-set-track,.lm-set-segments span,.lm-dialog :is(select,input),.lm-set-input){
     transition:background-color 120ms ease-out,color 120ms ease-out,border-color 120ms ease-out;
   }
-  :root[data-lm-motion=auto] :is(.lm-org-chip,.lm-button,.lm-launch,.lm-control,.lm-side-button,.lm-set-button,.lm-set-toggle,#lumina-settings button,#lumina-archive-trigger,.lumina-scene-control,.lumina-archive-panel button){
+  :root[data-lm-motion=auto] :is(.lm-org-chip,.lm-button,.lm-launch,.lm-desk-launch,.lm-control,.lm-side-button,.lm-set-button,.lm-set-toggle,#lumina-settings button,#lumina-archive-trigger,.lumina-scene-control,.lumina-archive-panel button){
     transition:scale var(--lm-control-duration) var(--lm-control-ease),background-color 120ms ease-out,color 120ms ease-out,border-color 120ms ease-out,opacity 120ms ease-out;
   }
-  :root[data-lm-motion=auto] :is(.lm-button,.lm-launch,.lm-control,.lm-side-button,.lm-set-button,.lm-set-toggle,#lumina-settings button,#lumina-archive-trigger,.lumina-scene-control,.lumina-archive-panel button):enabled:active{
+  :root[data-lm-motion=auto] :is(.lm-button,.lm-launch,.lm-desk-launch,.lm-control,.lm-side-button,.lm-set-button,.lm-set-toggle,#lumina-settings button,#lumina-archive-trigger,.lumina-scene-control,.lumina-archive-panel button):enabled:active{
     scale:.966;transition-duration:65ms;
   }
   :root[data-lm-motion=auto] :is(.lm-read,.lm-side-open):enabled:active{scale:.99}

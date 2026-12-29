@@ -27,11 +27,7 @@ t('模块定义完整、冻结、依赖声明正确', () => {
     assert.equal(typeof d.canOperateAlone, 'boolean');
     for (const dep of d.dependsOn) assert.ok(MODULE_IDS.includes(dep), `${d.id} depends on unknown ${dep}`);
   }
-  // multiWindow 入口依赖右键增强；其余模块可独立工作。
-  const mw = r.definitions.find(d => d.id === MODULES.multiWindow);
-  assert.deepEqual([...mw.dependsOn], [MODULES.contextMenu]);
-  assert.equal(mw.canOperateAlone, false);
-  for (const id of MODULE_IDS.filter(x => x !== MODULES.multiWindow)) {
+  for (const id of MODULE_IDS) {
     const d = r.definitions.find(x => x.id === id);
     assert.deepEqual([...d.dependsOn], []);
     assert.equal(d.canOperateAlone, true);
@@ -141,15 +137,10 @@ t('切回原生侧栏后仍可用增强右键（contextMenu 无依赖）', () =>
   assert.ok(!entries.includes(MODULES.sidebar));
 });
 
-t('依赖关闭时给出启用入口；恢复依赖后 ok', () => {
+t('关闭右键增强后，多窗口仍可独立工作；自身关闭时给出入口', () => {
   const r = createRegistry({ initial: { [MODULES.contextMenu]: false, [MODULES.multiWindow]: true } });
-  const req = r.requireModule(MODULES.multiWindow);
-  assert.equal(req.ok, false);
-  assert.equal(req.reason, 'dependency-off');
-  assert.deepEqual(req.missingDependencies.map(d => d.id), [MODULES.contextMenu]);
-  assert.equal(req.enable.length, 1);
-  assert.equal(req.enable[0].moduleId, MODULES.contextMenu);
-  assert.ok(req.enable[0].instruction.includes('右键增强'));
+  assert.equal(r.requireModule(MODULES.multiWindow).ok,true);
+  assert.equal(r.get(MODULES.contextMenu),false);
   r.set(MODULES.contextMenu, true);
   assert.equal(r.requireModule(MODULES.multiWindow).ok, true);
   // 模块自身关闭：给出自身的启用入口。
