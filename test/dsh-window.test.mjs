@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
-import { checkWindowScript, createDshWindows, windowTranscript } from '../suite/dsh-window.js';
+import { checkWindowScript, createDshWindows, windowTranscript, windowAppearance } from '../suite/dsh-window.js';
 
 const front=await readFile(new URL('../lib/suite-window.js',import.meta.url),'utf8');
 const message=text=>({type:'user/message',data:{role:'user',source:{kind:'user'},content:[{type:'text',text}]}});
@@ -130,3 +130,36 @@ test('主窗只提交一次，失败时释放会话引用，不重发不代替�
   client.dispose();
 });
 
+test('工作区不接收任意资源路径或模型凭据，脚本附带版本和依赖校验',async()=>{
+  const value=windowAppearance({theme:'bad',skin:true,wall:'https://example.invalid/path',opacity:-900,
+    canOpen:'false',modelProvider:{apiKey:'no'},rawSource:'private',style:'url(file://private)'});
+  assert.equal(value.wall,'none');assert.equal(value.canOpen,false);
+  assert.equal(value.opacity,12);assert.equal(value.theme,'dark');
+  assert.doesNotMatch(JSON.stringify(value),/example|private|modelProvider|apiKey|style/);
+  assert.equal(windowAppearance({theme:'light',skin:false,wall:'wall-orbit'}).wall,'none');
+  assert.equal(windowAppearance({skin:true,wall:'wall-orbit'}).wall,'wall-orbit');
+  if(process.arch==='x64')assert.match(await checkWindowScript('workspace'),/dsh-webview\.ps1$/);
+  const ui=await readFile(new URL('../assets/workspace.js',import.meta.url),'utf8');
+  assert.doesNotMatch(ui,/innerHTML|eval\(|new Function|localStorage|sessionStorage|fetch\(|WebSocket\(|XMLHttpRequest/);
+  const html=await readFile(new URL('../assets/workspace.html',import.meta.url),'utf8');
+  assert.ok(html.includes("script-src 'self';")&&html.includes("connect-src 'none';"));
+});
+test('工作区结构化消息保留可见文字、当前轮次和非敏感状态，隐藏审批参数与内部输入',()=>{
+  const hidden={type:'user/message',data:{role:'user',source:{kind:'reminder'},content:[{type:'text',text:'secret-reminder'}]}};
+  const events=[
+    {type:'turn/start',seq:0},message('甲'),hidden,{type:'turn/end',data:{reason:{kind:'completed'}}},
+    {type:'turn/start',seq:72},message('乙'),
+    {type:'approval/asked',data:{id:'k',description:'secret-arguments'}},
+    {type:'tool/result',data:{text:'secret-tool'}},
+  ];
+  const state=windowTranscript(events,null,true);
+  assert.equal(state.activeTurn,72);assert.equal(state.pending,1);
+  assert.deepEqual(state.messages.map(x=>x.text),['甲','乙']);
+  assert.equal(state.activity.at(-1).label,'请求审批');
+  assert.equal(state.body,undefined);assert.doesNotMatch(JSON.stringify(state),/secret/);
+  events.push({type:'approval/decided',data:{id:'k'}});
+  assert.equal(windowTranscript(events,null,true).pending,0);
+  events.push({type:'turn/end',data:{reason:{kind:'cancelled'}}});
+  assert.equal(windowTranscript(events,null,true).activeTurn,null);
+  assert.equal(windowTranscript(events,null,true).activity.at(-1).label,'任务已停止');
+});

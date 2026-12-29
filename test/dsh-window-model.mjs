@@ -1,6 +1,6 @@
 // Isolated tests only. Register a deterministic, network-free DSH adapter
 // and (optionally) an inert approval request inside a real active turn.
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile, appendFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
@@ -13,7 +13,16 @@ export function installSyntheticModel(ctx, root, { delay=7500, approvalId }={}) 
   const info = { id:syntheticRef.model, name:'本地合成示例', provider:syntheticRef.provider };
   const marker = join(root,'model-state.json');
   let count = 0;
-  const note = async state => writeFile(marker, JSON.stringify({ pid:process.pid, count, ...state }));
+  let noteQueue=Promise.resolve();
+  const note=state=>{
+    const next={pid:process.pid,count,...state};
+    const record=JSON.stringify(next);
+    noteQueue=noteQueue.then(async()=>{
+      await writeFile(marker,record);
+      await appendFile(join(root,'model-phases.jsonl'),JSON.stringify({...next,time:Date.now()})+'\n');
+    });
+    return noteQueue;
+  };
   const handle = ctx.get('llm').registerAdapter([syntheticRef.provider], {
     providerInfo:id=>({ id, name:'流眄本地合成测试' }),
     providerRetryPolicy:()=>undefined,
@@ -25,8 +34,8 @@ export function installSyntheticModel(ctx, root, { delay=7500, approvalId }={}) 
       return { model:info, async *stream(options) {
         const identity = JSON.parse(await readFile(join(root,'isolation.json'),'utf8'));
         if (identity.root !== root || identity.purpose !== 'lumina-synthetic-v1') throw Error('Lab marker mismatch');
-        count++;
-        await note({ phase:'started' });
+        const run=++count;
+        await note({ phase:'started',run });
         const active = approvalId && ctx.get('agents').get(approvalId);
         let approval, audit;
         if (active?.status === 'running' && options.messages?.some(m => m.role==='user' &&
@@ -39,13 +48,14 @@ export function installSyntheticModel(ctx, root, { delay=7500, approvalId }={}) 
           audit={asked:requests.length,decided:log.filter(e=>e.type==='approval/decided' && ids.has(e.data.id)).length};
           await note({ phase:'answered', approval, audit });
         }
-        await wait(delay,undefined,{signal:options.signal});
-        const text='本地合成答复 · '+count;
+        try { await wait(delay,undefined,{signal:options.signal}); }
+        catch(e) { await note({phase:'cancelled',run}); throw e; }
+        const text='本地合成答复 · '+run;
         yield {type:'block-start',index:0,blockType:'text'};
         yield {type:'text-delta',index:0,text};
         yield {type:'block-end',index:0,block:{type:'text',text}};
         yield {type:'usage',usage:{inputTokens:1,outputTokens:1,totalTokens:2}};
-        await note({ phase:'completed', approval, audit });
+        await note({ phase:'completed', run, approval, audit });
         yield {type:'finish',reason:{kind:'stop'}};
       }};
     },

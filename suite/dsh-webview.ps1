@@ -1,0 +1,419 @@
+﻿# Lumina WebView Window/1
+# Private, fixed-resource WebView2 renderer. No listener, shell commands, remote
+# debugging, profile reuse or script evaluation of Host data. The Desktop Host
+# owns all session state and authorizes every operation sent to its stdin peer.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+try {
+    if (-not [Environment]::Is64BitProcess -or [Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') { throw 'architecture' }
+    if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA) -or $env:LOCALAPPDATA -notmatch '^[A-Za-z]:[\\/]') { throw 'profile' }
+    if ((Get-ChildItem Env: | Where-Object { $_.Name -like 'WEBVIEW2_*' }).Count) { throw 'override' }
+    $bin = [IO.Path]::Combine($PSScriptRoot, 'webview2')
+    $assets = [IO.Path]::Combine([IO.Path]::GetDirectoryName($PSScriptRoot), 'assets')
+    foreach ($folder in @($PSScriptRoot,$bin,$assets)) {
+        if ([IO.File]::GetAttributes($folder) -band [IO.FileAttributes]::ReparsePoint) { throw 'link' }
+    }
+    $hashes = @{
+        'Microsoft.Web.WebView2.Core.dll' = 'E0D7CE1A7CD11F5BA3CA15986EEF8FEE405B40B72AA69D0FA98030BAA910B9E7'
+        'Microsoft.Web.WebView2.WinForms.dll' = '8427511721A4CB7ADA8D0E4466A46EF34106A20F9DFDF51F3FF0B12D969EC494'
+        'WebView2Loader.dll' = 'AAB9CEDC175F7C4173A864E4D8B5708CCDE7A2BD5FD07EA7365E85944E6AAFF3'
+    }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        foreach ($name in $hashes.Keys) {
+            $path = [IO.Path]::Combine($bin,$name)
+            if ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) { throw 'link' }
+            $actual = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($path))).Replace('-','')
+            if ($actual -ne $hashes[$name]) { throw 'dependency' }
+        }
+    } finally { $sha.Dispose() }
+    $core = [IO.Path]::Combine($bin, 'Microsoft.Web.WebView2.Core.dll')
+    $forms = [IO.Path]::Combine($bin, 'Microsoft.Web.WebView2.WinForms.dll')
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.Runtime.Serialization
+    [void][Reflection.Assembly]::LoadFrom($core)
+    [void][Reflection.Assembly]::LoadFrom($forms)
+    [Microsoft.Web.WebView2.Core.CoreWebView2Environment]::SetLoaderDllFolderPath($bin)
+    $refs = @('System.dll','System.Core.dll','System.Xml.dll','System.Runtime.Serialization.dll','System.Windows.Forms.dll','System.Drawing.dll',$core,$forms)
+    Add-Type -ReferencedAssemblies $refs -TypeDefinition @'
+using System;
+using System.IO;
+using System.Text;
+using System.Drawing;
+using System.Diagnostics;
+using System.Windows.Forms;
+using System.Threading.Tasks;
+using System.Collections.Generic;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Runtime.InteropServices;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+public sealed class LuminaView : Form {
+    const string Origin = "https://lumina-window.example.invalid/";
+    const string Page = Origin + "workspace.html";
+    const string Caption = "流眄 · ";
+    const string Headers =
+        "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n" +
+        "Cross-Origin-Resource-Policy: same-origin\r\nReferrer-Policy: no-referrer\r\n" +
+        "Permissions-Policy: camera=(), microphone=(), display-capture=(), geolocation=(), clipboard-read=(), clipboard-write=(), usb=(), serial=(), payment=(), fullscreen=(), publickey-credentials-get=()\r\n" +
+        "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; connect-src 'none'; object-src 'none'; worker-src 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'none'\r\n";
+    const string InputPolicy =
+        "(()=>{'use strict';for(const t of ['copy','cut','paste','dragstart','drop'])window.addEventListener(t,e=>{e.preventDefault();e.stopImmediatePropagation()},true);" +
+        "for(const k of ['RTCPeerConnection','webkitRTCPeerConnection','showOpenFilePicker','showSaveFilePicker','showDirectoryPicker','print'])Object.defineProperty(window,k,{value:undefined});" +
+        "window.addEventListener('click',e=>{if(e.target.closest?.('a,input[type=file]')){e.preventDefault();e.stopImmediatePropagation()}},true)})();";
+    static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
+    static readonly HashSet<string> Allowed = new HashSet<string>(StringComparer.Ordinal) {
+        "catalog","select","send","create","main","refresh","earlier","latest","open","focusMain","copy","model","stop"
+    };
+    [DataContract]
+    sealed class Packet {
+        [DataMember] public string type {get;set;}
+        [DataMember] public string version {get;set;}
+        [DataMember] public string title {get;set;}
+        [DataMember] public bool? hasDraft {get;set;}
+    }
+    sealed class Resource {
+        public byte[] Bytes;
+        public string Path;
+        public string Mime;
+        public CoreWebView2WebResourceContext Context;
+    }
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr handle);
+    [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr mode);
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr handle);
+    readonly Dictionary<string,Resource> files = new Dictionary<string,Resource>(StringComparer.Ordinal);
+    readonly StreamWriter output = new StreamWriter(Console.OpenStandardOutput(),Utf8) {AutoFlush=true};
+    readonly StreamReader input = new StreamReader(Console.OpenStandardInput(),Utf8,false);
+    readonly Timer timer = new Timer {Interval=50};
+    readonly Stopwatch started = Stopwatch.StartNew();
+    readonly WebView2 browser = new WebView2();
+    readonly string profile;
+    CoreWebView2Environment environment;
+    CoreWebView2 core;
+    readonly TaskCompletionSource<bool> ready = new TaskCompletionSource<bool>();
+    Form confirmation;
+    bool exited, shuttingDown, announced, pageLoaded, pageReady, navigated, hasDraft;
+    bool? lastVisible, lastFocused;
+    int result;
+
+    static string DirectoryPath(string path) {
+        string full=Path.GetFullPath(path);
+        if (!Directory.Exists(full)) Directory.CreateDirectory(full);
+        if ((File.GetAttributes(full)&FileAttributes.ReparsePoint)!=0) throw new IOException("link");
+        return full;
+    }
+    static void Validate(string path) {
+        var info=new FileInfo(path);
+        if (!info.Exists || (info.Attributes&FileAttributes.ReparsePoint)!=0 ||
+            (info.Directory.Attributes&FileAttributes.ReparsePoint)!=0 ||
+            (info.Directory.Parent.Attributes&FileAttributes.ReparsePoint)!=0 || info.Length>16777216)
+            throw new IOException("asset");
+    }
+    static byte[] ReadAsset(string path) {
+        Validate(path);
+        using(var file=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read)) {
+            Validate(path);
+            if(file.Length>16777216) throw new IOException("asset");
+            using(var reader=new BinaryReader(file)) return reader.ReadBytes((int)file.Length);
+        }
+    }
+    void Map(string root,string name,string mime,CoreWebView2WebResourceContext context,bool required) {
+        // Only constant paths reach the filesystem. A request URL never becomes a path.
+        string path=Path.Combine(root,name);
+        if (!required && !File.Exists(path)) return;
+        Validate(path);
+        var data=context==CoreWebView2WebResourceContext.Image ? null : ReadAsset(path);
+        files.Add(Origin+name,new Resource {Path=path,Bytes=data,Mime=mime,Context=context});
+    }
+    LuminaView(string assets,string local) {
+        Map(assets,"workspace.html","text/html; charset=utf-8",CoreWebView2WebResourceContext.Document,true);
+        Map(assets,"workspace.js","text/javascript; charset=utf-8",CoreWebView2WebResourceContext.Script,true);
+        Map(assets,"workspace.css","text/css; charset=utf-8",CoreWebView2WebResourceContext.Stylesheet,true);
+        Map(assets,"suite-springs.css","text/css; charset=utf-8",CoreWebView2WebResourceContext.Stylesheet,false);
+        Map(assets,"lumina-icon.png","image/png",CoreWebView2WebResourceContext.Image,false);
+        foreach(string name in new string[]{"everyday","field","walls/observatory","walls/train","walls/aurora","walls/orbit",
+            "everyday-mascot-normal","field-mascot-normal","everyday-observatory","field-observatory","field-wide","wide","circuit"})
+            Map(assets,name+".webp","image/webp",CoreWebView2WebResourceContext.Image,false);
+        string home=DirectoryPath(Path.Combine(DirectoryPath(local),"LuminaDSH"));
+        string baseDir=DirectoryPath(Path.Combine(home,"WebView2"));
+        string unique=Path.Combine(baseDir,"window-"+Guid.NewGuid().ToString("N"));
+        if (Directory.Exists(unique)) throw new IOException("profile");
+        profile=DirectoryPath(unique);
+
+        Text=Caption+"独立工作区";
+        ShowIcon=false;
+        ShowInTaskbar=true;
+        StartPosition=FormStartPosition.CenterScreen;
+        FormBorderStyle=FormBorderStyle.Sizable;
+        MinimizeBox=true;
+        MaximizeBox=true;
+        AutoScaleMode=AutoScaleMode.None;
+        var area=Screen.FromPoint(Cursor.Position).WorkingArea;
+        float scale=1;
+        try { scale=Math.Max(1,GetDpiForWindow(Handle)/96f); } catch(EntryPointNotFoundException) { }
+        int w=Math.Min((int)(1160*scale),(int)(area.Width*.95));
+        int h=Math.Min((int)(800*scale),(int)(area.Height*.94));
+        MinimumSize=new Size(Math.Min(w,(int)(490*scale)),Math.Min(h,(int)(410*scale)));
+        StartPosition=FormStartPosition.Manual;
+        Bounds=new Rectangle(area.Left+(area.Width-w)/2,area.Top+(area.Height-h)/2,w,h);
+        browser.Dock=DockStyle.Fill;
+        AllowDrop=false;
+        browser.DefaultBackgroundColor=Color.FromArgb(251,250,248);
+        Controls.Add(browser);
+        Shown+=OnShown;
+        Activated+=delegate { PublishVisibility(); };
+        Deactivate+=delegate { PublishVisibility(); };
+        Resize+=delegate { PublishVisibility(); };
+        VisibleChanged+=delegate { PublishVisibility(); };
+        FormClosing+=BeforeClose;
+        FormClosed+=delegate {
+            shuttingDown=true;
+            timer.Stop();
+            try {output.WriteLine("{\"type\":\"closed\"}");} catch(IOException) {}
+        };
+        timer.Tick+=CheckWindow;
+    }
+
+    void Serve(object sender, CoreWebView2WebResourceRequestedEventArgs e) {
+        Resource file;
+        try {
+            if (e.Request.Method=="GET" && files.TryGetValue(e.Request.Uri,out file) && e.ResourceContext==file.Context) {
+                var stream=new MemoryStream(file.Bytes??ReadAsset(file.Path),false);
+                e.Response=environment.CreateWebResourceResponse(stream,200,"OK",
+                    "Content-Type: "+file.Mime+"\r\n"+Headers);
+            } else {
+                e.Response=environment.CreateWebResourceResponse(new MemoryStream(new byte[0]),403,"Forbidden",Headers);
+            }
+        } catch { Stop("resource"); }
+    }
+    async void OnShown(object sender,EventArgs e) {
+        try {
+            // The Desktop deliberately starts PowerShell with a hidden console.
+            if(!IsWindowVisible(Handle)) { Hide(); Show(); }
+            timer.Start();
+            ReadHost();
+            var options=new CoreWebView2EnvironmentOptions {
+                AllowSingleSignOnUsingOSPrimaryAccount=false,
+                AreBrowserExtensionsEnabled=false,
+                ExclusiveUserDataFolderAccess=true,
+                IsCustomCrashReportingEnabled=true,
+                AdditionalBrowserArguments="--disable-background-networking --disable-component-update --disable-sync --no-first-run --host-resolver-rules=\"MAP * ~NOTFOUND\" --force-webrtc-ip-handling-policy=disable_non_proxied_udp"
+            };
+            environment=await CoreWebView2Environment.CreateAsync(null,profile,options);
+            if (shuttingDown) return;
+            if (!String.Equals(Path.GetFullPath(environment.UserDataFolder).TrimEnd('\\'),profile,StringComparison.OrdinalIgnoreCase))
+                throw new IOException("override");
+            environment.BrowserProcessExited+=delegate {exited=true;};
+            var controller=environment.CreateCoreWebView2ControllerOptions();
+            controller.ProfileName="LuminaWindow";
+            controller.IsInPrivateModeEnabled=true;
+            await browser.EnsureCoreWebView2Async(environment,controller);
+            if (shuttingDown) return;
+            browser.AllowExternalDrop=false;
+            core=browser.CoreWebView2;
+            if (!core.Profile.IsInPrivateModeEnabled) throw new IOException("private");
+            var s=core.Settings;
+            s.AreBrowserAcceleratorKeysEnabled=false;
+            s.AreDefaultContextMenusEnabled=false;
+            s.AreDefaultScriptDialogsEnabled=false;
+            s.AreDevToolsEnabled=false;
+            s.IsStatusBarEnabled=false;
+            s.AreHostObjectsAllowed=false;
+            s.IsGeneralAutofillEnabled=false;
+            s.IsPasswordAutosaveEnabled=false;
+            s.IsZoomControlEnabled=false;
+            s.IsPinchZoomEnabled=false;
+            s.IsBuiltInErrorPageEnabled=false;
+            s.IsSwipeNavigationEnabled=false;
+            s.IsWebMessageEnabled=true;
+            s.IsScriptEnabled=true;
+            core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All,CoreWebView2WebResourceRequestSourceKinds.All);
+            core.WebResourceRequested+=Serve;
+            core.NavigationStarting+=(o,a)=>{
+                if(navigated || a.IsRedirected || a.Uri!=Page) a.Cancel=true;
+                else navigated=true;
+            };
+            core.NavigationCompleted+=(o,a)=>{
+                if (shuttingDown || pageLoaded) return;
+                if (!a.IsSuccess || core.Source!=Page) { Stop("navigation"); return; }
+                pageLoaded=true;
+                Announce();
+            };
+            core.SourceChanged+=delegate {
+                if(!shuttingDown && navigated && core.Source!=Page) Stop("source");
+            };
+            core.FrameNavigationStarting+=(o,a)=>a.Cancel=true;
+            core.NewWindowRequested+=(o,a)=>a.Handled=true;
+            core.PermissionRequested+=(o,a)=>{
+                a.State=CoreWebView2PermissionState.Deny; a.SavesInProfile=false; a.Handled=true;
+            };
+            core.DownloadStarting+=(o,a)=>{a.Cancel=true;a.Handled=true;};
+            core.ClientCertificateRequested+=(o,a)=>{a.Cancel=true;a.Handled=true;};
+            core.ServerCertificateErrorDetected+=(o,a)=>a.Action=CoreWebView2ServerCertificateErrorAction.Cancel;
+            core.LaunchingExternalUriScheme+=(o,a)=>a.Cancel=true;
+            core.SaveAsUIShowing+=(o,a)=>a.Cancel=true;
+            core.ScreenCaptureStarting+=(o,a)=>{a.Cancel=true;a.Handled=true;};
+            core.BasicAuthenticationRequested+=(o,a)=>a.Cancel=true;
+            core.ContextMenuRequested+=(o,a)=>a.Handled=true;
+            core.NotificationReceived+=(o,a)=>a.Handled=true;
+            core.ProcessFailed+=delegate { Stop("renderer"); };
+            core.WindowCloseRequested+=delegate { BeginInvoke(new Action(Close)); };
+            core.WebMessageReceived+=Receive;
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(InputPolicy);
+            if(!shuttingDown) core.Navigate(Page);
+        } catch(Exception ex) { Stop("runtime-"+ex.HResult.ToString("X8")); }
+    }
+    static Packet Parse(string line) {
+        if (String.IsNullOrEmpty(line) || line[0]!='{' || line.IndexOfAny(new char[]{'\r','\n','\0'})>=0) return null;
+        try {
+            using(var stream=new MemoryStream(Utf8.GetBytes(line),false))
+                return (Packet)new DataContractJsonSerializer(typeof(Packet)).ReadObject(stream);
+        } catch { return null; }
+    }
+    void Receive(object sender,CoreWebView2WebMessageReceivedEventArgs e) {
+        if(shuttingDown || e.Source!=Page || core.Source!=Page) return;
+        try {
+            string raw=e.WebMessageAsJson;
+            if(raw==null || raw.Length>131072) return;
+            Packet data=Parse(raw);
+            if (data==null) return;
+            if(data.type=="ready") {
+                if(data.version=="1") {pageReady=true; Announce();}
+                return;
+            }
+            if(data.type=="ui") {
+                if(data.hasDraft.HasValue) hasDraft=data.hasDraft.Value;
+                if(!String.IsNullOrWhiteSpace(data.title)) {
+                    var title=new StringBuilder(Caption);
+                    foreach(char c in data.title) {
+                        if(title.Length>=140) break;
+                        if(!Char.IsControl(c) && Char.GetUnicodeCategory(c)!=System.Globalization.UnicodeCategory.Format) title.Append(c);
+                    }
+                    Text=title.ToString();
+                }
+                return;
+            }
+            if(announced && Allowed.Contains(data.type)) output.WriteLine(raw);
+        } catch { Stop("upstream"); }
+    }
+    bool VisibleWindow() {return IsHandleCreated && IsWindowVisible(Handle) && WindowState!=FormWindowState.Minimized;}
+    void Announce() {
+        if(shuttingDown || announced || !pageReady || !pageLoaded || !VisibleWindow()) return;
+        try {
+            announced=true;
+            output.WriteLine("{\"type\":\"ready\",\"version\":\"1\",\"visible\":true,\"handle\":"+Handle.ToInt64()+"}");
+            PublishVisibility();
+            ready.TrySetResult(true);
+        } catch {Stop("handshake");}
+    }
+    void PublishVisibility() {
+        if(!announced || shuttingDown) return;
+        try {
+            bool visible=VisibleWindow();
+            bool focused=visible && ActiveForm==this;
+            if(lastVisible==visible && lastFocused==focused) return;
+            lastVisible=visible;
+            lastFocused=focused;
+            timer.Interval=focused?1000:2500;
+            core.PostWebMessageAsJson("{\"type\":\"visibility\",\"visible\":"+(visible?"true":"false")+
+                ",\"focused\":"+(focused?"true":"false")+"}");
+        } catch {Stop("visibility");}
+    }
+    void CheckWindow(object sender, EventArgs args) {
+        if(shuttingDown) return;
+        if(!announced && started.ElapsedMilliseconds>12500) { Stop("timeout"); return; }
+        Announce();
+        PublishVisibility();
+    }
+    async void ReadHost() {
+        try {
+            int batch=0;
+            while(!shuttingDown) {
+                string line=await input.ReadLineAsync();
+                if(shuttingDown) return;
+                if(line==null) { Stop(null); return; }
+                if(line.Length>4194304) { Stop("oversize"); return; }
+                var packet=Parse(line);
+                if(packet!=null && packet.type=="quit") { Stop(null); return; }
+                if(!announced) await ready.Task;
+                if(shuttingDown) return;
+                if(packet!=null && core.Source==Page) core.PostWebMessageAsJson(line);
+                if(++batch==16) {batch=0;await Task.Yield();}
+            }
+        } catch {Stop("downstream");}
+    }
+    void Stop(string reason) {
+        if(shuttingDown) return;
+        shuttingDown=true;
+        if(reason!=null) { result=1; Console.Error.WriteLine("LUMINA_WEBVIEW "+reason); }
+        if(IsHandleCreated) BeginInvoke(new Action(Close));
+    }
+
+    void BeforeClose(object sender,FormClosingEventArgs e) {
+        if(shuttingDown || !hasDraft || e.CloseReason==CloseReason.WindowsShutDown) return;
+        e.Cancel=true;
+        if(confirmation!=null) { confirmation.Activate(); return; }
+        // Owned, nonblocking prompt. stdin quit/EOF still terminates this renderer.
+        var dialog=new Form {
+            Text="关闭独立窗口", ShowInTaskbar=false, ShowIcon=false,
+            FormBorderStyle=FormBorderStyle.FixedDialog, StartPosition=FormStartPosition.CenterParent,
+            AutoScaleMode=AutoScaleMode.Dpi, AutoScaleDimensions=new SizeF(96,96),
+            ClientSize=new Size(394,130), MinimizeBox=false, MaximizeBox=false
+        };
+        confirmation=dialog;
+        dialog.Controls.Add(new Label {Text="有尚未发送的草稿，关闭将丢弃草稿。\n已开始的任务将继续运行。",AutoSize=true,Location=new Point(20,16)});
+        var keep=new Button {Text="继续编辑",Location=new Point(150,82),Size=new Size(100,32)};
+        var close=new Button {Text="丢弃并关闭",Location=new Point(260,82),Size=new Size(112,32)};
+        dialog.Controls.AddRange(new Control[]{keep,close});
+        dialog.AcceptButton=keep;
+        dialog.CancelButton=keep;
+        keep.Click+=delegate {dialog.Close();};
+        close.Click+=delegate {hasDraft=false;dialog.Close();Stop(null);};
+        dialog.FormClosed+=delegate {confirmation=null;if(!shuttingDown) Enabled=true;};
+        dialog.Show(this);
+        Enabled=false;
+    }
+    static bool PlainDirectory(DirectoryInfo dir) {
+        if((dir.Attributes&FileAttributes.ReparsePoint)!=0) return false;
+        foreach(var item in dir.EnumerateFileSystemInfos()) {
+            if((item.Attributes&FileAttributes.ReparsePoint)!=0) return false;
+            if(item is DirectoryInfo && !PlainDirectory((DirectoryInfo)item)) return false;
+        }
+        return true;
+    }
+    void Release() {
+        timer.Dispose();
+        browser.Dispose();
+        // Only the unique, newly-created private directory, and only after this
+        // environment confirms termination. Never stop another WebView process.
+        var wait=Stopwatch.StartNew();
+        while(environment!=null && !exited && wait.ElapsedMilliseconds<1400) {
+            Application.DoEvents();
+            System.Threading.Thread.Sleep(20);
+        }
+        if(!exited) return;
+        try {
+            var dir=new DirectoryInfo(profile);
+            if(dir.Exists && dir.Name.StartsWith("window-",StringComparison.Ordinal) &&
+               (dir.Parent.Attributes&FileAttributes.ReparsePoint)==0 && PlainDirectory(dir)) dir.Delete(true);
+        } catch(IOException) {} catch(UnauthorizedAccessException) {}
+    }
+    public static int Run(string assets,string local) {
+        try {SetProcessDpiAwarenessContext(new IntPtr(-4));} catch(EntryPointNotFoundException) {}
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        using(var app=new LuminaView(assets,local)) {
+            Application.ThreadException+=delegate {app.Stop("event");};
+            try {Application.Run(app);} finally {app.Release();}
+            return app.result;
+        }
+    }
+}
+'@
+    exit [LuminaView]::Run($assets, $env:LOCALAPPDATA)
+} catch {
+    [Console]::Error.WriteLine('LUMINA_WEBVIEW initialization-' + $_.Exception.HResult.ToString('X8'))
+    exit 1
+}
+

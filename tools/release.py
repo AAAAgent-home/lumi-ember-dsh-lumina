@@ -51,12 +51,12 @@ def inspect(package):
             require(rel in expected and rel not in seen,'unexpected '+rel)
             content=tf.extractfile(item).read()
             require(content==(ROOT/rel).read_bytes(),'pack content drift '+rel)
-            if rel.endswith(('.js','.mjs','.css','.ps1','.json','.yml','.md','.svg')):
+            if rel.endswith(('.js','.mjs','.css','.ps1','.json','.yml','.md','.svg','.html')):
                 source=content.decode('utf-8')
                 require(not re.search(r'(?i)(?:[c-z]:(?:\\+|/)(?:projects|users)[\\/]|lumina-isolated-dummy|\.astra[\\/]|(?:sk-|ghp_)[a-zA-Z0-9]{22,}|-----BEGIN PRIVATE KEY)',source),'private material '+rel)
             seen[rel]=dict(bytes=len(content),sha256=digest(content))
     require(expected==set(seen),'missing '+','.join(sorted(expected-set(seen))))
-    for rel in ['lib/index.js','lib/client.js','assets/suite.css','suite/server.js','suite/dsh-window.ps1','suite/dsh-trees-probe.ps1','cordis.patch.yml']:
+    for rel in ['suite/dsh-webview.ps1','assets/workspace.html','assets/workspace.js','assets/workspace.css','lib/index.js','lib/client.js','assets/suite.css','suite/server.js','suite/dsh-window.ps1','suite/dsh-trees-probe.ps1','cordis.patch.yml']:
         require(rel in seen,'required asset missing '+rel)
     return dict(sorted(seen.items()))
 def build():
@@ -72,6 +72,7 @@ def build():
     out.mkdir(exist_ok=True)
     require(out.resolve()==out,'redirected output')
     target=out/(STEM+'.zip')
+    subprocess.run([sys.executable,'tools/webview-sdk.py','--check'],cwd=ROOT,check=True)
     subprocess.run([sys.executable,'build.py','--check'],cwd=ROOT,check=True)
     subprocess.run(['node','tools/motion/build.mjs','--check'],cwd=ROOT,check=True)
     npm=shutil.which('npm.cmd' if os.name=='nt' else 'npm')

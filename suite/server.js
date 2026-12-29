@@ -36,7 +36,7 @@ export function createOwnerHandler(ctx){
   let writing=false;
   const trees=createDshTrees(ctx,data);
   const archive=createDshArchive(ctx,data);
-  const windows=createDshWindows(ctx,{sourceFor:data.sourceFor,list:data.list,isMutating:()=>writing});
+  const windows=createDshWindows(ctx,{sourceFor:data.sourceFor,snapshotFor:data.windowSnapshot,list:data.list,isMutating:()=>writing});
   const move=createDshMove(ctx,data);
   const forks=createDshFork(ctx,data);
   const deletion=createDshDelete(ctx,data);
@@ -78,9 +78,9 @@ export function createOwnerHandler(ctx){
     }],
     ['archive',({ids},signal)=>archive.archive(ids,signal)],
     ['restore',({ids},signal)=>archive.restore(ids,signal)],
-    ['windowOpen',async({id},signal)=>{
+    ['windowOpen',async({id,mode,appearance},signal)=>{
       await ensure('multiWindow');await ensure('contextMenu');
-      return windows.open(id,{},signal);
+      return windows.open(id,{mode,appearance},signal);
     }],
     ['windowSync',(args,signal)=>windows.sync(args,signal)],
     ['copy',({id},signal)=>suite.data.copy(id,signal)],

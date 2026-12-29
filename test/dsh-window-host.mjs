@@ -56,6 +56,7 @@ async function exercise() {
   try{
     page.setDefaultTimeout(10000);
     await page.locator('[data-lm-launch]').waitFor({timeout:105000});
+    await page.evaluate(()=>localStorage.setItem('lumina:window-style:v1','compact'));
     const seed=await until(()=>json(join(box.lab,'seed.json')),'合成数据');
     const model=()=>json(join(box.lab,'model-state.json'));
     const initial=await until(()=>model(),'合成模型');

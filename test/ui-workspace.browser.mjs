@@ -1,0 +1,126 @@
+// Synthetic page tests. These do not verify the native bridge or Host.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import {mkdirSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+const root=fileURLToPath(new URL('../assets/',import.meta.url));
+const out=process.env.LM_UI_OUT;
+if(out)mkdirSync(out,{recursive:true});
+const {chromium}=createRequire(import.meta.url)('playwright');
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||undefined});
+const errors=[],checks=[],screens=[];
+try {
+  const page=await browser.newPage({viewport:{width:1200,height:814}});
+  page.setDefaultTimeout(4200);
+  const origin='https://lumina-window.example.invalid';
+  await page.route('**/*',async route=>{
+    const {origin:from,pathname}=new URL(route.request().url());
+    if(from!==origin || !/^\/(?:workspace\.(?:css|js|html)|suite-springs\.css|(?:walls\/)?[a-z-]+\.webp)$/.test(pathname)){
+      errors.push('unknown request '+pathname);return route.abort();
+    }
+    await route.fulfill({path:join(root,pathname.slice(1))});
+  });
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+  await page.addInitScript(()=>{
+    const messages=[];
+    let listener;
+    Object.defineProperty(window.chrome,'webview',{value:{
+      postMessage:m=>messages.push(m),
+      addEventListener:(kind,fn)=>{if(kind==='message')listener=fn;},
+    }});
+    window.fixture={messages,deliver:data=>listener({data})};
+  });
+  const post=data=>page.evaluate(data=>window.fixture.deliver(data),data);
+  const last=type=>page.evaluate(type=>window.fixture.messages.findLast(x=>x.type===type),type);
+  const check=(label,details={})=>{checks.push({label,...details});console.log('PASS',label);};
+  const shot=async name=>{
+    await page.evaluate(async()=>{
+      await document.fonts.ready;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      await Promise.allSettled(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished));
+    });
+    if(out)await page.screenshot({path:join(out,name+'.png')});
+    const state=await page.evaluate(()=>({
+      width:innerWidth, height:innerHeight, html:document.documentElement.scrollWidth,
+      scroll:[...document.querySelectorAll('main, #composer, #chat, #catalog, .paper, .topline')].filter(el=>el.scrollWidth>el.clientWidth+1).map(n=>n.id||n.className),
+      sendVisible:document.querySelector('#composer').getBoundingClientRect().bottom<=innerHeight,
+      wall:getComputedStyle(document.querySelector('#wall')).backgroundImage,
+    }));
+    screens.push({name,...state});
+    assert.deepEqual(state.scroll,[],name);assert.equal(state.width,state.html);assert.ok(state.sendVisible);
+  };
+  await page.goto(origin+'/workspace.html');
+  assert.deepEqual(await last('ready'),{type:'ready',version:'1'});
+  const appearance={type:'appearance',theme:'dark',wall:'wall-train',opacity:44,pet:true,outfit:'everyday',skin:true,motion:true,canOpen:true,manager:true};
+  const first={type:'session',id:'s1',title:'走访提纲',model:'DeepSeek-V4.1-Flash',effort:'high',preset:'标准模式',projectId:'p',
+    running:false,pending:0,earlier:0,canSend:true,history:false,seq:9,
+    messages:[{role:'user',text:'青石桥附近有哪些聚落？',time:1700129632000,seq:1},
+    {role:'assistant',text:'按距离和交通方式记录。先走一次河岸，再用访谈记录核对地图上的老地名。',time:1700129636000,seq:2}],
+    activity:[{label:'任务开始',time:1700129632000},{label:'任务完成',time:1700129636000}]};
+  const second={...first,id:'s2',title:'整理访谈',messages:[{role:'user',text:'<img src=x onerror=alert(1)> <script>bad()</script>',seq:1}]};
+  const projects=['田野调查','阅读笔记','工作日志'].map((title,i)=>({id:['p','q','r'][i],title}));
+  const labels=['走访提纲','整理访谈','保留方言记录','研究地图与参照系','方法论手札','社会关系章节','第二周复盘','结构化笔记','整理新任务'];
+  const items=labels.map((title,i)=>({id:'s'+(i+1),title,projectId:projects[Math.floor(i/3)].id,project:projects[Math.floor(i/3)].title,running:i===4}));
+  const list={type:'list',offset:0,items,total:items.length,projects,next:false,query:''};
+  for(const m of [appearance,first,list,{type:'link',online:true}])await post(m);
+  await shot('01-workspace');check('initial handshake, mounted workspace and responsive conversation');
+  const click=id=>page.locator('#'+id).click();
+  const draft=page.locator('#draft');
+  await draft.fill('甲的草稿');
+  assert.equal((await last('ui')).hasDraft,true);
+  await click('hideSide');await shot('02-compact');
+  await click('showSide');await page.getByRole('button',{name:'会话 整理访谈'}).click();
+  assert.equal((await last('select')).id,'s2');
+  await post(second);
+  assert.equal(await draft.inputValue(),'');assert.equal(await page.locator('article img,article script').count(),0);
+  assert.equal(await page.locator('article .body').innerText(),second.messages[0].text);
+  await draft.fill('乙的草稿');await page.getByRole('button',{name:'会话 走访提纲'}).click();await post(first);
+  assert.equal(await draft.inputValue(),'甲的草稿');check('independent unsent drafts and untrusted text rendering');
+  await draft.dispatchEvent('keydown',{key:'Enter',isComposing:true});
+  assert.equal(await last('send'),undefined);
+  await draft.press('End');await draft.press('Shift+Enter');assert.equal(await draft.inputValue(),'甲的草稿\n');
+  await draft.press('Enter');assert.deepEqual(await last('send'),{type:'send',id:'s1',text:'甲的草稿\n'});
+  assert.ok(await draft.isDisabled());
+  await post({type:'status',done:true,text:'未确认'});assert.equal(await draft.inputValue(),'甲的草稿\n');
+  await post({type:'link',online:false});assert.ok(await page.locator('#send').isDisabled());
+  await post({type:'link',online:true});await click('send');await post({type:'accepted',id:'s2'});
+  assert.ok(await draft.isDisabled());await post({type:'accepted',id:'s1'});
+  assert.equal(await draft.inputValue(),'');check('IME, multiline input, no duplicate submission, stale receipt ignored');
+  const active={...first,running:true,canSend:false,activeTurn:19};
+  await post(active);await click('stop');await post({...active,activeTurn:31});
+  assert.equal(await page.locator('#stopDialog').isVisible(),false);assert.equal(await last('stop'),undefined);
+  await click('stop');await click('confirmStop');assert.deepEqual(await last('stop'),{type:'stop',id:'s1',turn:31,confirm:true});
+  await post({type:'status',text:'ok',done:true});await post({...active,pending:1});
+  assert.equal(await page.locator('#stop').isVisible(),false);
+  assert.equal(await page.locator('#send').isDisabled(),true);
+  await click('approve');assert.deepEqual(await last('main'),{type:'main',id:'s1'});
+  await post({type:'status',text:'',done:true});check('stale stop guard and main-window-only approval');
+  await post(first);await post({...appearance,theme:'light',outfit:'field',wall:'wall-orbit'});
+  await click('taskTab');await shot('03-activity');
+  await click('chatTab');await click('create');await shot('04-create');
+  await page.locator('#destination').selectOption('q');await click('make');
+  assert.equal((await last('create')).projectId,'q');
+  await post({...second,id:'s3',messages:[],seq:0});await post({type:'status',text:'',done:true});
+  await post({...first,history:true,previous:true,earlier:1,canSend:false,messages:[{seq:1,text:'较长会话内容'.repeat(400),role:'user'}]});
+  await click('later');assert.equal((await last('earlier')).move,'back');
+  await post({...first,title:'一个超长的会话名称'.repeat(40),model:'long-model-name'.repeat(20)});
+  await draft.fill('跨行消息\n'.repeat(130));
+  for(const [width,height] of [[965,692],[768,560],[680,532],[515,480],[375,542]]){
+    await page.setViewportSize({width,height});
+    await shot('05-'+width);
+  }
+  await page.keyboard.press('Control+k');assert.equal(await page.locator('#search').isVisible(),true);
+  await page.locator('#search').fill('访谈');await page.waitForTimeout(360);assert.equal((await last('catalog')).query,'访谈');
+  await post({...list,query:'访谈',items:[items[1]]});await shot('06-narrow-search');
+  await page.keyboard.press('Escape');await page.emulateMedia({reducedMotion:'reduce'});
+  await post(active);await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
+  check('history, creation, six viewport sizes, keyboard search and zero reduced-motion animations');
+  assert.deepEqual(errors,[]);
+  check('no page errors or external requests');
+} finally {
+  if(out)writeFileSync(join(out,'workspace-browser.json'),JSON.stringify({scope:'mock bridge / Chromium',checks,screens,errors},null,2));
+  await browser.close();
+}

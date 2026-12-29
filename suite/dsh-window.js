@@ -2,7 +2,7 @@
 // create a session. This process owns the native views and validates their UI
 // events. There is no listener, shell command interpolation or desktop secret.
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { lstat, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -11,11 +11,17 @@ import { isConversationEvent } from './copy.js';
 
 const VERSION = '1';
 const SCRIPT = fileURLToPath(new URL('./dsh-window.ps1', import.meta.url));
+const WEBVIEW = fileURLToPath(new URL('./dsh-webview.ps1', import.meta.url));
+const DLLS = {
+  'Microsoft.Web.WebView2.Core.dll':'e0d7ce1a7cd11f5ba3ca15986eef8fee405b40b72aa69d0fa98030baa910b9e7',
+  'Microsoft.Web.WebView2.WinForms.dll':'8427511721a4cb7ada8d0e4466a46ef34106a20f9dfdf51f3ff0b12d969ec494',
+  'WebView2Loader.dll':'aab9cedc175f7c4173a864e4d8b5708ccde7a2bd5fd07ea7365e85944e6aaff3',
+};
 const REPAIR = '请关闭副窗后重新安装同一版本的完整流眄插件，或在设置中关闭多窗口。';
 const failure = (code, message) => Object.assign(new Error(message), { status: 409, code: 'windows/' + code });
 const validId = s => typeof s === 'string' && /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,159}$/.test(s);
 const clean = (s, len=150) => typeof s === 'string' ? s.replace(/[\0-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,' ').slice(0,len) : '';
-const summary = row => row.title !== row.id && clean(row.title) || '新会话 · ' + row.id.slice(-8);
+const summary = row => row.title !== row.id && clean(row.title) || '未命名会话 · ' + row.id.slice(-8);
 const individual = row => row && !row.archived && !row.missing && !row.readFailed && !['side','subagent'].includes(row.origin);
 const PAGE = 80;
 const CLOSED = { closed: true };
@@ -32,19 +38,58 @@ function requireDesktop() {
   }
 }
 
-export async function checkWindowScript() {
-  const stat = await lstat(SCRIPT).catch(() => null);
+export async function checkWindowScript(mode='compact') {
+  const workspace = mode === 'workspace';
+  const script = workspace ? WEBVIEW : SCRIPT;
+  const stat = await lstat(script).catch(() => null);
   if (!stat?.isFile() || stat.isSymbolicLink() || stat.size > 128 * 1024) {
     throw failure('missing', '独立窗口组件缺失或路径异常。' + REPAIR);
   }
-  const source = await readFile(SCRIPT, 'utf8');
-  if (!source.startsWith('\ufeff# Lumina Native Window/' + VERSION + '\n') &&
-      !source.startsWith('\ufeff# Lumina Native Window/' + VERSION + '\r\n')) {
+  const source = await readFile(script, 'utf8');
+  const magic = workspace ? 'WebView' : 'Native';
+  if (source.split(/\r?\n/,1)[0] !== '\ufeff# Lumina ' + magic + ' Window/' + VERSION) {
     throw failure('version', '独立窗口组件版本不匹配。' + REPAIR);
   }
+  if (workspace) {
+    if (process.arch !== 'x64') throw failure('runtime','工作区窗口需要 Windows x64。请使用轻量窗口。');
+    // Only fixed package files. No path, command or code comes from the client.
+    const dir = dirname(script);
+    const assets = join(dir,'..','assets');
+    const sdk = join(dir,'webview2');
+    for (const path of [sdk,assets]) {
+      const info = await lstat(path).catch(()=>null);
+      if (!info?.isDirectory() || info.isSymbolicLink()) throw failure('missing','工作区组件路径异常。'+REPAIR);
+    }
+    for (const [path, digest] of [
+      ...Object.entries(DLLS).map(([name,hash]) => [join(sdk,name),hash]),
+      ...['workspace.html','workspace.js','workspace.css','suite-springs.css'].map(name=>[join(assets,name)]),
+    ]) {
+      const info = await lstat(path).catch(()=>null);
+      if (!info?.isFile() || info.isSymbolicLink() || !info.size || info.size > 1024*1024) {
+        throw failure('missing','工作区组件缺失或路径异常。'+REPAIR);
+      }
+      if (digest && createHash('sha256').update(await readFile(path)).digest('hex') !== digest) {
+        throw failure('version','工作区组件校验失败。'+REPAIR);
+      }
+    }
+  }
+  return script;
 }
 
-function launchView() {
+const WALLS = new Set(['none','everyday','field','wide','field-wide','circuit','wall-observatory','wall-train','wall-aurora','wall-orbit']);
+export function windowAppearance(info) {
+  const v = info && typeof info === 'object' ? info : {};
+  return {
+    type:'appearance', theme:v.theme === 'light'?'light':'dark',
+    wall:v.skin === true && WALLS.has(v.wall) ? v.wall : 'none',
+    motion:v.motion === true, skin:v.skin === true,
+    opacity: Number.isFinite(v.opacity) ? Math.max(12,Math.min(78,Math.round(v.opacity))) : 42,
+    pet:v.pet === true, outfit:v.outfit === 'field'?'field':'everyday',
+    canOpen:v.canOpen === true, manager:v.manager === true,
+  };
+}
+
+function launchView(script) {
   const env = Object.create(null);
   // The GUI does not inherit API keys, Host configuration, module search paths,
   // model settings or any caller-supplied command line arguments.
@@ -54,19 +99,34 @@ function launchView() {
   const shell = join(system, 'System32', 'WindowsPowerShell', 'v1.0');
   env.PATH = join(system,'System32') + ';' + shell;
   env.PSModulePath = join(shell,'Modules');
-  return spawn(join(shell,'powershell.exe'), ['-NoLogo','-NoProfile','-NonInteractive','-STA','-WindowStyle','Hidden','-File', SCRIPT], {
-    stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, cwd: dirname(SCRIPT), env,
+  return spawn(join(shell,'powershell.exe'), ['-NoLogo','-NoProfile','-NonInteractive','-STA','-WindowStyle','Hidden','-File', script], {
+    stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, cwd: dirname(script), env,
   });
 }
 
 // At most 40 visible messages per page. Tools, hidden reasoning, raw file
 // paths and approval details never enter the stdio protocol.
-export function windowTranscript(events, before) {
-  const approvals = new Set();
-  for (const event of events) {
+export function windowTranscript(events, before, workspace=false) {
+  const approvals = new Set(), activity = [];
+  let activeTurn = null;
+  const labels = {'turn/start':'任务开始','turn/end':'任务结束','approval/asked':'请求审批',
+    'approval/decided':'审批已处理','step/start':'开始执行步骤','model/selection':'切换模型',
+    'agent-preset/selected':'切换预设','assistant/message':'助手回复'};
+  // Completed turns settle their approvals. A deep transcript needs only
+  // the current turn and a bounded activity tail for the visible workspace.
+  const boundary=events.findLastIndex(e=>e.type==='turn/end')+1;
+  const start=workspace?Math.min(boundary,Math.max(0,events.length-300)):boundary;
+  for (let i=start; i<events.length; i++) {
+    const event = events[i];
+    if (event.type === 'turn/start') activeTurn = Number.isSafeInteger(event.seq) ? event.seq : i;
     if (event.type === 'approval/asked' && event.data?.id) approvals.add(event.data.id);
     if (event.type === 'approval/decided') approvals.delete(event.data?.id);
-    if (event.type === 'turn/end') approvals.clear();
+    if (event.type === 'turn/end') { approvals.clear(); activeTurn=null; }
+    if (workspace && i>=events.length-300 && Object.hasOwn(labels,event.type)) {
+      const reason = event.type==='turn/end' ? event.data?.reason?.kind : null;
+      const label = reason==='completed' ? '任务完成' : reason==='cancelled'||reason==='canceled' ? '任务已停止' : labels[event.type];
+      activity.push({label,time:timeOf(event)});
+    }
   }
   let index = before == null ? events.length : Math.min(before, events.length), size = 0;
   const messages = [];
@@ -76,22 +136,29 @@ export function windowTranscript(events, before) {
     const entry = visibleMessages([event])[0];
     if (!entry) continue;
     const body = String(entry.text || '〔含附件，请在主窗查看〕').replace(/\0/g, '');
-    const line = (entry.role === 'user' ? '我' : '助手') + '\r\n' +
-      (body.length > 16000 ? body.slice(0, 16000) + '\r\n〔长消息已截断，完整内容请在主窗查看〕' : body);
-    size += line.length;
-    messages.push(line);
+    const text = body.length > 16000 ? body.slice(0, 16000) + '\r\n〔长消息已截断，完整内容请在主窗查看〕' : body;
+    size += text.length+4;
+    if (workspace) {
+      messages.push({seq:index, role:entry.role==='user'?'user':'assistant',text,time:timeOf(event)});
+    } else messages.push((entry.role === 'user' ? '我' : '助手') + '\r\n' + text);
   }
   while (index && !isConversationEvent(events[index-1])) index--;
-  return { body: messages.reverse().join('\r\n\r\n'), earlier: index, pending: approvals.size, history: before != null };
+  messages.reverse();
+  const contents = workspace ? {messages,activity:activity.slice(-24),activeTurn} : {body:messages.join('\r\n\r\n')};
+  return { ...contents, earlier: index, pending: approvals.size, history: before != null };
+}
+function timeOf(event) {
+  const value=typeof event.time==='number'?event.time:Date.parse(event.time);
+  return Number.isFinite(value) && value>0 && value<=8640000000000000 ? value : null;
 }
 
-export function createDshWindows(ctx, { sourceFor, list, isMutating=()=>false }) {
+export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating=()=>false }) {
   const views = new Map(), claims = new Map();
   let disposed = false, starting = 0;
   const blocked = () => {
     try { return isMutating() !== false; } catch { return true; }
   };
-  const isSubmitting = () => [...views.values()].some(v=>v.issued && ['send','create'].includes(v.command?.kind));
+  const isSubmitting = () => [...views.values()].some(v=>v.issued && ['send','create','stop'].includes(v.command?.kind));
 
   async function resolveSource(id, signal) {
     if (!validId(id)) throw failure('session','会话编号无效。');
@@ -100,6 +167,43 @@ export function createDshWindows(ctx, { sourceFor, list, isMutating=()=>false })
       throw failure('session', '该会话已归档、缺失或不支持独立操作。请返回主窗核对。');
     }
     return source;
+  }
+  async function snapshot(id, signal, row) {
+    if (!validId(id)) throw failure('session','会话编号无效。');
+    let source,events;
+    if (snapshotFor) {
+      ({row:source,events} = await snapshotFor(id,signal));
+    } else {
+      source=row || await resolveSource(id, signal);
+      const lease = await ctx.get('sessionQuery').observeSession(id, { signal, projectionMode:'none' });
+      try {
+        if (lease.header.id===id) events=lease.events;
+      } finally { lease[Symbol.dispose](); }
+    }
+    if (!individual(source) || source.id!==id || !Array.isArray(events)) {
+      throw failure('session','会话已归档、缺失或无法读取。请返回主窗核对。');
+    }
+    return {source,events};
+  }
+  async function idleForSend(id,signal) {
+    const {source,events}=await snapshot(id,signal);
+    if(source.running!==false)return false;
+    // Do not enqueue into an approval prompt if activity data lag the log.
+    const asks=new Set();
+    for(let i=events.length-1;i>=0;i--){
+      const {type,data}=events[i];
+      if(type==='turn/end')break;
+      if(type==='approval/decided')asks.add(data?.id);
+      if(type==='approval/asked' && (!data?.id || !asks.has(data.id)))return false;
+    }
+    return true;
+  }
+  async function checkActiveTurn(command, signal) {
+    const {source, events}=await snapshot(command.id,signal);
+    const turn=windowTranscript(events,null,true);
+    if (source.running!==true || turn.pending || turn.activeTurn==null || command.turn!==turn.activeTurn) {
+      throw failure('session','任务已变化，请在主窗核对。');
+    }
   }
   function release(view) {
     const command = view.command;
@@ -129,7 +233,13 @@ export function createDshWindows(ctx, { sourceFor, list, isMutating=()=>false })
   function notice(view, text, done=false) {
     write(view, { type:'status', text, done });
   }
-  async function refresh(view, force=false, row=null) {
+  function appearance(view, info) {
+    if (!view.workspace || !info) return;
+    const packet=windowAppearance(info);
+    const value=JSON.stringify(packet);
+    if (view.skin!==value) { view.skin=value; write(view,packet); }
+  }
+  async function refresh(view, force=false, initial=null) {
     if (view.closed) return;
     const selected = view.selected;
     const live = ctx.get('sessions')?.get(selected);
@@ -140,23 +250,24 @@ export function createDshWindows(ctx, { sourceFor, list, isMutating=()=>false })
     if (!force && view.snapshot && view.live === live && view.agentStatus === status &&
         (!live || count != null && count === view.count) && Date.now() - view.updated < 12000) return;
     const signal = AbortSignal.any([activity(), view.life.signal]);
-    const source = row || await resolveSource(selected, signal);
-    const lease = await ctx.get('sessionQuery').observeSession(selected, { signal, projectionMode:'none' });
-    let result;
-    try {
-      if (lease.header.id !== selected || !Array.isArray(lease.events)) throw failure('session','会话快照不匹配。');
-      result = windowTranscript(lease.events, view.before);
-      result.seq = lease.events.length;
-    } finally { lease[Symbol.dispose](); }
+    const {source,events}=initial || await snapshot(selected, signal);
+    const result=windowTranscript(events, view.before, view.workspace);
+    result.seq=events.length;
     if (view.closed || selected !== view.selected) return;
     view.live = live; view.count = count; view.agentStatus = status; view.updated = Date.now();
     view.earlier = result.earlier;
     const packet = { type:'session', id:selected, title:summary(source),
       running:source.running === true, canSend:source.running === false && !result.pending && !result.history,
       model:clean(source.model,80), projectId:source.projectId, ...result };
-    const snapshot = JSON.stringify(packet);
-    if (force || snapshot !== view.snapshot) write(view, packet);
-    view.snapshot = snapshot;
+    if (view.workspace) {
+      packet.preset=clean(source.agentPreset,64);
+      packet.effort=clean(source.reasoningEffort,30);
+      view.turn=packet.activeTurn;
+      packet.previous=view.pages.length>0;
+    }
+    const value = JSON.stringify(packet);
+    if (force || value !== view.snapshot) write(view, packet);
+    view.snapshot = value;
   }
   async function catalog(view) {
     const result = await list({ view:'active', limit:PAGE, offset:view.offset, query:view.query }, AbortSignal.any([activity(),view.life.signal]));
@@ -167,16 +278,16 @@ export function createDshWindows(ctx, { sourceFor, list, isMutating=()=>false })
     view.next = result.next;
     const names = new Map(projects.map(ws => [ws.id, clean(ws.title,90)]));
     write(view, { type:'list', offset:view.offset, total:result.total, next:result.next != null,
-      items:items.map(row => ({ id:row.id, title:summary(row), project:names.get(row.projectId) || '未分组' })),
+      query:view.query, items:items.map(row => ({ id:row.id, title:summary(row), project:names.get(row.projectId) || '未分组',projectId:row.projectId,running:row.running===true })),
       projects:projects.map(ws => ({ id:ws.id, title:names.get(ws.id) })) });
   }
   async function select(view, id, expectedProject) {
-    const row = await resolveSource(id, activity());
-    if (expectedProject && row.projectId !== expectedProject) throw failure('session','新会话项目未确认，请在主窗核对。');
-    const prev = [view.selected, view.before];
-    view.selected = id; view.before = null;
-    try { await refresh(view,true,row); }
-    catch (e) { [view.selected, view.before] = prev; throw e; }
+    const current = await snapshot(id, AbortSignal.any([activity(),view.life.signal]));
+    if (expectedProject && current.source.projectId !== expectedProject) throw failure('session','新会话项目未确认，请在主窗核对。');
+    const prev = [view.selected, view.before, view.pages];
+    view.selected = id; view.before = null; view.pages=[];
+    try { await refresh(view,true,current); }
+    catch (e) { [view.selected, view.before, view.pages] = prev; throw e; }
   }
   function complete(view, ack) {
     const command = view.command;
@@ -199,7 +310,12 @@ export function createDshWindows(ctx, { sourceFor, list, isMutating=()=>false })
     if (command.kind === 'send') {
       write(view,{ type:'accepted', id:command.id });
       enqueue(view, () => refresh(view,true));
-    } else notice(view,'已在主窗定位此会话。审批请在 DSH 原生提示中处理。',true);
+    } else if (command.kind === 'stop') {
+      notice(view,'已向 DSH 提交停止请求。',true);
+      enqueue(view, () => refresh(view,true));
+    } else if (command.kind === 'open') notice(view,'已在新窗口打开。',true);
+    else if (command.kind === 'focusMain') notice(view,'已在 DSH 主窗打开。',true);
+    else notice(view,'已在主窗定位此会话。审批请在 DSH 原生提示中处理。',true);
   }
   async function handle(view, event) {
     if (view.closed || !event || typeof event !== 'object' || Array.isArray(event)) return;
@@ -213,11 +329,16 @@ export function createDshWindows(ctx, { sourceFor, list, isMutating=()=>false })
     if (event.type === 'select' && view.allowed.has(event.id)) return select(view,event.id);
     if (event.id !== view.selected) return notice(view,'会话已切换，请先核对当前窗口。',true);
     if (['refresh','earlier','latest'].includes(event.type)) {
-      if (event.type === 'earlier' && view.earlier > 0) view.before = view.earlier;
-      if (event.type === 'latest') view.before = null;
-      return refresh(view,true);
+      const previous=[view.before,view.pages.slice()];
+      if (event.type === 'earlier' && event.move === 'back' && view.pages.length) view.before = view.pages.pop();
+      else if (event.type === 'earlier' && view.earlier > 0) { view.pages.push(view.before); view.before = view.earlier; }
+      if (event.type === 'latest') { view.before = null; view.pages=[]; }
+      try { await refresh(view,true); } catch (error) { [view.before,view.pages]=previous; throw error; }
+      return;
     }
-    if (!['send','create','main'].includes(event.type)) return notice(view,'不支持该窗口操作。', true);
+    if (!['send','create','main'].includes(event.type) && !(view.workspace && ['focusMain','open','stop'].includes(event.type))) {
+      return notice(view,'不支持该窗口操作。', true);
+    }
     if (Date.now() - view.pulled > 8000) return notice(view,'主窗暂时断开。请等待重新连接。',true);
     const command = { kind:event.type, id:view.selected, requestId:randomUUID() };
     if (event.type === 'create') {
@@ -226,21 +347,31 @@ export function createDshWindows(ctx, { sourceFor, list, isMutating=()=>false })
         return notice(view,'目标项目不可用，请重新选择。',true);
       }
       command.projectId = event.projectId;
+    } else if (event.type === 'stop') {
+      if (view.before!=null || claims.has(command.id) || event.confirm!==true ||
+          !Number.isSafeInteger(event.turn) || event.turn !== view.turn) return notice(view,'请先核对正在执行的任务。',true);
+      command.turn=event.turn;
+      await checkActiveTurn(command,activity());
+    } else if (event.type === 'focusMain') {
+      if (!['manager','settings','appearance'].includes(event.target)) return notice(view,'无效的主窗操作。',true);
+      command.target=event.target;
     } else {
-      const row = await resolveSource(command.id,activity());
       if (event.type === 'send') {
         if (typeof event.text !== 'string' || !event.text.trim() || event.text.length > 12000 || event.text.includes('\0')) {
           return notice(view,'请输入 1 到 12000 个字符。',true);
         }
-        if (row.running !== false || view.before != null || claims.has(command.id)) {
+        if (view.before != null || claims.has(command.id) || !(await idleForSend(command.id,activity()))) {
           return notice(view,'会话正忙、状态不明或正在查看历史。请稍后回到最新消息再发。',true);
         }
         command.text = event.text;
-      }
+      } else await resolveSource(command.id,activity());
     }
     if (view.closed) return;
-    if (event.type !== 'main' && blocked()) return notice(view,'主窗正在修改会话，请稍后核对状态再试。草稿已保留。',true);
-    if (event.type === 'send') claims.set(command.id,command);
+    if (['send','stop','create'].includes(event.type) && blocked()) return notice(view,'主窗正在修改会话，请稍后核对状态再试。草稿已保留。',true);
+    if (event.type === 'send' || event.type === 'stop') {
+      if (claims.has(command.id)) return notice(view,'此会话的另一项操作尚未确认。',true);
+      claims.set(command.id,command);
+    }
     view.command = command; view.issued = false; view.expires = Date.now() + 22000;
   }
   function enqueue(view, work) {
@@ -269,16 +400,17 @@ export function createDshWindows(ctx, { sourceFor, list, isMutating=()=>false })
     starting++;
     let view;
     try {
-      await checkWindowScript();
-      const row = await resolveSource(id,signal);
+      const workspace=options.mode==='workspace';
+      const script = await checkWindowScript(workspace?'workspace':'compact');
+      const initial = await snapshot(id,signal);
       signal?.throwIfAborted();
       if (disposed) throw failure('closed','窗口服务已卸载。');
-      const child = launchView();
-      view = { child, selected:id, key:randomUUID(), life:new AbortController(), work:Promise.resolve(),
+      const child = launchView(script);
+      view = { child, workspace,pages:[], selected:id, key:randomUUID(), life:new AbortController(), work:Promise.resolve(),
         queueSize:0, allowed:new Set(), projects:new Set(), offset:0, query:'', pulled:Date.now(), online:false };
       views.set(view.key,view);
       await new Promise((resolve, reject) => {
-        let buffer = '', policy = false, ready = false;
+        let buffer = '', policy = false, ready = false, reason = '';
         function fail(code='launch', text='独立窗口组件启动失败。') {
           clearTimeout(deadline);
           if (!ready) reject(failure(code, text + REPAIR));
@@ -288,9 +420,18 @@ export function createDshWindows(ctx, { sourceFor, list, isMutating=()=>false })
         child.on('error', () => fail());
         child.stdin.on('error', () => fail());
         child.stderr.on('data', data => {
+          if (workspace) {
+            // Forward a known component stage and numeric HRESULT only.
+            const hint=data.toString().match(/LUMINA_WEBVIEW (initialization|runtime|navigation|renderer|resource|dependency|timeout|event|handshake)(?:-([0-9a-f]{8}))?\b/i);
+            if(hint)reason=hint[1]+(hint[2]?' 0x'+hint[2].toUpperCase():'');
+          }
           if (/PSSecurityException|UnauthorizedAccess|ExecutionPolicy|running scripts|数字签名|禁止运行脚本/i.test(data.toString())) policy = true;
         });
-        child.once('exit', () => policy ? fail('policy','系统执行策略不允许运行窗口组件。请保留安全策略。') : fail());
+        child.once('exit', () => {
+          if(policy)fail('policy','系统执行策略不允许运行窗口组件。请保留安全策略。');
+          else if(reason)fail('runtime','工作区组件启动失败（'+reason+'）。');
+          else fail();
+        });
         child.stdout.setEncoding('utf8');
         child.stdout.on('data', data => {
           buffer += data;
@@ -312,7 +453,11 @@ export function createDshWindows(ctx, { sourceFor, list, isMutating=()=>false })
           if (buffer.length > 90000) fail();
         });
       });
-      await refresh(view,true,row);
+      appearance(view,options.appearance);
+      // Do not hold a large transcript during normal idle time. Resolve again
+      // if the native launch took time and the session could have changed.
+      await refresh(view,true,Date.now()-view.pulled < 400 ? initial : null);
+      if (workspace) enqueue(view,()=>catalog(view));
       signal?.throwIfAborted();
       if (view.closed || disposed) throw failure('closed','副窗已关闭。');
       view.pulled = Date.now();
@@ -325,24 +470,36 @@ export function createDshWindows(ctx, { sourceFor, list, isMutating=()=>false })
       throw failure('launch','无法启动独立窗口，请检查系统策略与插件文件。' + REPAIR);
     } finally { starting--; }
   }
-  async function sync({ key, ack } = {}, signal) {
+  async function sync({ key, ack, appearance:skin, sessionId, verifyStop } = {}, signal) {
     requireDesktop();
     signal?.throwIfAborted();
     const view = views.get(key);
     if (!view || view.closed) return CLOSED;
     view.pulled = Date.now();
     if (!view.online) { view.online = true; write(view,{type:'link',online:true}); }
+    if (view.workspace && view.selected===sessionId) appearance(view,skin);
+    if (verifyStop != null) {
+      const cmd=view.command;
+      if (view.issued && cmd?.kind==='stop' && cmd.requestId===verifyStop &&
+          !blocked() && view.selected===cmd.id && !cmd.verified) {
+        cmd.verified=true;
+        await checkActiveTurn(cmd,signal);
+        return {verified:!view.closed && view.command===cmd && !blocked()};
+      }
+      return {verified:false};
+    }
     if (ack && view.command && view.issued) complete(view,ack);
     const command = view.command;
     if (command && !view.issued) {
       view.issued = true;
       // A conflicting main-window operation can start while the native
       // event waits for the next owner poll. Recheck before handing it off.
-      if (command.kind !== 'main') {
+      if (['send','create','stop'].includes(command.kind)) {
         try {
           if (command.kind === 'send') {
-            const row = await resolveSource(command.id, signal);
-            if (row.running !== false || view.selected !== row.id) throw failure('busy','会话状态已变化');
+            if (view.selected!==command.id || !(await idleForSend(command.id,signal))) throw failure('busy','会话状态已变化');
+          } else if (command.kind==='stop') {
+            await checkActiveTurn(command,signal);
           } else if (!ctx.get('workspaceRegistry').list().some(ws=>ws.id===command.projectId)) {
             throw failure('project','项目已变化');
           }
@@ -352,13 +509,13 @@ export function createDshWindows(ctx, { sourceFor, list, isMutating=()=>false })
             release(view);
             notice(view,'会话状态已变化或主窗正在写入，请稍后核对再试。草稿已保留。',true);
           }
-          return { active:true };
+          return { active:true, sessionId:view.selected };
         }
       }
       if (view.closed || view.command !== command) return view.closed ? CLOSED : {active:true};
-      return { command };
+      return { command, sessionId:view.selected };
     }
-    return { active:true };
+    return { active:true, sessionId:view.selected };
   }
   function dispose() {
     disposed = true;

@@ -17,7 +17,7 @@ function setup(count){
   }},
  };
  const ctx={get:n=>services[n],waterfall:async()=>{stats.activity++;return [];}};
- return {data:createDshData(ctx),stats,index};
+ return {data:createDshData(ctx),stats,index,ctx,services};
 }
 async function readSidebar(data){
  if(data.listAll)return (await data.listAll()).sessions;
@@ -70,4 +70,66 @@ test('one registry snapshot for a tree check, fresh activity, no unverified sess
  assert.equal(stats.registries,1);assert.equal(stats.observed,0);assert.equal(stats.activity,12);
  await assert.rejects(inspection.read('perf-2',{header:{id:'perf-3'},events:[]}),/不匹配/);
  const next=await data.inspection();assert.equal(next.ids.length,12);assert.equal(stats.registries,2);
+});
+
+test('search paging checks revisions and hydrates visible matches only',async()=>{
+ const {data,index,stats,services}=setup(350);
+ const observe=services.sessionQuery.observeSession;
+ services.sessionQuery.observeSession=async id=>{
+   const lease=await observe(id);
+   lease.events.push({type:'user/message',data:{role:'user',source:{kind:'user'},
+     content:[{type:'text',text:'溪水与夜灯 '+id.slice(5)+' 完成'}]}});
+   return lease;
+ };
+ const first=await data.list({query:'溪水',limit:20});
+ assert.equal(first.total,350);assert.equal(stats.observed,350);
+ assert.equal(first.sessions[0].snippet,'溪水与夜灯 349 完成');
+ first.sessions[0].matchedFields.user=false;
+ const next=await data.list({query:'溪水',offset:20,limit:20});
+ assert.equal(next.total,350);assert.equal(stats.observed,370);
+ assert.equal(next.sessions[0].snippet,'溪水与夜灯 329 完成');
+ assert.equal(next.sessions[0].matchedFields.user,true);
+ // Falling back to the newly-read revision for one row must not force a
+ // second full scan. A stronger query cannot discard positive candidates.
+ index.get('perf-210').revision++;
+ const same=await data.list({query:'溪水',limit:20});
+ assert.equal(stats.observed,391);
+ assert.equal(same.sessions[0].matchedFields.user,true);
+ const narrow=await data.list({query:'溪水与夜灯 126 完'});
+ assert.equal(narrow.total,1);assert.equal(narrow.sessions[0].id,'perf-126');
+ assert.equal(stats.observed,741);
+ const narrower=await data.list({query:'溪水与夜灯 126 完成'});
+ assert.equal(narrower.total,1);assert.equal(stats.observed,742);
+ assert.equal(stats.observed,stats.released);
+ const tool=await data.list({query:'溪水与夜灯 126 完成',includeTools:true});
+ assert.equal(tool.total,1);assert.equal(stats.observed,1092);
+});
+
+test('cached misses are invalidated by tags, changed revisions, active sessions and absent revision tokens',async()=>{
+ const {index,stats,ctx,services}=setup(14);
+ const meta={sessions:{}};
+ const data=createDshData(ctx,{getMeta:()=>meta});
+ const query='绝密样本代号';
+ assert.equal((await data.list({query})).total,0);
+ assert.equal(stats.observed,14);
+ meta.sessions['perf-4']={tags:[query]};
+ const result=await data.list({query});
+ assert.equal(result.total,1);assert.equal(result.sessions[0].matchedFields.tags,true);
+ assert.equal(stats.observed,15);
+ delete meta.sessions['perf-4'];
+ const original=services.sessionQuery.observeSession;
+ const changed=new Set(['perf-4','perf-5','perf-6','perf-7']);
+ services.sessionQuery.observeSession=async id=>{
+   const lease=await original(id);
+   if(changed.has(id))lease.events[0].data.title=query;
+   return lease;
+ };
+ index.get('perf-5').revision++;
+ index.get('perf-6').revision=undefined;
+ services.sessions.get=id=>id==='perf-7'?index.get(id):undefined;
+ const fresh=await data.list({query});
+ assert.equal(fresh.total,4);assert.equal(stats.observed,19);
+ const live=await data.list({query});
+ assert.equal(live.total,4);assert.equal(stats.observed,21);
+ assert.equal(stats.observed,stats.released);
 });

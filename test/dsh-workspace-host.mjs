@@ -1,0 +1,346 @@
+// Opt-in Desktop acceptance in a fresh isolated, user-owned directory.
+// No ordinary DSH profile, browser, saved account or authorization material.
+import fs from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as wait } from 'node:timers/promises';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+
+const here=dirname(fileURLToPath(import.meta.url)), src=resolve(here,'..');
+const repo=src;
+const profileName=process.env.LM_WINDOW_LAB || 'workspace-main';
+assert.match(profileName,/^[a-zA-Z0-9_-]{2,42}$/);
+const proof=join(repo,'evidence/ASTRA/MAIN',profileName);
+const records=[];
+function note(kind,value) {
+  const data = {kind,value};
+  records.push(data);
+  console.log(kind,JSON.stringify(value).slice(0,550));
+  fs.writeFileSync(join(proof,'W-desktop.json'),JSON.stringify(records,null,2));
+}
+const read=file=>fs.readFileSync(file,'utf8');
+const json=file=>JSON.parse(read(file));
+async function until(action,label,timeout=15000) {
+  const deadline=Date.now()+timeout;
+  let reason='';
+  while(Date.now()<deadline) {
+    try {const result=await action(); if(result)return result;}
+    catch (e) {reason=String(e);}
+    await wait(260);
+  }
+  throw Error('等待超时 '+label+' '+reason);
+}
+function testWorkspace(owner,proof,env){
+  const shell=join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
+  const proc=spawn(shell,['-NoLogo','-NoProfile','-NonInteractive','-STA','-WindowStyle','Hidden','-File',
+    join(here,'dsh-webview-ui.ps1'),'-LabParent',String(owner),'-Action','stream','-Path',proof],
+    {stdio:'pipe',env,cwd:here,windowsHide:true});
+  const lines=createInterface({input:proc.stdout})[Symbol.asyncIterator]();
+  proc.stderr.on('data',d=>console.warn('UIA',d.toString().slice(0,260)));
+  async function call(action,view={},extra={}) {
+    proc.stdin.write(JSON.stringify({action,pid:view.pid,handle:view.handle,...extra})+'\n');
+    const data=await lines.next();
+    if(data.done)throw Error('UIA closed');
+    const result=JSON.parse(data.value);
+    if(result.error)throw Error(result.error+' at '+result.number);
+    return result;
+  }
+  const list=async()=>(await call('list')).windows;
+  const connect=v=>{
+    const inspect=()=>call('inspect',v);
+    const match=(state,text)=>state.items.some(n=>n.name?.includes(text));
+    const item=(state,name)=>state.items.find(n=>n.name===name);
+    const value=async name=>item(await inspect(),name)?.value;
+    const ask=(key,name)=>until(async()=>item(await inspect(),name)?.[key],name);
+    const has=async text=>match(await inspect(),text);
+    const showing=(text,timeout=21000)=>until(()=>has(text),text,timeout);
+    const click=name=>call('click',v,{name});
+    const fill=(text,name='输入消息')=>call('fill',v,{name,value:Buffer.from(text).toString('base64')});
+    const shot=async label=>{await wait(440);await call('capture',v,{file:'W-'+label+'.png'});};
+    const select=async(title,searchTerm=title)=>{
+      await fill(searchTerm,'搜索会话');
+      await wait(600);
+      await until(async()=>{const s=await inspect();return s.items.some(n=>n.name==='会话 '+title&&!n.offscreen&&n.enabled);},'找到候选 '+title);
+      await click('会话 '+title);
+      await until(async()=>(await inspect()).title.includes(title),'切至 '+title);
+      await fill('','搜索会话');
+    };
+    return {...v,call:(op,extra)=>call(op,v,extra),inspect,item,select,match,value,has,showing,click,fill,shot,enabled:n=>ask('enabled',n)};
+  };
+  return {list,connect,close:()=>proc.stdin.end()};
+}
+
+async function exercise() {
+  fs.mkdirSync(proof,{recursive:true});
+  const {launch}=await import('../tools/lab/launch.mjs');
+  const preserveProfile=process.argv.includes('--preinstalled');
+  const session=await launch({kind:'desktop',name:profileName,source:process.env.LUMINA_PACKAGE||repo,
+    options:{models:true,fixtures:true,worktrees:true,synthetic:16000,approvalTest:true,ownedTemp:true,preserveProfile}});
+  const {page,box}=session;
+  let ui;
+  const capture=async name=>page.screenshot({path:join(proof,'W-'+name+'.png')});
+  const seen=[];
+  page.on('response',async response=>{
+    if(!response.url().endsWith('/api/dsh/lumina-suite'))return;
+    try{
+      const data=await response.json();const args=response.request().postDataJSON();
+      if(args.op==='windowSync' && !data.result?.command && !args.args.ack && data.ok)return;
+      if(args.op==='revisions')return;
+      const info={op:args.op,id:args.args.id,status:response.status(),code:data.code,kind:data.result?.command?.kind,
+        target:data.result?.command?.id,ack:args.args.ack?.ok,reason:args.args.ack?.reason,created:args.args.ack?.sessionId};
+      seen.push(info);
+      if(!data.ok || args.op.startsWith('window'))note('owner',info);
+    }catch{}
+  });
+  try{
+    page.setDefaultTimeout(10000);
+    await page.locator('[data-lm-launch]').waitFor({timeout:230000});
+    const seed=await until(()=>json(join(box.lab,'seed.json')),'合成数据');
+    const model=()=>json(join(box.lab,'model-state.json'));
+    const initial=await until(()=>model(),'合成模型');
+    assert.equal(initial.phase,'ready');
+    note('desktop',{version:await session.app.evaluate(({app})=>app.getVersion()),model:'local-synthetic',count:seed.results.length});
+    const id=n=>seed.results.find(x=>x.n===n).id;
+    ui=testWorkspace(initial.pid,proof,box.env);
+    const windows=ui.list;
+    const phases=()=>read(join(box.lab,'model-phases.jsonl')).trim().split(/\r?\n/).map(JSON.parse);
+    const hasPhase=(run,phase)=>phases().some(p=>p.run===run&&p.phase===phase);
+    const waitPhase=(run,phase,timeout=38000)=>until(()=>hasPhase(run,phase),'本地合成任务 '+run+' '+phase,timeout);
+    const waitMessage=async(w,run)=>w.showing('本地合成答复 · '+run,30000);
+    const title=n=>seed.results.find(x=>x.n===n).title;
+    await wait(1800);
+    for(let i=0;i<3;i++){
+      const close=page.locator('.lumina-boot-skip:visible,button:visible').filter({hasText:/^(继续|跳过 · Esc|知道了|我知道了)$/}).first();
+      if(await close.count()){await close.click({timeout:3000}).catch(()=>{});await wait(450);}
+    }
+    if(await page.getByText('开始使用',{exact:true}).isVisible())await page.getByRole('button',{name:'关闭',exact:true}).last().click();
+    assert.deepEqual(await windows(),[]);
+    note('cold',{nativeWorkspaceCount:0});
+    const side=n=>page.locator('[data-lm-session-id="'+id(n)+'"]:visible').first();
+    const clickMenu=async n=>{
+      await wait(600);
+      for(let i=0;i<3;i++){
+        await side(n).click({button:'right'});
+        const action=page.getByText('在新窗口中打开',{exact:true}).last();
+        await action.waitFor();
+        if(!fs.existsSync(join(proof,'W-menu.png')))await capture('menu');
+        if(await action.isVisible()){await action.click({timeout:2400});return;}
+      }
+      throw Error('未见窗口菜单');
+    };
+    const open=async(n,from)=>{
+      const known=await windows();
+      const started=Date.now();
+      if(from)await from.click('在新窗口中打开');
+      else await clickMenu(n);
+      const found=await until(async()=>(await windows()).find(v=>!known.some(k=>k.pid===v.pid)&&v.title.includes(title(n))),'工作区 '+n,30000);
+      const w=ui.connect(found);
+      const loaded=await w.inspect();
+      note('opened',{pid:w.pid,handle:w.handle,title:found.title,loadMs:Date.now()-started,via:from?'sibling':'main',size:loaded.size});
+      if(!loaded.items.length)throw Error('Empty automation tree');
+      await w.enabled('新会话');
+      return w;
+    };
+    const setSkin=async values=>page.evaluate(values=>{
+      const key='lumina:standalone:v1';
+      const prev=JSON.parse(localStorage.getItem(key)||'{}');
+      localStorage.setItem(key,JSON.stringify({...prev,values:{...prev.values,...values}}));
+    },values);
+    // Start from the real appearance settings and reopen the isolated renderer.
+    await setSkin({sceneChoice:'wall-train',scene:true,sceneDuringChat:true,theme:'dark',
+      wallpaperMode:'still',displayRig:'hologram',boot:false,sceneStrength:42});
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.locator('[data-lm-launch]').waitFor({timeout:42000});
+    await wait(1600);
+    const skip=page.locator('.lumina-boot-skip:visible').first();
+    if(await skip.count())await skip.click().catch(()=>{});
+    await side(3).click();
+    const main=page.getByText('访谈的开放编码怎么做？',{exact:false}).first();
+    await main.waitFor({timeout:18000});
+    await capture('00-main');
+    const a=await open(7);
+    const assertMain=async()=>assert.ok(await main.isVisible(),'主窗保持自己的会话');
+    await a.showing('第一轮提问');
+    await a.fill('工作区甲 · 我的草稿');
+    await a.shot('01-A');
+    await assertMain();
+    await a.click('收起侧栏');
+    assert.equal(await a.value('输入消息'),'工作区甲 · 我的草稿');
+    await a.shot('02-collapsed');
+    await a.click('展开侧栏');await wait(460);
+    await a.select(title(2),'走访提纲');
+    await a.showing('哪些聚落');
+    assert.equal(await a.value('输入消息'),'');
+    await a.shot('03-switched');
+    await a.select(title(7),'整理访谈');
+    assert.equal(await a.value('输入消息'),'工作区甲 · 我的草稿');
+    await assertMain();note('navigation',{retained:true,mainUnchanged:true});
+    await a.call('close');
+    await until(async()=>(await a.inspect()).prompt,'关窗草稿提醒');
+    await a.shot('04-draft');
+    await a.click('继续编辑');
+    assert.equal(await a.value('输入消息'),'工作区甲 · 我的草稿');
+    if(process.argv.includes('--smoke')){
+      await a.call('close');await wait(350);await a.click('丢弃并关闭');
+      await until(async()=>!(await windows()).length,'关闭工作区');
+      note('smoke','success');return;
+    }
+    const b=await open(7,a);
+    await b.fill('工作区乙 · 独立输入');
+    assert.equal(await a.value('输入消息'),'工作区甲 · 我的草稿');
+    assert.equal(await b.value('输入消息'),'工作区乙 · 独立输入');
+    await b.shot('05-B');
+    await assertMain();
+    note('twoWindows',{draftsIndependent:true,sameBackend:true});
+    if(!process.argv.includes('--skip-move')){
+      const probe=async(w,label,action='inspect',extra=[])=>{
+        const script=fs.realpathSync.native(join(box.home,'profiles/desktop/node_modules/@lumi-ember/dsh-lumina/suite/dsh-webview.ps1'));
+        const shell=join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
+        const proc=spawn(shell,['-NoLogo','-NoProfile','-NonInteractive','-STA','-WindowStyle','Hidden','-File',
+          join(here,'dsh-webview-monitors.ps1'),'-LabParent',String(initial.pid),'-Action',action,
+          '-OwnerPid',String(w.pid),'-WindowHandle',String(w.handle),'-ScriptPath',script,'-OwnedName',profileName,'-SampleMs','1750',...extra],
+          {stdio:'pipe',env:{...box.env,TEMP:fs.realpathSync.native(process.env.TEMP)},cwd:here,windowsHide:true});
+        const lines=createInterface({input:proc.stdout})[Symbol.asyncIterator]();
+        proc.stdin.end();
+        proc.stderr.on('data',d=>console.warn(d.toString().slice(0,200)));
+        const answer=await lines.next();
+        if(answer.done)throw Error('no monitor data');
+        const v=JSON.parse(answer.value);
+        if(!v.ok)throw Error('display test '+v.error+' '+v.line);
+        fs.writeFileSync(join(proof,'W-display-'+label+'.json'),JSON.stringify(v,null,2));
+        note('display',{label,action,monitors:v.monitorCount,after:v.after,
+          processes:v.metrics.stableProcessCount,cpuMs:v.metrics.cpuDeltaMs,ms:v.metrics.elapsedWithQueriesMs,
+          privateMiB:Math.round(v.metrics.privateWorkingSetPeakSampleBytes/1048576),complete:v.metrics.complete});
+        return v;
+      };
+      const baseline=await probe(a,'A');
+      await probe(b,'B');
+      for(const m of baseline.monitors) {
+        const v=await probe(a,'move-'+m.index,'move',['-Monitor',String(m.index)]);
+        assert.equal(v.after.monitor,m.index);assert.equal(v.after.fullyVisible,true);
+        assert.equal(await a.value('输入消息'),'工作区甲 · 我的草稿');
+      }
+      await a.shot('06-moved');
+      for(const w of [a,b]) {
+        await w.call('minimize');
+        await until(async()=>(await w.inspect()).state==='Minimized','最小化工作区');
+        await w.call('restore');
+        await until(async()=>(await w.inspect()).state==='Normal','还原工作区');
+      }
+      note('displays-complete',{count:baseline.monitors.length});
+    }
+    await a.fill('W1 关闭窗口后继续运行');
+    await a.click('发送消息');
+    await waitPhase(1,'started');
+    await until(async()=>await a.value('输入消息')==='','收到回复后清空甲草稿');
+    await b.showing('W1 关闭窗口后继续运行');
+    assert.equal(await b.value('输入消息'),'工作区乙 · 独立输入');
+    await b.shot('07-synced-running');
+    await assertMain();
+    await a.call('close');
+    await until(async()=>!(await windows()).some(w=>w.pid===a.pid),'关窗甲');
+    assert.equal(hasPhase(1,'completed'),false);
+    await waitPhase(1,'completed');await waitMessage(b,1);
+    assert.equal(await b.value('输入消息'),'工作区乙 · 独立输入');
+    await b.shot('08-synced-done');
+    note('continuedAfterClose',{run:1,mainUnchanged:true});
+    const c=await open(2);
+    await c.fill('W2 会话二并行');
+    await b.fill('W3 会话七并行');
+    await c.click('发送消息');await waitPhase(2,'started');
+    await b.click('发送消息');await waitPhase(3,'started');
+    assert.equal(hasPhase(2,'completed'),false);
+    await c.shot('09-parallel-A');await b.shot('10-parallel-B');
+    await waitPhase(2,'completed');await waitPhase(3,'completed');
+    await waitMessage(c,2);await waitMessage(b,3);
+    assert.ok(!await c.has('W3 会话七并行')&&!await b.has('W2 会话二并行'));
+    await assertMain();
+    note('parallel',{runs:phases().filter(x=>x.run===2||x.run===3),separate:true});
+    await c.click('新会话');await c.shot('11-projects');
+    await c.click('创建会话');await until(()=>seen.find(s=>s.created),'创建新会话');
+    const created=seen.find(s=>s.created).created;
+    await until(async()=> (await c.inspect()).title.includes(created.slice(-8)),'新会话定位');
+    await c.enabled('输入消息');
+    await c.fill('W4 新会话任务');await c.click('发送消息');
+    await waitPhase(4,'started');await waitMessage(c,4);
+    await c.shot('12-created');
+    await assertMain();
+    note('created',{created,run:4,mainUnchanged:true});
+    await c.fill('W5 手动停止这次合成演示');await c.click('发送消息');
+    await waitPhase(5,'started');await c.enabled('停止任务');
+    await c.click('停止任务');await c.shot('13-stop');
+    await c.click('确认停止');
+    await waitPhase(5,'cancelled',20000);
+    await until(async()=>!(await c.has('停止任务')),'停止后恢复输入框');
+    await c.shot('14-stopped');
+    assert.equal(hasPhase(5,'completed'),false);
+    note('stop',{run:5,cancelled:true});
+    await c.call('close');
+    await until(async()=>(await windows()).length===1,'关闭 C 后独立 B');
+    await b.fill('C3 合成审批样本');
+    await page.clock.install({time:Date.now()});
+    await page.clock.pauseAt(Date.now()+500);
+    try {
+      await b.showing('等待重连',21000);
+      assert.ok(!(await b.inspect()).items.find(n=>n.name==='发送消息')?.enabled);
+      await b.shot('15-offline');
+    } finally { await page.clock.resume(); }
+    await b.enabled('发送消息');
+    assert.equal(await b.value('输入消息'),'C3 合成审批样本');
+    note('reconnect',{test:'pause isolated main renderer clock',retained:true});
+    await b.click('发送消息');
+    await waitPhase(6,'started');
+    await b.showing('去主窗处理');await b.shot('16-approval');
+    const d=await open(7);
+    await d.showing('去主窗处理');
+    await d.shot('17-approval-mirror');
+    await b.click('去主窗处理');
+    await until(()=>seen.some(s=>s.kind==='main'&&s.target===id(7)),'主窗定位');
+    const reject=page.getByRole('button',{name:/拒绝|不允许/}).first();
+    await reject.waitFor({timeout:11000});
+    await capture('18-main-approval');
+    await reject.click();
+    await until(()=>model().approval==='rejected','审批唯一拒绝');
+    assert.deepEqual(model().audit,{asked:1,decided:1});
+    await until(async()=>!(await b.has('去主窗处理'))&&!(await d.has('去主窗处理')),'两窗审批撤回');
+    await waitPhase(6,'completed');
+    assert.equal(model().count,6);
+    note('approval',{approval:model().approval,audit:model().audit});
+    await d.call('close');
+    await b.click('在主窗管理会话');
+    await page.locator('.lm-manager:visible').first().waitFor({timeout:10000});
+    await capture('19-manager');await page.keyboard.press('Escape');
+    await b.call('close');await until(async()=>!(await windows()).length,'末窗释放');
+    await wait(1400);
+    const released=join(box.local,'LuminaDSH/WebView2');
+    if(fs.existsSync(released))await until(()=>!fs.readdirSync(released).length,'InPrivate释放');
+    const again=await open(7);
+    await waitMessage(again,6);await again.shot('20-reopened');
+    await again.call('close');await until(async()=>!(await windows()).length,'再次关闭');
+    note('passed',{realDSH:true,model:'local-synthetic',runs:6,allClosed:true});
+
+  }catch(e){
+    try{
+      await capture('error-main');
+      const views=await ui.list();
+      for(const v of views){
+        try{
+          const w=ui.connect(v);await w.shot('error-'+w.pid);
+          const s=await w.inspect();
+          note('state',{title:s.title,size:s.size,prompt:s.prompt,items:s.items.filter(x=>x.kind==='Button'||x.kind==='Edit'||x.kind==='TabItem').map(x=>[x.name,x.enabled,x.offscreen])});
+        }catch{}
+      }
+    }catch{}
+    note('failure',{message:String(e).slice(0,350)});
+    throw e;
+  } finally {
+    ui?.close();await session.finish();
+  }
+}
+if(process.argv.includes('--isolated-desktop')){
+  assert.equal(process.platform,'win32');
+  assert.ok(fs.existsSync(join(repo,'.astra/runtime/lib/main.js')));
+  await exercise();
+}

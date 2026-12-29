@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const [mode='version',name='distribution1',folder]=process.argv.slice(2);
-assert.ok(['seed','version','install','remove','reinstall','deny','wrong-version','list'].includes(mode));
+assert.ok(['seed','version','install','remove','reinstall','deny','wrong-version','list','legacy-deny'].includes(mode));
 const opts=process.argv,synthetic=opts.includes('--data');
 const ownedTemp=opts.includes('--owned-temp');
 const seed=mode==='seed',peer=opts.includes('--neighbor');
@@ -43,13 +43,24 @@ if(seed){
   };
   const items=[['@local/lumina-synthetic-lab',join(box.lab,'fixture-src')]];
   if(peer)items.push(['@lab/dsh-neighbor',join(root,'tools/lab/neighbor')]);
+  if(opts.includes('--legacy'))items.push(['@local/dsh-client-ui-skin-lumina-amber',join(root,'.astra/base')]);
   const results=[];
+  if(opts.includes('--legacy')){
+     // Optional test fixture for an older profile whose host peers are supplied
+     // by DSH itself. No configuration is added to the released installer.
+     const workspace=join(box.profile,'pnpm-workspace.yaml');
+     fs.writeFileSync(workspace,'autoInstallPeers: false\n',{flag:'wx'});
+  }
   for(const [id,src] of items){
     const tgz=pack(src,id);
     const run=spawnSync(join(process.env.SystemRoot,'System32/cmd.exe'),
       ['/d','/s','/c','""'+cli+'" plugin --profile desktop add "'+tgz+'" --offline --ignore-scripts"'],
       {env,cwd:box.cwd,windowsVerbatimArguments:true,encoding:'utf8',windowsHide:true,timeout:120000});
-    if(run.status!==0)console.log(String(run.stderr).slice(-340),String(run.stdout).slice(-280));
+    if(run.status!==0){
+      const summary=String(run.stderr+'\n'+run.stdout).replaceAll(box.lab,'<lab>').replaceAll(project,'<project>').replace(/([A-Z]:\\Users\\)[^\\]+/ig,'$1<user>');
+      fs.writeFileSync(join(out,'seed-failure.log'),summary);
+      console.log(summary.slice(-620));
+    }
     assert.equal(run.status,0);
     const manifest=JSON.parse(fs.readFileSync(join(box.profile,'package.json')));
     assert.ok(manifest.dependencies[id].startsWith('file:')&&manifest.dsh.profile.bundles.includes(id));
@@ -72,7 +83,12 @@ const log=(String(run.stdout)+'\n'+String(run.stderr)+'\n'+String(run.error||'')
 console.log(mode,run.status,log.slice(-780));
 fs.writeFileSync(join(out,mode+'.log'),log);
 const manifest=JSON.parse(fs.readFileSync(join(box.profile,'package.json')));
-if(['deny','wrong-version'].includes(mode)){
+if(['deny','wrong-version','legacy-deny'].includes(mode)){
+   if(mode==='legacy-deny'){
+     assert.match(log,/Legacy Lumina bundle detected/);
+     assert.ok(manifest.dsh.profile.bundles.includes('@local/dsh-client-ui-skin-lumina-amber'));
+     assert.equal(fs.existsSync(join(box.local,'LuminaDSH/packages')),false);
+   }
    assert.ok(run.status!==0&&run.status!==null);assert.ok(!manifest.dependencies?.[pkg.name]);
 }else assert.equal(run.status,0);
 if(['install','reinstall','remove'].includes(mode)){
@@ -86,8 +102,16 @@ if(['install','reinstall','remove'].includes(mode)){
    const allowedVirtualStore=relative(join(box.profile,'node_modules','.pnpm'),physical).replaceAll('\\','/');
    assert.ok(physical===dest||/^@lumi-ember\+dsh-lumina@file_[\da-f]{32}\/node_modules\/@lumi-ember\/dsh-lumina$/.test(allowedVirtualStore));
    data.layout=physical===dest?'hoisted':'pnpm-local-virtual-store';
-   for(const path of ['lib/client.js','lib/index.js','assets/suite.css','suite/dsh-window.ps1','suite/dsh-trees-probe.ps1','suite/server.js']){
+   for(const path of ['lib/client.js','lib/index.js','assets/suite.css','suite/dsh-window.ps1','suite/dsh-webview.ps1','assets/workspace.html','assets/workspace.css','assets/workspace.js',
+     'assets/suite-springs.css','suite/webview2/WebView2Loader.dll','suite/webview2/LICENSE.txt','suite/webview2/NOTICE.txt','suite/dsh-trees-probe.ps1','suite/server.js']){
      assert.equal(hash(join(dest,path)),hash(join(root,path)),path);
+   }
+   if(opts.includes('--legacy')) {
+     const old='@local/dsh-client-ui-skin-lumina-amber';
+     assert.ok(manifest.dsh.profile.bundles.includes(old));
+     assert.ok(manifest.dependencies[old].startsWith('file:'));
+     assert.equal(JSON.parse(fs.readFileSync(join(box.profile,'node_modules',old,'package.json'))).version,'0.8.0-dev.2');
+     data.legacy=old;
    }
    const dep=manifest.dependencies[pkg.name];assert.ok(dep.startsWith('file:'));
    const file=resolve(box.profile,dep.slice(5));

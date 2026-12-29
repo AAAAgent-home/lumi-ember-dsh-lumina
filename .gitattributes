@@ -15,3 +15,5 @@
 *.svg text
 *.ps1 -text
 *.cmd text eol=crlf
+*.dll binary
+suite/webview2/*.txt -text

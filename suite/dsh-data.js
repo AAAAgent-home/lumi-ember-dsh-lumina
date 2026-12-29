@@ -1,4 +1,5 @@
 // DSH 0.4 Host 只读适配。只从注入的服务读取，不推断 DSH_HOME，也不打开或恢复 Agent。
+import { createHash } from 'node:crypto';
 import { setImmediate as yieldToHost } from 'node:timers/promises';
 import { isConversationEvent, buildCopyVariants } from './copy.js';
 import { searchSessions } from './search.js';
@@ -204,6 +205,22 @@ function coverageReport(index, partial, failed, query, count) {
 export function createDshData(ctx, {getMeta = () => ({})} = {}) {
   // 只缓存有明确修订号的摘要，绝不保存原文、工具输出或附件。
   const summaries = new Map();
+  // One bounded, short-lived search. Only per-field booleans and revision
+  // identifiers survive a page change. Never retain the query, a snippet,
+  // approval content or a session log. Always re-evaluate current ownership.
+  const fingerprint = value => createHash('sha256').update(value,'utf16le').digest('base64');
+  let lastSearch=null, searchGeneration=0, expiration;
+  function searchPlan(query,includeTools,bypass) {
+    if (!query) return null;
+    const needle=query.toLowerCase(), now=Date.now();
+    const previous=!bypass && lastSearch && lastSearch.until>now && lastSearch.includeTools===includeTools &&
+      lastSearch.length<=needle.length && lastSearch.key===fingerprint(needle.slice(0,lastSearch.length)) ? lastSearch : null;
+    return {
+      previous, exact:previous?.length===needle.length,
+      generation:++searchGeneration,
+      next:{key:fingerprint(needle), length:needle.length, includeTools, rows:new Map()},
+    };
+  }
   async function catalog() {
     const registry = ctx.get('workspaceRegistry');
     if (!registry?.list) throw failure('工作区服务不可用', 'workspace/unavailable', 503);
@@ -214,7 +231,7 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     return result;
   }
 
-  async function readRow(row, signal, {full = false, snapshot, inspectedLog} = {}) {
+  async function readRow(row, signal, {full = false, snapshot, inspectedLog, search} = {}) {
     const {id} = row;
     signal?.throwIfAborted();
     try {
@@ -228,8 +245,15 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
       const revision = stored?.revision;
       const cached = revision == null ? null : summaries.get(id);
       let summary = cached && cached.revision === revision ? cached.summary : null;
+      // Reuse only a stable, non-live, unmodified result. A longer literal
+      // can never match a record which did not contain its entire prefix.
+      const stable=!!search && !live && (typeof revision==='string' && revision.length>0 ||
+        Number.isSafeInteger(revision) && revision>=0);
+      const labels=stable && row.tags.length ? fingerprint(JSON.stringify(row.tags)) : '';
+      const prior=stable && summary ? search.previous?.rows.get(id) : undefined;
+      const reuse=prior && prior.revision===revision && prior.labels===labels && (search.exact || !prior.fields) ? prior : undefined;
       let events;
-      if (!summary || full) {
+      if (!summary || (full && !reuse)) {
         const values = full ? {} : projected(ctx, header, live);
         if (full || !['title','workingDirectory','agentPreset','modelSelection','sessionListMetadata'].every(k => Object.hasOwn(values, k))) {
           const log = inspectedLog || await loadLog(ctx, id, signal);
@@ -258,7 +282,12 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
       if (!current.workingDirectory) current.workingDirectory = optionalValue(() => ctx.get('workingDirectory')?.defaultDirectory) ?? '';
       current.running = await activity(ctx, id, agent);
       signal?.throwIfAborted();
-      return {row: current, events};
+      const proof=stable && current.running===false && !sessions?.get(id) ? {revision,labels} : undefined;
+      if (reuse && !proof) {
+        // A session became active while the Host was checking activity.
+        return readRow(row,signal,{full:true});
+      }
+      return {row: current, events, proof, reuse};
     } catch (error) {
       signal?.throwIfAborted();
       return {row: missingRow(row, error?.code === 'SESSION_QUERY_SESSION_NOT_FOUND' ||
@@ -287,7 +316,7 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
         return (await readRow(view.owners.get(id),signal,{full:true,inspectedLog:lease})).row;
       }};
   }
-  async function collect(filters = {}, signal, all = false) {
+  async function collect(filters = {}, signal, all = false, bypass=false) {
     signal?.throwIfAborted();
     const view = await catalog();
     const persisted = new Map();
@@ -310,11 +339,12 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     }
     const rows = filterCandidates(view, filters), query = text(filters.query);
     const includeTools = filters.includeTools === true;
+    const search=searchPlan(query,includeTools,bypass);
     const index = await queryIndex(ctx, rows, query, includeTools, signal);
     // 优先核查有索引命中的记录。覆盖不足时仍须补查其他候选，最终排序不随异步完成顺序变化。
     const queue = rows.map((row, i) => ({row, i}));
     if(index.hits.size)queue.sort((a,b) => +index.hits.has(b.row.id) - +index.hits.has(a.row.id));
-    const matches = [];
+    const matches = [], deferred=new Map();
     let cursor = 0, failed = 0;
     async function worker() {
       while (cursor < queue.length) {
@@ -324,13 +354,18 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
           await yieldToHost();
           signal?.throwIfAborted();
         }
-        const {row: result, events} = await readRow(row, signal, {full: !!query, snapshot: persisted.get(row.id)});
+        const {row: result, events, proof, reuse} = await readRow(row, signal,
+          {full: !!query, snapshot:persisted.get(row.id), search});
         if (result.missing || result.readFailed) failed++;
-        if (query) {
-          const hit = searchSessions([{...result, events}], query, {includeTools})[0];
-          if (!hit) continue;
-          result.matchedFields = hit.matchedFields;
-          result.snippet = hit.snippet;
+        if (search) {
+          const hit = reuse ? null : searchSessions([{...result, events}], query, {includeTools})[0];
+          const fields = reuse ? reuse.fields : hit?.matchedFields;
+          if (proof && search.next.rows.size<8192) search.next.rows.set(row.id,{...proof,fields:fields?{...fields}:null});
+          if (!fields) continue;
+          result.matchedFields = {...fields};
+          if (hit) result.snippet = hit.snippet;
+          else if (fields.title || fields.tags) result.snippet=searchSessions([result],query,{includeTools})[0]?.snippet;
+          if (result.snippet===undefined) deferred.set(row.id,proof);
         }
         matches[i] = result;
       }
@@ -344,8 +379,36 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     let offset = Number.isSafeInteger(filters.offset) && filters.offset >= 0 ? filters.offset : 0;
     const focus = filters.focusId ? filtered.findIndex(row => row.id === filters.focusId) : -1;
     if (focus >= 0) offset = Math.floor(focus / limit) * limit;
+    const sessions=all ? filtered : filtered.slice(offset, offset + limit);
+    // Only hydrate text for the page being displayed. A concurrent edit
+    // invalidates the whole page ordinal, so retry once without memoization.
+    if (deferred.size) {
+      const page=sessions.filter(row=>deferred.has(row.id));
+      let next=0, changed=false;
+      async function hydrate(){
+        while(!changed && next<page.length){
+          signal?.throwIfAborted();
+          const row=page[next++], proof=deferred.get(row.id);
+          const read=await readRow(row,signal,{full:true,search:{}});
+          if (!read.proof || read.proof.revision!==proof.revision) { changed=true; break; }
+          const hit=searchSessions([{...row, events:read.events}],query,{includeTools})[0];
+          if(!hit){changed=true; break;}
+          row.snippet=hit.snippet;
+          row.matchedFields=hit.matchedFields;
+        }
+      }
+      await Promise.all(Array.from({length:Math.min(page.length,4)},hydrate));
+      if (changed) return collect(filters,signal,all,true);
+    }
+    signal?.throwIfAborted();
+    if (search && searchGeneration===search.generation) {
+      lastSearch={...search.next,until:Date.now()+45000};
+      clearTimeout(expiration);
+      expiration=setTimeout(()=>{lastSearch=null;},45000);
+      expiration.unref?.();
+    }
     return {
-      sessions: all ? filtered : filtered.slice(offset, offset + limit), total, offset, next: !all && offset + limit < total ? offset + limit : null,
+      sessions, total, offset, next: !all && offset + limit < total ? offset + limit : null,
       workspaces: view.workspaces, sections: view.sections, tags: [...view.tags].sort(),
       coverage: coverageReport(index, view.partial, failed, query, rows.length),
     };
@@ -383,5 +446,5 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
   // The list command always goes through the bounded public interface.
   const list=(filters,signal)=>collect(filters,signal);
   const listAll=signal=>collect({view:'all'},signal,true);
-  return {list, listAll, inspection, preview, copy, sourceFor: async (id, signal) => (await single(id, signal)).row};
+  return {list, listAll, inspection, preview, copy, windowSnapshot:single, sourceFor: async (id, signal) => (await single(id, signal)).row};
 }
