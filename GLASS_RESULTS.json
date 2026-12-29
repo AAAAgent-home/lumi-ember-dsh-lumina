@@ -1,0 +1,181 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "阅读衬底半透明 dark",
+      "passed": true
+    },
+    {
+      "name": "输入衬底半透明 dark",
+      "passed": true
+    },
+    {
+      "name": "顶部与下缘渐变 dark",
+      "passed": true
+    },
+    {
+      "name": "原生下拉框色系 dark",
+      "passed": true
+    },
+    {
+      "name": "下拉选项实色可读 dark",
+      "passed": true
+    },
+    {
+      "name": "下拉选项对比度 dark",
+      "passed": true
+    },
+    {
+      "name": "阅读主文字极端背景对比度 dark",
+      "passed": true
+    },
+    {
+      "name": "阅读衬底半透明 light",
+      "passed": true
+    },
+    {
+      "name": "输入衬底半透明 light",
+      "passed": true
+    },
+    {
+      "name": "顶部与下缘渐变 light",
+      "passed": true
+    },
+    {
+      "name": "原生下拉框色系 light",
+      "passed": true
+    },
+    {
+      "name": "下拉选项实色可读 light",
+      "passed": true
+    },
+    {
+      "name": "下拉选项对比度 light",
+      "passed": true
+    },
+    {
+      "name": "阅读主文字极端背景对比度 light",
+      "passed": true
+    },
+    {
+      "name": "无皮肤时片头原生色系 dark",
+      "passed": true
+    },
+    {
+      "name": "无皮肤时片头选项可见 dark",
+      "passed": true
+    },
+    {
+      "name": "无皮肤时片头原生色系 light",
+      "passed": true
+    },
+    {
+      "name": "无皮肤时片头选项可见 light",
+      "passed": true
+    },
+    {
+      "name": "窄屏片头面板在视口内",
+      "passed": true
+    }
+  ],
+  "samples": [
+    {
+      "theme": "dark",
+      "flow": [
+        17,
+        18,
+        31,
+        199
+      ],
+      "input": [
+        17,
+        19,
+        31,
+        179
+      ],
+      "header": "linear-gradient(90deg, color(srgb 0.0666667 0.0705882 0.121569 / 0.78), color(srgb 0.0666667 0.0705882 0.121569 / 0.44))",
+      "fade": "linear-gradient(color(srgb 0.0666667 0.0705882 0.121569 / 0.12), rgba(0, 0, 0, 0))",
+      "scheme": "dark",
+      "selectBackground": [
+        17,
+        18,
+        31,
+        255
+      ],
+      "optionBackground": [
+        17,
+        18,
+        31,
+        255
+      ],
+      "optionText": [
+        246,
+        251,
+        253,
+        255
+      ],
+      "bodyInk": [
+        246,
+        251,
+        253,
+        255
+      ],
+      "optionContrast": 17.817053154467892,
+      "textContrast": 8.969408152400318
+    },
+    {
+      "theme": "light",
+      "flow": [
+        250,
+        252,
+        255,
+        199
+      ],
+      "input": [
+        249,
+        252,
+        255,
+        179
+      ],
+      "header": "linear-gradient(90deg, color(srgb 0.980392 0.992157 1 / 0.78), color(srgb 0.980392 0.992157 1 / 0.44))",
+      "fade": "linear-gradient(color(srgb 0.980392 0.992157 1 / 0.12), rgba(0, 0, 0, 0))",
+      "scheme": "light",
+      "selectBackground": [
+        250,
+        253,
+        255,
+        255
+      ],
+      "optionBackground": [
+        250,
+        253,
+        255,
+        255
+      ],
+      "optionText": [
+        34,
+        36,
+        53,
+        255
+      ],
+      "bodyInk": [
+        34,
+        36,
+        53,
+        255
+      ],
+      "optionContrast": 14.987085888443252,
+      "textContrast": 8.843742676301513
+    }
+  ],
+  "scope": "隔离真实DSH，本地只读显示夹具，无模型请求",
+  "recordedAt": "2026-11-05T19:05:36.500207+08:00",
+  "currentWindowRefreshRequired": true,
+  "originals": "production/before-glass-fix-20261105",
+  "changes": [
+    "阅读衬底96%改为78%，正文不透明度不变",
+    "输入衬底97%改为70%，局部背景模糊",
+    "顶部横向透明度渐变与16px下缘淡出",
+    "片头设置、原生select及option明暗配色，包括无皮肤模式"
+  ]
+}

@@ -1,0 +1,391 @@
+{
+  "character": "流眄 / LuminaEmber",
+  "version": "0.6.0",
+  "dynamicManifest": "PROVENANCE_DYNAMIC.json",
+  "assets": [
+    {
+      "asset": "assets/everyday-portrait.webp",
+      "sha256": "d3e04c27d4f735a02ca2fe48c7c8f795dd0aefdc624640df43fe06edac476b65",
+      "bytes": 179624,
+      "localOnly": true,
+      "width": 640,
+      "height": 960,
+      "frames": 1,
+      "mode": "RGBA"
+    },
+    {
+      "asset": "assets/everyday-mascot-energetic.webp",
+      "sha256": "2ca8448c405f87baaf1f2fbedf5d176f18ad7ec2a7dbb7e90248b9efeb262b6a",
+      "bytes": 110802,
+      "localOnly": true,
+      "width": 512,
+      "height": 512,
+      "frames": 1,
+      "mode": "RGBA",
+      "source": "production/everyday-mascot-source.png",
+      "postprocess": "aligned slice; chroma-key H3 motion constrained by original alpha silhouette; static cover retained"
+    },
+    {
+      "asset": "assets/everyday-mascot-energetic-loop.webp",
+      "sha256": "79c9d12e7b90876769aa741775241c3ffac887490c8ce87eb4f5c46eb35773b2",
+      "bytes": 2322120,
+      "localOnly": true,
+      "width": 512,
+      "height": 512,
+      "frames": 53,
+      "mode": "RGBA",
+      "source": "production/everyday-mascot-source.png",
+      "postprocess": "aligned slice; chroma-key H3 motion constrained by original alpha silhouette; static cover retained"
+    },
+    {
+      "asset": "assets/everyday-mascot-normal.webp",
+      "sha256": "4cb3840b6f9291252d2ccaeb8ac248c7a30f77093f16a880e68f41eef5ca0984",
+      "bytes": 109206,
+      "localOnly": true,
+      "width": 512,
+      "height": 512,
+      "frames": 1,
+      "mode": "RGBA",
+      "source": "production/everyday-mascot-source.png",
+      "postprocess": "aligned slice; chroma-key H3 motion constrained by original alpha silhouette; static cover retained"
+    },
+    {
+      "asset": "assets/everyday-mascot-normal-loop.webp",
+      "sha256": "80f312c2827b1d8cabea69f270642a036da6ccd65dc935e7d6b3447fcc4d707e",
+      "bytes": 2345742,
+      "localOnly": true,
+      "width": 512,
+      "height": 512,
+      "frames": 53,
+      "mode": "RGBA",
+      "source": "production/everyday-mascot-source.png",
+      "postprocess": "aligned slice; chroma-key H3 motion constrained by original alpha silhouette; static cover retained"
+    },
+    {
+      "asset": "assets/everyday-mascot-tired.webp",
+      "sha256": "014579c13015ae4fee9e5f18b2de327f68fec6d2afe886f2c36ef1f45a2af9c5",
+      "bytes": 110444,
+      "localOnly": true,
+      "width": 512,
+      "height": 512,
+      "frames": 1,
+      "mode": "RGBA",
+      "source": "production/everyday-mascot-source.png",
+      "postprocess": "aligned slice; chroma-key H3 motion constrained by original alpha silhouette; static cover retained"
+    },
+    {
+      "asset": "assets/everyday-mascot-tired-loop.webp",
+      "sha256": "db628ff8fafda4150c2ffbce293385afa3b2020fa6d42830a2ca9a247cf5895e",
+      "bytes": 2364528,
+      "localOnly": true,
+      "width": 512,
+      "height": 512,
+      "frames": 53,
+      "mode": "RGBA",
+      "source": "production/everyday-mascot-source.png",
+      "postprocess": "aligned slice; chroma-key H3 motion constrained by original alpha silhouette; static cover retained"
+    },
+    {
+      "asset": "assets/everyday-observatory.webp",
+      "sha256": "401dad65bc541c7d8e94f6503020c3a6632303ba2282bedfb2033b6e3d885917",
+      "bytes": 217208,
+      "localOnly": true,
+      "width": 1672,
+      "height": 940,
+      "frames": 1,
+      "mode": "RGB"
+    },
+    {
+      "asset": "assets/everyday-observatory.mp4",
+      "sha256": "4e0c5f5aa2b60a2c87ff9be419f249b2a8b3f6c25d57109ddb558256d2e569a9",
+      "bytes": 1044213,
+      "localOnly": true,
+      "job": "production/receipts/everyday-observatory-r2.json"
+    },
+    {
+      "asset": "assets/everyday-wide.webp",
+      "sha256": "b3a39d34a7e8445dea48dfdda519c09d177e6ff56010751947ff82e8ced243b0",
+      "bytes": 252178,
+      "localOnly": true,
+      "width": 1672,
+      "height": 941,
+      "frames": 1,
+      "mode": "RGB"
+    },
+    {
+      "asset": "assets/everyday-wide.mp4",
+      "sha256": "dcdbf315b24cb4130ce7daeec434a480c1dc1a613d4a62675ac251f0e88ddf43",
+      "bytes": 1270945,
+      "localOnly": true,
+      "source": "../lumina-amber-dynamic-v050/assets/wide.mp4"
+    },
+    {
+      "asset": "assets/field-portrait.webp",
+      "sha256": "70df53de7b0eeef4cc37a3227e765c8872c3022f8ec2078672b05988cab5bd8a",
+      "bytes": 281208,
+      "localOnly": true,
+      "width": 1024,
+      "height": 1536,
+      "frames": 1,
+      "mode": "RGBA"
+    },
+    {
+      "asset": "assets/field-mascot-energetic.webp",
+      "sha256": "a501f40654324308b9d4e4e9356debd1eee3a25351e00e4422b1722387d31f0d",
+      "bytes": 100736,
+      "localOnly": true,
+      "width": 512,
+      "height": 512,
+      "frames": 1,
+      "mode": "RGBA",
+      "source": "production/field-mascot-source.png",
+      "postprocess": "aligned slice; chroma-key H3 motion constrained by original alpha silhouette; static cover retained"
+    },
+    {
+      "asset": "assets/field-mascot-energetic-loop.webp",
+      "sha256": "524d747d46e87ba617ea21cee9eea425c07437867c3fd2c89c77f57f6aee7c77",
+      "bytes": 2115606,
+      "localOnly": true,
+      "width": 512,
+      "height": 512,
+      "frames": 53,
+      "mode": "RGBA",
+      "source": "production/field-mascot-source.png",
+      "postprocess": "aligned slice; chroma-key H3 motion constrained by original alpha silhouette; static cover retained"
+    },
+    {
+      "asset": "assets/field-mascot-normal.webp",
+      "sha256": "32628a5e4190968f1ef454c4693ae41c6695fc30dd25579bda4a46903fcf1218",
+      "bytes": 101542,
+      "localOnly": true,
+      "width": 512,
+      "height": 512,
+      "frames": 1,
+      "mode": "RGBA",
+      "source": "production/field-mascot-source.png",
+      "postprocess": "aligned slice; chroma-key H3 motion constrained by original alpha silhouette; static cover retained"
+    },
+    {
+      "asset": "assets/field-mascot-normal-loop.webp",
+      "sha256": "3edc2e6c084f12198537e1f441d553876482b87251698ab7e078e0e50729422e",
+      "bytes": 2053438,
+      "localOnly": true,
+      "width": 512,
+      "height": 512,
+      "frames": 53,
+      "mode": "RGBA",
+      "source": "production/field-mascot-source.png",
+      "postprocess": "aligned slice; chroma-key H3 motion constrained by original alpha silhouette; static cover retained",
+      "job": "production/receipts/field-mascot-normal-r2.json"
+    },
+    {
+      "asset": "assets/field-mascot-tired.webp",
+      "sha256": "9a679e2b4e39e8939b0751b6252e4ed458ed40e583a71fec5267dde9ec4c75e8",
+      "bytes": 98366,
+      "localOnly": true,
+      "width": 512,
+      "height": 512,
+      "frames": 1,
+      "mode": "RGBA",
+      "source": "production/field-mascot-source.png",
+      "postprocess": "aligned slice; chroma-key H3 motion constrained by original alpha silhouette; static cover retained"
+    },
+    {
+      "asset": "assets/field-mascot-tired-loop.webp",
+      "sha256": "7cf3785dcc205046eb9dca88253f4bb1277fdbd6e6af9f7bc5c4920607224f38",
+      "bytes": 1996278,
+      "localOnly": true,
+      "width": 512,
+      "height": 512,
+      "frames": 53,
+      "mode": "RGBA",
+      "source": "production/field-mascot-source.png",
+      "postprocess": "aligned slice; chroma-key H3 motion constrained by original alpha silhouette; static cover retained",
+      "job": "production/receipts/field-mascot-tired-r2.json"
+    },
+    {
+      "asset": "assets/field-observatory.webp",
+      "sha256": "f9e7c679c5f8894b336055d1f378cfeded4f2f411fb71636cfb31bf45c8be20a",
+      "bytes": 203294,
+      "localOnly": true,
+      "width": 1672,
+      "height": 940,
+      "frames": 1,
+      "mode": "RGB"
+    },
+    {
+      "asset": "assets/field-observatory.mp4",
+      "sha256": "27e71477bfcff3d5f3569ad81cbfa2057dacb27b8e406c3e92bafca1a42c8531",
+      "bytes": 889033,
+      "localOnly": true,
+      "job": "production/receipts/field-observatory-r2.json"
+    },
+    {
+      "asset": "assets/field-wide.webp",
+      "sha256": "fce6aa2943e166ef1901e74ddd21d4cababdf01bb02f1e654fb42694b3f7e2a1",
+      "bytes": 257292,
+      "localOnly": true,
+      "width": 1672,
+      "height": 941,
+      "frames": 1,
+      "mode": "RGB"
+    },
+    {
+      "asset": "assets/field-wide.mp4",
+      "sha256": "25b97414eb94bfe97bcdb4faba11829092d0513997804301bc4332cca416af93",
+      "bytes": 1226039,
+      "localOnly": true,
+      "job": "production/receipts/field-wide-r2.json"
+    },
+    {
+      "asset": "assets/shared-circuit.webp",
+      "sha256": "97f2760ea6db2776344f56426f0ee4d7444effd8208a9a499dc8477d87792640",
+      "bytes": 61702,
+      "localOnly": true,
+      "width": 1672,
+      "height": 941,
+      "frames": 1,
+      "mode": "RGB"
+    },
+    {
+      "asset": "assets/shared-circuit.mp4",
+      "sha256": "9bb4a72d8948c1c2c80188c2d19acc22f495ca919a64add43e1eaa935f434f60",
+      "bytes": 277892,
+      "localOnly": true,
+      "source": "../lumina-amber-dynamic-v050/assets/circuit.mp4"
+    },
+    {
+      "asset": "assets/shared-circuit-remotion.mp4",
+      "sha256": "f9ebed0b1557c70bfd1fc2a2b1356da9cce41b0fb0d963f5f3a9c928228c7a6a",
+      "bytes": 72177,
+      "localOnly": true,
+      "generator": "Remotion 4.0.540; production/remotion/src/root.tsx"
+    },
+    {
+      "asset": "assets/skin.css",
+      "sha256": "8bab3bfd1d7837349a2beee68f2123830a14a04c545082b24740a971a7e3a267",
+      "bytes": 36375,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/lumina-icon.png",
+      "sha256": "8eadd0ec8807fd29ed05d48893e92fa8bdac936c2f3fea5495ade174c4494d3d",
+      "bytes": 2220,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/plugins.svg",
+      "sha256": "94e21c7021b881d68cd0b0cab5726ab47be8d7bb4abd8b2cec0a6a70c6e36691",
+      "bytes": 224,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/market.svg",
+      "sha256": "9107fd25edd3dbc90c653c323f19220650e307ea7697480474e85bb5c37b5c36",
+      "bytes": 213,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/clock.svg",
+      "sha256": "69fe8baa6835638cb73fd99ddf10c846c2c53e3d935b99450188035db1afb719",
+      "bytes": 218,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/context.svg",
+      "sha256": "ab2c7c9ad8518c94600fc5d7bccc53ef0218c0e13e42f14fb11aea9ef87c83bf",
+      "bytes": 207,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/more.svg",
+      "sha256": "14923370723d8cd2976456c1f61852db8ce9975e49ee85e7e667a4407658418a",
+      "bytes": 227,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/settings.svg",
+      "sha256": "b72846819237b1c69e42947fdb0d54f42f488619d1f10bac6ba9f4be69cb8ca2",
+      "bytes": 203,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/search.svg",
+      "sha256": "208ba9372c4ac99de3fc495aaee0d28a3f4de89bbbd37f64315ab58e068da53c",
+      "bytes": 217,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/new.svg",
+      "sha256": "f58073f29420172f388cfafc480c4b6c53c173378467ed485e53ec93bbcc1b3d",
+      "bytes": 200,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/archive.svg",
+      "sha256": "c3f3aa124c3436c5480532bb95f2daf2de8f14990bf39e964be693315ca6f468",
+      "bytes": 238,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/trash.svg",
+      "sha256": "7bccff56a9c20a8ec359daac1a5359f79677a6726e2369e7637fa0399f41e08b",
+      "bytes": 271,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/close.svg",
+      "sha256": "ce13a42292bad9d3855607921038937ce9a7239d1e71e02d747b6992b280e225",
+      "bytes": 172,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/lumina.ico",
+      "sha256": "a9d08948ec8495bd9575994c81092739afa3cf11cc49f09297fd0ecd0633fe41",
+      "bytes": 20801,
+      "localOnly": true
+    },
+    {
+      "asset": "assets/boot/everyday-awakening-remotion.mp4",
+      "sha256": "bb76bead6249fe09409c7f7a5f0976fbd1711dce68a0051a9c528009d810115b",
+      "bytes": 1403603,
+      "generator": "Remotion 4.0.540"
+    },
+    {
+      "asset": "assets/boot/everyday-awakening.mp4",
+      "sha256": "ab18da8678fddc036829d2c264d7018896f1568380dde600fc44b9b5eec36606",
+      "bytes": 1038320,
+      "generator": "local ComfyUI H3 or its static input cover"
+    },
+    {
+      "asset": "assets/boot/everyday-poster.webp",
+      "sha256": "559662bf7ccf89a95000477bd38a9bd2478709b0b3d86ca23f2a7b2b3607516f",
+      "bytes": 68918,
+      "generator": "local ComfyUI H3 or its static input cover"
+    },
+    {
+      "asset": "assets/boot/field-awakening-remotion.mp4",
+      "sha256": "1f2bef2c8238d50ba1cd98a66d1307ebb64ae4696bf72fc6860349fdb08ac315",
+      "bytes": 1293421,
+      "generator": "Remotion 4.0.540"
+    },
+    {
+      "asset": "assets/boot/field-awakening.mp4",
+      "sha256": "febf709522eb3b642d7de5cf5bf3be7fedb8797250545aec17f1f049922badc3",
+      "bytes": 940033,
+      "generator": "local ComfyUI H3 or its static input cover"
+    },
+    {
+      "asset": "assets/boot/field-poster.webp",
+      "sha256": "9b6c6abb237bc4a78b1418bf91e9201b7a3e256d3366e3f37da153097e59c3c9",
+      "bytes": 193936,
+      "generator": "local ComfyUI H3 or its static input cover"
+    }
+  ],
+  "usabilityPatch": {
+    "recordedAt": "2026-11-05T01:33:13.226123+08:00",
+    "source": "assets/refinements.css",
+    "backup": "production/before-usability-fix-20261105"
+  },
+  "glassRefinement": "GLASS_RESULTS.json"
+}

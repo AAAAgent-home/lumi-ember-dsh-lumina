@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {pathToFileURL,fileURLToPath} from 'node:url';
+import {join} from 'node:path';
+const root=process.argv[2]||fileURLToPath(new URL('.',import.meta.url));
+const {archivedImage,visibleMessages}=await import(pathToFileURL(join(root,'lib/archive-v2.js')).href);
+const id='session-00000000-0000-0000-0000-000000000001';let closed=0,read=0;
+const event={type:'user/message',surfaceOp:'append',seq:7,data:{role:'user',content:[{type:'text',text:'image review'},{type:'image',attachment:{attachmentId:'fixture-image',mediaType:'image/png'}}]}};
+const services={workspaceRegistry:{archivedSessionIds:[id]},sessionPersistence:{open:async()=>({read:async(seq,len)=>{assert.equal(seq,7);assert.equal(len,1);return {events:[event]}},close:()=>closed++})},attachments:{readImage:async ref=>{assert.equal(ref.attachmentId,'fixture-image');read++;return {ref:{mediaType:'image/png'},data:Buffer.from('fixture')}}}};
+const response=await archivedImage(services,id,7,1);assert.equal(response.headers.get('Content-Type'),'image/png');assert.equal(await response.text(),'fixture');assert.equal(read,1);assert.equal(closed,1);
+await assert.rejects(archivedImage(services,id,7,0),/没有可读取/);assert.equal(read,1);assert.equal(closed,2);
+await assert.rejects(archivedImage(services,'session-00000000-0000-0000-0000-000000000099',7,1),/归档/);
+assert.equal(visibleMessages([event,{...event,surfaceOp:{op:'replace',startSeq:0,endSeq:1}}]).length,1);
+const controller=new AbortController();controller.abort();await assert.rejects(archivedImage(services,id,7,1,controller.signal));assert.equal(read,1);
+console.log('ARCHIVED_IMAGE_SCOPE_WRONG_PART_CANCELLATION_AND_TRANSCRIPT_PASS');

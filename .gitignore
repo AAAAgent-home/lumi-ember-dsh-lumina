@@ -1,0 +1,12 @@
+node_modules/
+.pnpm/
+release/
+validation-home/
+cache/
+logs/
+*.tgz
+.DS_Store
+Thumbs.db
+
+__pycache__/
+qa/browser-*/

@@ -1,0 +1,12 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const w={};vm.runInNewContext(fs.readFileSync(new URL('./lib/signals.js',import.meta.url),'utf8'),{window:w});
+let session='a',busy=true,model={provider:'local',model:'one',reasoningEffort:'high'},subs=0,stops=0;const subscribed=[];
+const source=(read)=>({getSnapshot:read,subscribe(fn){subs++;subscribed.push(fn);return()=>stops++;}});
+const projected=source(()=>({next:model}));const host={current:source(()=>({props:{sessionId:session},keyedHooks:{projection:()=>projected}})),sessionStatus:source(()=>new Map([[session,{running:busy}]]))};
+let changed=0;const doc={querySelector:()=>null};const a=w.LuminaSignals.create({get:()=>host},doc,()=>changed++);
+assert.equal(a.read().key,'a');assert.equal(a.read().effort,'high');assert.equal(a.read().source,'host-model');assert.equal(subs,3);
+session='b';busy=false;model={provider:'local',model:'two'};for(const f of subscribed)f();assert.equal(a.read().key,'b');assert.equal(a.read().busy,false);assert.equal(a.read().effort,'');assert.equal(changed,3);
+a.dispose();assert.equal(stops,subs);for(const f of subscribed)f();assert.equal(changed,3);
+const missing=w.LuminaSignals.create({get:()=>{throw Error('absent');}},doc,()=>{});assert.equal(missing.read().key,null);assert.equal(missing.read().source,'busy-only');missing.dispose();
+const fallback=w.LuminaSignals.create({}, {querySelector:(s)=>s.includes('data-row-key')?{getAttribute:()=> 'session:real-dom-session'}:{getAttribute:()=> 'active'}},()=>{});assert.equal(fallback.read().key,'real-dom-session');assert.equal(fallback.read().busy,true);fallback.dispose();
+console.log('SIGNAL_ADAPTER_SUBSCRIPTIONS_AND_FALLBACK=PASS');

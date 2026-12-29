@@ -1,0 +1,60 @@
+// 全量回归入口（阶段 07）。依次执行构建一致性检查、原皮肤回归、套件测试与维护工具，
+// 汇总退出码。仅在隔离环境运行；不触碰日常 .dsh。
+import { spawn } from 'node:child_process';
+import { readdirSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+
+function run(cmd, args, opts = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { cwd: ROOT, shell: false, ...opts });
+    let out = '';
+    child.stdout?.on('data', d => { out += d; });
+    child.stderr?.on('data', d => { out += d; });
+    child.on('close', (code) => resolve({ code, out: out.trim() }));
+    child.on('error', (err) => resolve({ code: -1, out: String(err) }));
+  });
+}
+
+const results = [];
+function record(name, code, tail) {
+  results.push({ name, code, tail });
+  console.log(`${code === 0 ? 'PASS' : 'FAIL'}  ${name}  (exit ${code})  ${tail}`);
+}
+
+// 1) 构建一致性
+{
+  const r = await run('python', ['build.py', '--check']);
+  record('build.py --check', r.code, r.out.split('\n').pop() || '');
+}
+
+// 2) 原皮肤回归（根目录 test-*.mjs）
+const rootTests = readdirSync(ROOT).filter(f => /^test-.*\.mjs$/.test(f)).sort();
+for (const t of rootTests) {
+  const r = await run('node', [t]);
+  record(t, r.code, r.out.split('\n').pop() || '');
+}
+
+// 3) 套件测试（test/*.test.mjs，用 node --test）
+const testDir = join(ROOT, 'test');
+if (existsSync(testDir)) {
+  const suiteTests = readdirSync(testDir).filter(f => f.endsWith('.test.mjs')).sort();
+  if (suiteTests.length) {
+    const r = await run('node', ['--test', ...suiteTests.map(f => join('test', f))]);
+    record(`suite (${suiteTests.length} files)`, r.code, r.out.split('\n').slice(-3).join(' | '));
+  } else {
+    console.log('NOTE  no suite tests yet');
+  }
+}
+
+// 4) 维护工具离线回归
+{
+  const r = await run('python', ['test-maintenance.py']);
+  record('test-maintenance.py', r.code, r.out.split('\n').pop() || '');
+}
+
+const failed = results.filter(r => r.code !== 0);
+console.log(`\nSUMMARY  ${results.length - failed.length}/${results.length} passed` + (failed.length ? `  failed: ${failed.map(f => f.name).join(', ')}` : ''));
+process.exit(failed.length ? 1 : 0);

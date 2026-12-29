@@ -1,0 +1,222 @@
+{
+  "recordedAt": "2026-11-05T01:33:13.226123+08:00",
+  "skinVersion": "0.6.0",
+  "bootVersion": "0.2.0",
+  "desktopDeployed": true,
+  "testedScopePassed": true,
+  "wholeSoftwareCertified": false,
+  "checks": {
+    "realHostRegression": 41,
+    "interactionStress": 49,
+    "nativePanels": 60,
+    "formalElectron": 23
+  },
+  "fixed": [
+    "390px设置侧栏挤压内容：小屏导航换行、内容独立滚动",
+    "阅读中的附加立绘与文档文字重叠：仅首页允许显示附加立绘"
+  ],
+  "generation": {
+    "recordedAt": "2026-11-04T17:29:45.765Z",
+    "scope": "独立新建测试会话，使用当前已选模型，仅请求固定文本，无工具授权",
+    "passed": true,
+    "samples": [
+      {
+        "second": 1,
+        "compute": "idle",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 1,
+        "stopButtons": [
+          "停止生成"
+        ]
+      },
+      {
+        "second": 2,
+        "compute": "idle",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 1,
+        "stopButtons": [
+          "停止生成"
+        ]
+      },
+      {
+        "second": 3,
+        "compute": "idle",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 1,
+        "stopButtons": [
+          "停止生成"
+        ]
+      },
+      {
+        "second": 4,
+        "compute": "idle",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 1,
+        "stopButtons": [
+          "停止生成"
+        ]
+      },
+      {
+        "second": 5,
+        "compute": "idle",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 1,
+        "stopButtons": [
+          "停止生成"
+        ]
+      },
+      {
+        "second": 6,
+        "compute": "idle",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 1,
+        "stopButtons": [
+          "停止生成"
+        ]
+      },
+      {
+        "second": 7,
+        "compute": "idle",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 1,
+        "stopButtons": [
+          "停止生成"
+        ]
+      },
+      {
+        "second": 8,
+        "compute": "overclock",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 1,
+        "stopButtons": [
+          "停止生成"
+        ]
+      },
+      {
+        "second": 9,
+        "compute": "overclock",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 1,
+        "stopButtons": [
+          "停止生成"
+        ]
+      },
+      {
+        "second": 10,
+        "compute": "overclock",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 1,
+        "stopButtons": [
+          "停止生成"
+        ]
+      },
+      {
+        "second": 11,
+        "compute": "overclock",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 1,
+        "stopButtons": [
+          "停止生成"
+        ]
+      },
+      {
+        "second": 12,
+        "compute": "overclock",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 1,
+        "stopButtons": [
+          "停止生成"
+        ]
+      },
+      {
+        "second": 13,
+        "compute": "overclock",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 2,
+        "stopButtons": []
+      }
+    ],
+    "responseObserved": true,
+    "busyVisualObserved": true,
+    "originalDraftPreserved": true,
+    "originalSessionRestored": true
+  },
+  "cancellation": {
+    "recordedAt": "2026-11-04T17:32:32.225Z",
+    "scope": "独立新建测试会话，使用当前已选模型，仅请求固定文本，无工具授权",
+    "passed": true,
+    "samples": [
+      {
+        "second": 1,
+        "compute": "idle",
+        "mood": "tired",
+        "source": "host-model",
+        "phase": "active",
+        "responseOccurrences": 0,
+        "stopButtons": [
+          "会话“DSH取消生成测试。不要调用任”的操作",
+          "停止生成"
+        ]
+      }
+    ],
+    "cancelClicked": true,
+    "afterCancel": {
+      "compute": "idle",
+      "stopButtons": 0
+    },
+    "busyVisualObserved": false,
+    "originalDraftPreserved": false,
+    "originalDraftRestored": true,
+    "originalSessionRestored": true,
+    "cancellationCompleted": true
+  },
+  "frameTiming": {
+    "p50": 8.300000000745058,
+    "p95": 8.799999997019768,
+    "max": 50.600000001490116
+  },
+  "rollbackReceipt": "C:/Users/Lumi-Ember/.dsh/cache/lumina-skin-backups/20261105-012004-7f302e24/receipt.json",
+  "notCompleted": [
+    "4K整批生成、真实DSH 4K性能验收及4K部署",
+    "多小时内存泄漏与系统休眠恢复压力测试",
+    "各第三方插件的远程服务、付费服务、语音与全部工具执行",
+    "全部动画的人工连续观感验收与用户采纳"
+  ],
+  "upscale": {
+    "updated": "2026-11-05 01:32:41",
+    "elapsed": 7364.953251700001,
+    "status": "upscaling",
+    "completed": 3,
+    "total": 7,
+    "final_deliverables": 10,
+    "current": "field-wide",
+    "frames_done": 32,
+    "source_frames": 158
+  }
+}

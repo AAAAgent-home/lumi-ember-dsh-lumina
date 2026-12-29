@@ -1,0 +1,18 @@
+import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(new URL('./lib/dynamics.js',import.meta.url),'utf8'),sandbox);
+const evaluate=sandbox.window.LuminaDynamics.evaluate;
+const r=(x)=>JSON.parse(JSON.stringify(evaluate(x)));
+assert.deepEqual(r({hour:8}),{mood:'energetic',compute:'idle',tone:'day',scene:'observatory'});
+assert.deepEqual(r({hour:23,minutes:80,busy:true,effort:'high'}),{mood:'tired',compute:'overclock',tone:'night',scene:'observatory'});
+assert.equal(r({hour:23,minutes:80,busy:false,effort:'high'}).compute,'idle');
+assert.equal(r({hour:8,minutes:50}).mood,'normal');
+assert.equal(r({hour:14,minutes:50}).mood,'tired');
+assert.equal(r({hour:14,busy:true,effort:'unknown'}).compute,'working');
+assert.equal(r({hour:14,busy:true,effort:'high',values:{compute:'normal'}}).compute,'working');
+assert.equal(r({hour:14,busy:true,values:{compute:'high'}}).compute,'overclock');
+for(const [hour,tone]of [[6,'night'],[7,'day'],[16,'day'],[17,'dusk'],[19,'dusk'],[20,'night']])assert.equal(r({hour}).tone,tone);
+for(const [minutes,scene]of [[0,'observatory'],[19.9,'observatory'],[20,'wide'],[49.9,'wide'],[50,'circuit']])assert.equal(r({hour:14,minutes,values:{progression:true}}).scene,scene);
+assert.equal(r({hour:14,minutes:80,values:{progression:true,sceneChoice:'wide'}}).scene,'wide');
+assert.equal(r({hour:23,values:{mood:'energetic',tone:'day'}}).mood,'energetic');
+assert.equal(r({hour:14,values:{sceneChoice:'../../secrets'}}).scene,'observatory');
+console.log('DYNAMICS_ACCEPTANCE_SCENARIOS=PASS');

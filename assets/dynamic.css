@@ -1,0 +1,56 @@
+/* All decoration is isolated from plugin-owned panels and messages. */
+body[data-dsh-lumina-amber] #lumina-scene{isolation:isolate;transition:filter 1.4s ease;background:#11121f}
+#lumina-scene[hidden]{display:none!important}
+.lumina-scene-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:var(--lumina-scene-opacity,.42);pointer-events:none}
+.lumina-scene-video[hidden]{display:none}
+#lumina-scene[data-tone=day]{filter:brightness(1.18) saturate(.78)}
+#lumina-scene[data-tone=dusk]{filter:sepia(.18) saturate(.86)}
+#lumina-scene[data-tone=night]{filter:brightness(.7) saturate(.7)}
+.lumina-atmosphere{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--lumina-paper) 0%,transparent 85%);opacity:.7}
+#lumina-scene[data-scene=circuit] .lumina-atmosphere{background:repeating-linear-gradient(120deg,transparent 0 160px,#e4d08b12 161px 162px,transparent 164px 260px),linear-gradient(90deg,var(--lumina-paper),transparent)}
+#lumina-sidebar-mascot{position:relative;isolation:isolate}
+.lumina-state-label{display:block;font-size:11px;color:var(--lumina-accent);text-align:center;margin:4px 0}
+.lumina-scene-control{display:block;margin:8px auto;background:var(--lumina-tint);color:var(--lumina-accent);border:1px solid var(--lumina-border);border-radius:20px;font:inherit;font-size:11px;padding:5px 16px;cursor:pointer}
+.lumina-mascot-stage{position:relative;height:var(--lumina-mascot-size,180px);isolation:isolate}
+.lumina-monitors{position:absolute;inset:49% 0 12%;pointer-events:none;z-index:3;opacity:0;transition:opacity .6s}
+[data-compute=working] .lumina-monitors,[data-compute=overclock] .lumina-monitors{opacity:1}
+.lumina-monitor{position:absolute;width:32%;height:64%;border:1px solid #e4d08b9c;border-radius:5px;background:linear-gradient(145deg,#232535b3,#688d9e29);box-shadow:inset 0 0 14px #e4d08b16,0 0 12px #e4d08b18;backdrop-filter:blur(1px)}
+.lumina-monitor:nth-child(1){left:0;top:14%;transform:perspective(180px) rotateY(26deg) rotateZ(-3deg);transform-origin:right center}
+.lumina-monitor:nth-child(2){left:34%;top:0;transform:perspective(180px) rotateX(-5deg)}
+.lumina-monitor:nth-child(3){right:0;top:14%;transform:perspective(180px) rotateY(-26deg) rotateZ(3deg);transform-origin:left center}
+.lumina-monitor i{display:block;width:64%;height:2px;margin:9% 12%;background:#e4d08b80;transform-origin:left}
+.lumina-monitor:nth-child(1),.lumina-monitor:nth-child(3){opacity:0}
+[data-compute=overclock] .lumina-monitor:nth-child(1),[data-compute=overclock] .lumina-monitor:nth-child(3){opacity:1}
+.lumina-hair-light{position:absolute;inset:25% 12% 22%;pointer-events:none;opacity:0;mix-blend-mode:screen;background:linear-gradient(115deg,transparent 32%,#81d9ed44 35%,transparent 38%,transparent 65%,#e4d08b55 67%,transparent 70%);mask-image:linear-gradient(90deg,#000,transparent 32% 66%,#000);border-radius:45%;transition:opacity 1s}
+[data-compute=overclock] .lumina-hair-light{opacity:.65}
+[data-animated=true][data-compute=overclock] .lumina-hair-light{animation:lumina-data-flow 4s ease-in-out infinite}
+[data-animated=true] .lumina-monitor i{animation:lumina-line 3s ease-in-out infinite alternate}
+[data-animated=true][data-compute=overclock] .lumina-chibi,[data-animated=true][data-compute=overclock] #lumina-chibi{animation:lumina-float 5s ease-in-out infinite}
+.lumina-session-panel{position:relative;z-index:5;margin:10px 0;padding:12px;background:var(--lumina-paper);border:1px solid var(--lumina-border);border-radius:10px;text-align:left;box-shadow:0 12px 30px #0002}
+.lumina-session-panel[hidden]{display:none}
+.lumina-session-panel label{display:grid;gap:4px;margin:10px 0;font-size:11px;color:var(--lumina-muted)}
+.lumina-session-panel select{max-width:100%;min-width:0;width:100%;font:inherit;color:var(--lumina-ink);background:var(--lumina-tint);border:1px solid var(--lumina-border);border-radius:6px;padding:6px}
+.lumina-session-panel small{display:block;color:var(--lumina-muted);font-size:10px;margin-top:8px}
+.lumina-state-preview{font:inherit;font-size:10px;padding:4px;border:1px solid var(--lumina-border);background:var(--lumina-tint);color:var(--lumina-ink);margin:2px;border-radius:4px;cursor:pointer}
+body[data-lumina-layout=focus] [data-chat-flow]{background:color-mix(in srgb,var(--lumina-paper) 97%,transparent)!important}
+body[data-lumina-layout=focus] #lumina-scene{--lumina-scene-opacity:.15!important}
+body[data-lumina-layout=focus] [data-composer-card]{box-shadow:0 3px 16px #0001!important}
+body[data-lumina-layout=compact] #lumina-sidebar-mascot{--lumina-mascot-size:100px!important}
+body[data-lumina-layout=compact] #lumina-mascot-note,body[data-lumina-layout=compact] #lumina-wordmark-caption{display:none}
+body[data-lumina-layout=compact] [data-slot=sidebar] button{min-height:30px}
+body[data-lumina-layout=compact] #lumina-scene{--lumina-scene-opacity:.1!important}
+@keyframes lumina-data-flow{0%,100%{filter:hue-rotate(0);transform:translateY(1px)}50%{filter:hue-rotate(25deg);transform:translateY(-3px)}}
+@keyframes lumina-line{to{transform:scaleX(.7)}}
+@keyframes lumina-float{50%{transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){.lumina-scene-video{display:none!important}.lumina-monitor i,.lumina-hair-light,#lumina-chibi{animation:none!important}#lumina-scene{transition:none}}
+body[data-dsh-lumina-amber] [data-animated=false] *{animation:none!important}
+body[data-lumina-icons=true] [data-lumina-icon]{padding-left:42px!important}
+.lumina-scene-transition{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none;transition:opacity 1.2s ease;z-index:1}
+.lumina-scene-transition[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.lumina-scene-transition{transition:none}}
+/* Keep the scene visible during conversations; protect reading locally. */
+body[data-dsh-lumina-amber] #lumina-scene[data-during-chat=true]::after{background:linear-gradient(90deg,color-mix(in srgb,var(--lumina-paper) 55%,transparent),color-mix(in srgb,var(--lumina-paper) 18%,transparent) 65%,transparent)}
+#lumina-scene[data-during-chat=true] .lumina-atmosphere{opacity:.18}
+body[data-dsh-lumina-amber] [data-chat-flow]{background:color-mix(in srgb,var(--lumina-paper) 78%,transparent);background-clip:padding-box}
+body[data-dsh-lumina-amber] [data-chat-flow] :is(pre,[data-code-block]){background:color-mix(in srgb,var(--lumina-paper) 96%,transparent)!important}
+body[data-dsh-lumina-amber] [data-composer-card]{background:color-mix(in srgb,var(--lumina-paper) 94%,transparent)!important}

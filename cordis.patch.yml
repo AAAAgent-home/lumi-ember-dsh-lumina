@@ -1,0 +1,4 @@
+- insert:
+    - id: ui-skin-lumina-amber
+      name: '@local/dsh-client-ui-skin-lumina-amber'
+      disabled: false

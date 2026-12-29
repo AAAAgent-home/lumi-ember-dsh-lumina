@@ -1,0 +1,147 @@
+/* Refactoring UI §2.1, §3.6, §5.6, §7.2: reading hierarchy and scoped decoration. */
+body[data-lumina-icons=true] [data-lumina-icon]{padding-inline-start:42px!important;min-height:40px}
+body[data-lumina-icons=true] [data-lumina-icon]>svg{display:none!important}
+body[data-dsh-lumina-amber] #lumina-chibi{animation:none!important}
+body[data-dsh-lumina-amber] .lumina-mascot-stage #lumina-chibi{width:100%;height:100%;object-fit:contain}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot{flex-shrink:0}
+#lumina-wordmark-title{font-size:20px!important;letter-spacing:.01em!important}
+.lumina-scene-video{object-position:right center}
+.lumina-state-label{min-height:18px;font-size:12px}
+.lumina-monitors{inset:51% 4% 12%}
+.lumina-hair-light{inset:18% 22% 32%;opacity:0;background:linear-gradient(110deg,transparent 45%,#81d9ed25 49%,transparent 53%);mask-image:linear-gradient(90deg,transparent 8%,#000 20%,transparent 39% 66%,#000 78%,transparent 92%)}
+[data-compute=overclock] .lumina-hair-light{opacity:.4}
+.lumina-session-panel{box-shadow:none;margin:0;padding:16px;border:0}
+.lumina-session-panel label{font-size:13px;margin:12px 0;gap:6px}
+.lumina-session-panel select{min-height:36px}
+.lumina-state-preview{font-size:12px;min-height:32px;padding:6px 10px}
+.lumina-preview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:16px 0}
+.lumina-session-panel small{font-size:12px;line-height:1.6;margin-top:12px}
+.lumina-appearance-layer{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:16px}
+.lumina-appearance-layer[hidden]{display:none}
+.lumina-appearance-backdrop{position:absolute;inset:0;border:0;background:#0008}
+.lumina-appearance-dialog{position:relative;width:min(480px,100%);max-height:88vh;overflow:auto;background:var(--lumina-paper);border:1px solid var(--lumina-border);border-radius:16px;padding:12px;box-shadow:0 16px 48px #0003}
+.lumina-appearance-dialog>button{display:block;margin-left:auto}
+body[data-dsh-lumina-amber] :is(button,select):focus-visible{outline:2px solid var(--lumina-accent);outline-offset:3px}
+body[data-dsh-lumina-amber] [data-chat-flow]{background:color-mix(in srgb,var(--lumina-paper) 96%,transparent);line-height:1.75}
+body[data-dsh-lumina-amber] [data-composer-card]{background:color-mix(in srgb,var(--lumina-paper) 97%,transparent)!important}
+body[data-lumina-layout=compact] [data-lumina-icon]{min-height:32px!important}
+@media(max-width:760px){.lumina-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#lumina-sidebar-mascot{--lumina-mascot-size:120px!important}}
+@media(prefers-reduced-motion:reduce){.lumina-appearance-layer *{animation:none!important;transition:none!important}}
+/* §7.2: a readable local input card, never a full-width slab over the scene. */
+body[data-dsh-lumina-amber][data-lumina-panels=true] [data-composer-seat]{background:transparent!important;border-color:transparent!important;box-shadow:none!important;border-radius:0!important}
+body[data-dsh-lumina-amber] #lumina-scene{background:var(--lumina-paper);filter:none!important}
+#lumina-scene[data-tone=day] :is(.lumina-scene-video,#lumina-scene-image,.lumina-scene-transition){filter:brightness(1.08) saturate(.78)}
+#lumina-scene[data-tone=dusk] :is(.lumina-scene-video,#lumina-scene-image,.lumina-scene-transition){filter:sepia(.12) saturate(.86)}
+#lumina-scene[data-tone=night] :is(.lumina-scene-video,#lumina-scene-image,.lumina-scene-transition){filter:brightness(.78) saturate(.7)}
+body[data-dsh-lumina-amber] .lumina-hair-light{display:none}
+@media(min-width:1180px){body[data-lumina-layout=immersive] [class*=composerStack][class*=composerHero]{align-self:flex-start!important;margin-inline-start:clamp(24px,4vw,64px)!important;width:min(680px,calc(100% - 96px))!important;max-width:680px}}
+body[data-lumina-sidebar-collapsed=true] :is(#lumina-sidebar-mascot,#lumina-archive-slot){display:none!important}
+body[data-dsh-lumina-amber] #lumina-amber-brand{right:112px;max-width:calc(100vw - 144px)}
+@media(max-width:600px){body[data-dsh-lumina-amber] :is(#lumina-amber-brand,#lumina-circuit-frame){display:none!important}}
+body[data-dsh-lumina-amber]{--dsw-alias-label-tertiary:var(--lumina-muted);--dsw-alias-label-caption:var(--lumina-muted)}
+body[data-dsh-lumina-amber] [role=dialog] nav button[aria-current=true]{background:var(--lumina-tint)!important;color:var(--lumina-ink)!important;box-shadow:inset 3px 0 var(--lumina-accent)}
+/* The entry belongs to the collapsed rail, not to an overlay: it must not cover the session title. */
+.lumina-compact-appearance-trigger{display:none;align-items:center;gap:8px;margin:0 12px 12px;padding:6px 12px;background:var(--lumina-tint);color:var(--lumina-accent);border:1px solid var(--lumina-border);border-radius:14px;font:inherit;font-size:11px;cursor:pointer}
+body[data-lumina-sidebar-collapsed=true] .lumina-compact-appearance-trigger{display:flex}
+/* In the narrow rail the entry must stay a member the user can see and reach:
+   the rail clips past its own content, so keep it in the leading group rather than
+   pushing it to the end of a full-height column. */
+/* Take the rail's own width instead of a fixed box, so the entry stays inside the
+    rail and lines up with its icons. */
+/* Centering in the rail's flex column pushed the box left of the content edge
+   (UIA reported it outside #root); start it at the rail edge instead. */
+.lumina-compact-appearance-trigger.is-icon-only{order:-1;align-self:flex-start;justify-content:center;box-sizing:border-box;width:16px;height:16px;padding:0;margin:0 0 8px}
+.lumina-compact-appearance-trigger.is-icon-only .lumina-manager-icon{display:block;width:16px;height:16px;flex:none}
+.lumina-compact-appearance-trigger.is-icon-only .lumina-compact-appearance-label{display:none}
+body[data-lumina-sidebar-collapsed=true] .lumina-compact-appearance-trigger.is-fallback{position:fixed;left:12px;top:12px;z-index:40}
+body[data-dsh-lumina-amber] .lumina-hair-light{display:block;inset:0;background:none;mask-image:none;mix-blend-mode:screen;border-radius:0;opacity:0;animation:none!important;pointer-events:none}
+body[data-dsh-lumina-amber] [data-compute=overclock] .lumina-hair-light{opacity:.4}
+[data-animated=true][data-compute=overclock] .lumina-hair-light path{stroke-dasharray:14 86;animation:lumina-internal-packet 6s linear infinite}
+@keyframes lumina-internal-packet{to{stroke-dashoffset:-100}}
+@media(prefers-reduced-motion:reduce){.lumina-hair-light path{animation:none!important}}
+/* Reading surfaces take precedence over the optional full-height portrait. */
+/* Glass hierarchy: preserve glyph opacity; only the surface reveals the scene. */
+body[data-dsh-lumina-amber]{color-scheme:light;--lumina-reading-alpha:78%;--lumina-input-alpha:70%}
+body[data-dsh-lumina-amber][data-lumina-theme=dark],
+body[data-dsh-lumina-amber][data-lumina-theme=auto][data-ds-dark-theme]{color-scheme:dark}
+body[data-dsh-lumina-amber] [data-chat-flow]{background:color-mix(in srgb,var(--lumina-paper) var(--lumina-reading-alpha),transparent)!important;--dsw-alias-label-secondary:color-mix(in srgb,var(--lumina-ink) 35%,var(--lumina-muted));--dsw-alias-label-tertiary:var(--dsw-alias-label-secondary)}
+body[data-dsh-lumina-amber] [data-composer-card]{background:color-mix(in srgb,var(--lumina-paper) var(--lumina-input-alpha),transparent)!important;backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--lumina-border) 55%,transparent);box-shadow:0 8px 32px #00000014;--dsw-alias-label-secondary:color-mix(in srgb,var(--lumina-ink) 80%,var(--lumina-muted));--dsw-alias-label-tertiary:var(--dsw-alias-label-secondary);--dsw-alias-label-caption:var(--dsw-alias-label-secondary)}
+body[data-dsh-lumina-amber] [data-slot="conversation.header"]>header{background:linear-gradient(90deg,color-mix(in srgb,var(--lumina-paper) 78%,transparent),color-mix(in srgb,var(--lumina-paper) 44%,transparent))!important;backdrop-filter:blur(12px);border-bottom-color:color-mix(in srgb,var(--lumina-border) 25%,transparent);box-shadow:0 12px 24px color-mix(in srgb,var(--lumina-paper) 12%,transparent)}
+body[data-dsh-lumina-amber] [data-slot="conversation.header"]>header::after{content:'';position:absolute;left:0;right:0;bottom:-16px;height:16px;pointer-events:none;background:linear-gradient(color-mix(in srgb,var(--lumina-paper) 12%,transparent),transparent)}
+body[data-dsh-lumina-amber] :is([data-composer-card],[data-slot="conversation.header"]>header){transition:background-color .25s ease,border-color .25s ease,box-shadow .25s ease}
+body[data-lumina-layout=focus]{--lumina-reading-alpha:94%;--lumina-input-alpha:90%}
+@media(prefers-reduced-motion:reduce){body[data-dsh-lumina-amber] :is([data-composer-card],[data-slot="conversation.header"]>header){transition:none}}
+body[data-dsh-lumina-amber]:not(:has([class*=composerHero])) #lumina-amber-art,
+body[data-dsh-lumina-amber]:has([data-chat-flow],[role=dialog]) #lumina-amber-art{display:none!important}
+/* The host settings use a fixed desktop navigation column; stack it on phones. */
+@media(max-width:600px){
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav){flex-direction:column!important;min-width:0!important}
+ body[data-dsh-lumina-amber] [role=dialog]>nav{width:100%!important;min-width:0!important;max-width:none!important;flex:0 0 auto!important;max-height:160px;overflow:auto;border-right:0!important;border-bottom:1px solid var(--lumina-border);padding:12px!important}
+ body[data-dsh-lumina-amber] [role=dialog]>nav [class$=_navTitle]{display:none}
+ body[data-dsh-lumina-amber] [role=dialog]>nav [class$=_navList]{display:flex!important;flex-wrap:wrap;gap:4px}
+ body[data-dsh-lumina-amber] [role=dialog]>nav button{width:auto!important;min-height:36px;white-space:normal}
+ body[data-dsh-lumina-amber] [role=dialog]>nav+div{width:100%!important;min-width:0!important;flex:1 1 auto!important;overflow:hidden}
+ body[data-dsh-lumina-amber] [role=dialog] [class$=_options]{min-width:0!important;overflow-x:hidden;overflow-wrap:anywhere;padding:12px!important}
+ body[data-dsh-lumina-amber] [role=dialog] :is(select,input){max-width:100%;min-width:0}
+}
+/* §5.6: a maximised right panel is a working surface. Body-level decoration resolves below
+   content (see base-skin.css z-index), so nothing draws across the panel; the fullscreen state
+   also gives up the border and the wordmark, because a panel that hangs over the reading column
+   would otherwise show only half a frame plus two diamonds on its header row. */
+body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) :is(#lumina-circuit-frame,#lumina-amber-brand){display:none}
+body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) [data-chat-flow]{--lumina-reading-alpha:92%}
+/* A maximised right panel is the working surface, so it covers what is under it:
+   the frame takes an opaque ground (the frame is inside #root, so the fill lands under
+   its own content), the skin's decoration gives up in that state, and the panel layer is
+   painted only while the right column is actually open — the host is a viewport-sized,
+   pointer-inert layer above #root, so a remembered fullscreen state with the column closed
+   would otherwise fill the window with a panel that is not there. Its surfaces are always
+   resolved through tokens, which is what makes the cards solid against the chat.
+   On Windows the shell gives the right column no fill at all (that rule is darwin-only),
+   which is why the skin has to supply the ground. */
+body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) [data-rightbar-fullscreen]{background:var(--lumina-paper)}
+body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) :is(#lumina-scene,#lumina-amber-art,.lumina-atmosphere){display:none}
+body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) :is([data-dsh-panel-host],[data-dsh-better-sidebar]){--dsw-alias-bg-layer-1:var(--lumina-paper);--dsw-alias-bg-layer-2:color-mix(in srgb,var(--lumina-tint) 94%,var(--lumina-paper));--dsw-alias-bg-base:var(--lumina-paper)}
+/* The ground goes on the panel box itself and on the right column, both stable hooks
+   ([data-dsh-panel], [data-rightbar-col]) — they sit behind their own content, so the fill
+   covers the chat the maximised panel hangs over without covering the panel. Painting
+   [data-dsh-panel-host] is the wrong target: that layer is viewport-sized and above the
+   content, so it blanked the window. Guarded by the column being open, so a remembered
+   fullscreen state cannot paint an empty layer. */
+body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]):not(:has([data-rightbar-collapsed])) :is([data-rightbar-col],[data-dsh-panel]){background:var(--lumina-paper)}
+/* The panel's inner grid container is hashed and unaddressable, so the skin cannot put a
+   fill under its cards. What it can do is make the chat give way under the maximised panel:
+   solid ground, then its own content dimmed and blurred, so the panel clearly owns the space.
+   Same giving-way pattern as the header. */
+body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) [data-chat-flow]{background:var(--lumina-paper)!important;filter:blur(1.5px);opacity:.35}
+
+/* Global controls belong to the native Settings surface, not to a floating page overlay. */
+.lumina-settings-section{width:100%;max-width:760px;color:var(--dsw-alias-label-primary);display:flex;flex-direction:column}
+.lumina-settings-section-header{padding:4px 0 14px}
+.lumina-settings-section-header h2{margin:0;color:var(--dsw-alias-label-primary);font-size:16px;font-weight:500;line-height:24px}
+.lumina-settings-section-header p{max-width:34em;margin:4px 0 0;color:var(--dsw-alias-label-tertiary);font-size:13px;line-height:20px;text-wrap:pretty}
+.lumina-settings-row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:16px 0;border-top:.5px solid var(--dsw-alias-border-l2)}
+.lumina-settings-row-copy{min-width:0;display:flex;flex-direction:column;gap:2px}
+.lumina-settings-row-copy strong{font-size:14px;font-weight:500;line-height:22px}
+.lumina-settings-row-copy span{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
+.lumina-settings-switch,.lumina-settings-open{box-sizing:border-box;border:0;font:inherit;cursor:pointer;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-module-platform);border-radius:var(--dsw-radius-md);min-height:36px}
+.lumina-settings-switch{display:inline-flex;align-items:center;gap:10px;padding:0 14px;white-space:nowrap}
+.lumina-settings-switch-track{position:relative;width:32px;height:18px;flex:none;border-radius:999px;background:var(--dsw-alias-border-l3);transition:background-color .16s ease}
+.lumina-settings-switch-track i{position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--dsw-alias-label-primary);transition:transform .16s ease,background-color .16s ease}
+.lumina-settings-switch[aria-checked=true] .lumina-settings-switch-track{background:var(--dsw-alias-state-business-primary)}
+.lumina-settings-switch[aria-checked=true] .lumina-settings-switch-track i{transform:translateX(14px);background:var(--dsw-alias-bg-layer-2)}
+.lumina-settings-open{padding:0 14px;white-space:nowrap}
+@media(hover:hover){.lumina-settings-switch:hover,.lumina-settings-open:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.lumina-settings-switch:active,.lumina-settings-open:active{background:var(--dsw-alias-interactive-bg-active)}
+.lumina-settings-switch:focus-visible,.lumina-settings-open:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
+@media(max-width:600px){.lumina-settings-row{align-items:flex-start;gap:12px;flex-wrap:wrap}.lumina-settings-row-copy{flex:1 1 220px}.lumina-settings-switch,.lumina-settings-open{flex:none}}
+@media(prefers-reduced-motion:reduce){.lumina-settings-switch-track,.lumina-settings-switch-track i{transition:none}}
+
+/* Reading modes. Only the surface changes: ink, code blocks and message cards
+   keep their own protection, so a lighter veil never means lighter text.
+   The column is the frame track, so its width is not known here — the gradient
+   runs top to bottom, which holds at any track width. */
+body[data-dsh-lumina-amber][data-lumina-reading=solid] [data-chat-flow]{background:color-mix(in srgb,var(--lumina-paper) 96%,transparent)!important}
+body[data-dsh-lumina-amber][data-lumina-reading=gradient] [data-chat-flow]{background:linear-gradient(180deg,color-mix(in srgb,var(--lumina-paper) calc(var(--lumina-reading-alpha) + 16%),transparent),color-mix(in srgb,var(--lumina-paper) var(--lumina-reading-alpha),transparent) 46%,color-mix(in srgb,var(--lumina-paper) calc(var(--lumina-reading-alpha) - 22%),transparent))!important}
+body[data-dsh-lumina-amber][data-lumina-reading=open] [data-chat-flow]{background:linear-gradient(180deg,color-mix(in srgb,var(--lumina-paper) 54%,transparent),color-mix(in srgb,var(--lumina-paper) 26%,transparent))!important;backdrop-filter:blur(8px)}
+

@@ -1,0 +1,336 @@
+{
+  "version": "0.6.0",
+  "bootVersion": "0.2.0",
+  "releaseReady": true,
+  "recordedAt": "2026-11-05T01:33:13.226123+08:00",
+  "generated": true,
+  "automaticChecks": {
+    "node": [
+      {
+        "file": "test-state.mjs",
+        "passed": true,
+        "output": "{\n  \"passed\": true,\n  \"checks\": [\n    \"clock boundaries\",\n    \"fatigue independent of scene progression\",\n    \"fatigued overclock and unknown effort\",\n    \"manual scene priority and exact thresholds\",\n    \"foreground, session switch, suspend, missing identity\",\n    \"rest resets fatigue only and restart clears clock\",\n    \"8-second minimum plus 3-second exit, cancellation\",\n    \"tool gaps merge, quick model changes held, sessions reset\",\n    \"all nine state combinations preview independently\"\n  ]\n}"
+      },
+      {
+        "file": "test-signals.mjs",
+        "passed": true,
+        "output": "SIGNAL_ADAPTER_SUBSCRIPTIONS_AND_FALLBACK=PASS"
+      },
+      {
+        "file": "test-boot.mjs",
+        "passed": true,
+        "output": "BOOT_PROCESS_LIFECYCLE_ROUTES_AND_RANGE=PASS"
+      },
+      {
+        "file": "test-skin.mjs",
+        "passed": true,
+        "output": "SKIN_CONTROLS_CLEANUP_AND_ASSET_BOUNDARY=PASS\nARCHIVED_SESSION_DELETE_GUARDS=PASS"
+      }
+    ],
+    "preview": {
+      "passed": true,
+      "checks": [
+        "background muted and decoded",
+        "host adapter reads model projection",
+        "mascot decoded",
+        "outfit switches scene",
+        "outfit switches mascot",
+        "outfit switches portrait",
+        "session override isolation and restoration",
+        "fatigued overclock retains tired mood",
+        "scene deferred during generation",
+        "background hidden in conversation by default",
+        "conversation background opt-in",
+        "3 second exit and deferred scene commit",
+        "state preview 充沛 · 空闲",
+        "state preview 充沛 · 运算",
+        "state preview 充沛 · 超频",
+        "state preview 平常 · 空闲",
+        "state preview 平常 · 运算",
+        "state preview 平常 · 超频",
+        "state preview 疲惫 · 空闲",
+        "state preview 疲惫 · 运算",
+        "state preview 疲惫 · 超频",
+        "restore inheritance",
+        "animation off pauses video",
+        "animation off selects static mascot",
+        "reduced motion static mascot",
+        "light focus rendered",
+        "narrow window no overflow",
+        "video range 206",
+        "invalid range 416",
+        "intro follows field outfit",
+        "intro skip releases overlay",
+        "Remotion edition decoded",
+        "long dialogue and code stay inside narrow viewport",
+        "missing sprite failure does not create request storm",
+        "protocol deactivation removes decoration",
+        "protocol reactivation mounts once",
+        "skin disposal removes media",
+        "skin disposal removes settings",
+        "intro independent when skin disabled",
+        "independent intro automatically ends",
+        "intro complete cleanup"
+      ]
+    },
+    "realDsh": {
+      "passed": true,
+      "checks": [
+        "real DSH mounts exactly one mascot",
+        "real host session subscription",
+        "real input seat transparent",
+        "real global outfit field",
+        "real per-session outfit override",
+        "real state preview 充沛 空闲",
+        "real state preview 充沛 运算",
+        "real state preview 充沛 超频",
+        "real state preview 平常 空闲",
+        "real state preview 平常 运算",
+        "real state preview 平常 超频",
+        "real state preview 疲惫 空闲",
+        "real state preview 疲惫 运算",
+        "real state preview 疲惫 超频",
+        "real Remotion edition background",
+        "real no overflow 1440",
+        "wide sidebar mascot visible 1440",
+        "input stays inside viewport 1440",
+        "no spontaneous control drift 1440",
+        "real no overflow 1280",
+        "wide sidebar mascot visible 1280",
+        "input stays inside viewport 1280",
+        "no spontaneous control drift 1280",
+        "real no overflow 960",
+        "collapsed sidebar uses compact entry 960",
+        "input stays inside viewport 960",
+        "no spontaneous control drift 960",
+        "real no overflow 720",
+        "collapsed sidebar uses compact entry 720",
+        "input stays inside viewport 720",
+        "no spontaneous control drift 720",
+        "real no overflow 390",
+        "collapsed sidebar uses compact entry 390",
+        "input stays inside viewport 390",
+        "no spontaneous control drift 390",
+        "three real layout modes switch",
+        "real Remotion intro",
+        "real intro skip cleanup",
+        "switching to whale removes Lumina",
+        "whale switch cleans settings layer",
+        "switching back mounts one Lumina"
+      ],
+      "measurements": [
+        {
+          "width": 1440,
+          "height": 1000,
+          "input": {
+            "x": 353.59375,
+            "y": 493.5,
+            "width": 648,
+            "height": 114
+          },
+          "maxDrift": 0
+        },
+        {
+          "width": 1280,
+          "height": 800,
+          "input": {
+            "x": 347.1875,
+            "y": 393.5,
+            "width": 648,
+            "height": 114
+          },
+          "maxDrift": 0
+        },
+        {
+          "width": 960,
+          "height": 800,
+          "input": {
+            "x": 148.5,
+            "y": 393.5,
+            "width": 712,
+            "height": 114
+          },
+          "maxDrift": 0
+        },
+        {
+          "width": 720,
+          "height": 900,
+          "input": {
+            "x": 72,
+            "y": 443.5,
+            "width": 625,
+            "height": 114
+          },
+          "maxDrift": 0
+        },
+        {
+          "width": 390,
+          "height": 844,
+          "input": {
+            "x": 72,
+            "y": 415.5,
+            "width": 295,
+            "height": 114
+          },
+          "maxDrift": 0
+        }
+      ],
+      "frameTiming": {
+        "samples": 120,
+        "p50": 8.300000000745058,
+        "p95": 8.799999997019768,
+        "max": 8.900000002235174
+      },
+      "limitations": [
+        "No provider credentials were configured in the isolated real host; real generation/model change events are not claimed.",
+        "Frame-content review and continuous decode do not replace human picture acceptance."
+      ]
+    },
+    "mediaPlayback": {
+      "passed": true,
+      "results": [
+        {
+          "key": "everyday-observatory",
+          "width": 960,
+          "height": 544,
+          "duration": 6.583333,
+          "ended": false,
+          "totalVideoFrames": 336,
+          "droppedVideoFrames": 0,
+          "loopsObserved": 2
+        },
+        {
+          "key": "everyday-wide",
+          "width": 960,
+          "height": 544,
+          "duration": 6.583333,
+          "ended": false,
+          "totalVideoFrames": 336,
+          "droppedVideoFrames": 0,
+          "loopsObserved": 2
+        },
+        {
+          "key": "field-observatory",
+          "width": 960,
+          "height": 544,
+          "duration": 6.583333,
+          "ended": false,
+          "totalVideoFrames": 336,
+          "droppedVideoFrames": 0,
+          "loopsObserved": 2
+        },
+        {
+          "key": "field-wide",
+          "width": 960,
+          "height": 544,
+          "duration": 6.583333,
+          "ended": false,
+          "totalVideoFrames": 336,
+          "droppedVideoFrames": 0,
+          "loopsObserved": 2
+        },
+        {
+          "key": "shared-circuit",
+          "width": 960,
+          "height": 544,
+          "duration": 6.583333,
+          "ended": false,
+          "totalVideoFrames": 336,
+          "droppedVideoFrames": 0,
+          "loopsObserved": 2
+        },
+        {
+          "key": "everyday-awakening",
+          "width": 960,
+          "height": 544,
+          "duration": 5.166667,
+          "ended": true,
+          "totalVideoFrames": 124,
+          "droppedVideoFrames": 0,
+          "loopsObserved": 0
+        },
+        {
+          "key": "field-awakening",
+          "width": 960,
+          "height": 544,
+          "duration": 5.166667,
+          "ended": true,
+          "totalVideoFrames": 124,
+          "droppedVideoFrames": 0,
+          "loopsObserved": 0
+        },
+        {
+          "key": "shared-circuit-remotion",
+          "width": 960,
+          "height": 544,
+          "duration": 8,
+          "ended": false,
+          "totalVideoFrames": 408,
+          "droppedVideoFrames": 0,
+          "loopsObserved": 2
+        },
+        {
+          "key": "everyday-awakening-remotion",
+          "width": 960,
+          "height": 544,
+          "duration": 5,
+          "ended": true,
+          "totalVideoFrames": 120,
+          "droppedVideoFrames": 0,
+          "loopsObserved": 0
+        },
+        {
+          "key": "field-awakening-remotion",
+          "width": 960,
+          "height": 544,
+          "duration": 5,
+          "ended": true,
+          "totalVideoFrames": 120,
+          "droppedVideoFrames": 0,
+          "loopsObserved": 0
+        }
+      ],
+      "humanContinuousReview": false
+    },
+    "formalGeneration": {
+      "passed": true,
+      "source": "production/generation-smoke-results.json"
+    },
+    "formalCancellation": {
+      "passed": true,
+      "source": "production/generation-cancel-results.json"
+    }
+  },
+  "visualReview": {
+    "agentFrameContentReview": true,
+    "r1RejectedAndExcluded": true,
+    "r2NoExternalHeadOrBodyLoopsInInspectedFrames": true,
+    "alphaCheckedOnLightAndDark": true,
+    "realHostScreenshotsInspected": true,
+    "humanContinuousReview": false,
+    "userAdopted": false
+  },
+  "deployment": {
+    "isolatedRealDshTested": true,
+    "formalDesktopModified": true,
+    "originalDesktopTarget": "../lumina-amber",
+    "formalDesktopVersion": "0.6.0",
+    "rollbackReceipt": "C:/Users/Lumi-Ember/.dsh/cache/lumina-skin-backups/20261105-012004-7f302e24/receipt.json"
+  },
+  "limitations": [
+    "真实验证实例未配置模型凭据；真实生成、取消和快速换模型信号不冒充已测，已用模拟宿主与纯状态测试覆盖。",
+    "逐段连续解码和抽帧审视不等于人工连续观感验收；用户采纳待定。",
+    "对话与长代码阅读使用独立预览夹具，不写入真实用户消息。"
+  ],
+  "usability": {
+    "report": "USABILITY_RESULTS.json",
+    "testedScopePassed": true,
+    "wholeSoftwareCertified": false
+  },
+  "glassRefinement": {
+    "report": "GLASS_RESULTS.json",
+    "passed": true,
+    "checks": 19,
+    "currentWindowRefreshRequired": true
+  }
+}
