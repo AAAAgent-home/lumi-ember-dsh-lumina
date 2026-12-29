@@ -26,6 +26,12 @@ const rows = [
  [19,0,'关联子代理 · 主任务','关联删除核验','含子代理。'],
  [20,0,'关联子代理 · 子任务','关联删除核验','子代理。',{origin:'subagent',parent:19}],
 ];
+const many=Number(process.env.LUMINA_LAB_ROWS||0);
+if(!Number.isSafeInteger(many)||many<0||many>500)throw Error('Invalid isolated performance sample');
+for(let i=0;i<many;i++){
+ const key=String(i+1).padStart(3,'0');
+ rows.push([100+i,i%3,'滑动样本 '+key,'卷宗检索 '+key,'离线核查记录 '+key+'。']);
+}
 function buildEvents(title,q,a,extra,attachment,now) {
  const events=[];
  function append(type,data,surface=false){events.push({seq:events.length,time:now+events.length,type,data,...(surface?{surfaceOp:'append'}:{})});}
@@ -86,7 +92,7 @@ async function seed(ctx,root){
  const image=await ctx.get('attachments').saveImage({data:await readFile(join(root,'sample.png')),mediaType:'image/png',name:'sample.png'});
  const results=[];
  for(const [n,i,title,q,a,extra={}] of rows){
-   const id=sid(n),ws=w.get(projects[i].id),now=Date.now()-3600000+n*60000;
+   const id=sid(n),ws=w.get(projects[i].id),now=Date.now()-3600000+(n>=100?-n:n)*60000;
    if(!await p.stat(id)){
      const header={version:4,id,createdAt:now,cwd:projects[i].path,isSeeded:false,agentPreset:'standard',...(extra.parent?{parentSession:sid(extra.parent)}:{}),...(extra.origin?{origin:extra.origin}:{}),...(extra.origin==='subagent'?{delegationDepth:1}:{})};
      const h=await p.create(header);

@@ -21,7 +21,7 @@ body[data-dsh-lumina-amber] #lumina-sidebar-mascot{flex-shrink:0}
 .lumina-appearance-backdrop{position:absolute;inset:0;border:0;background:#0008}
 .lumina-appearance-dialog{position:relative;width:min(480px,100%);max-height:88vh;overflow:auto;background:var(--lumina-paper);border:1px solid var(--lumina-border);border-radius:16px;padding:12px;box-shadow:0 16px 48px #0003}
 .lumina-appearance-dialog>button{display:block;margin-left:auto}
-body[data-dsh-lumina-amber] :is(button,select):focus-visible{outline:2px solid var(--lumina-accent);outline-offset:3px}
+body[data-dsh-lumina-amber] :is(#lumina-settings,#lumina-sidebar-mascot,.lm-settings,.lm-manager,.lm-dialog) :is(button,select):focus-visible{outline:2px solid var(--lumina-accent);outline-offset:3px}
 body[data-dsh-lumina-amber] [data-chat-flow]{background:color-mix(in srgb,var(--lumina-paper) 96%,transparent);line-height:1.75}
 body[data-dsh-lumina-amber] [data-composer-card]{background:color-mix(in srgb,var(--lumina-paper) 97%,transparent)!important}
 body[data-lumina-layout=compact] [data-lumina-icon]{min-height:32px!important}
@@ -39,7 +39,7 @@ body[data-lumina-sidebar-collapsed=true] :is(#lumina-sidebar-mascot,#lumina-arch
 body[data-dsh-lumina-amber] #lumina-amber-brand{right:112px;max-width:calc(100vw - 144px)}
 @media(max-width:600px){body[data-dsh-lumina-amber] :is(#lumina-amber-brand,#lumina-circuit-frame){display:none!important}}
 body[data-dsh-lumina-amber]{--dsw-alias-label-tertiary:var(--lumina-muted);--dsw-alias-label-caption:var(--lumina-muted)}
-body[data-dsh-lumina-amber] [role=dialog] nav button[aria-current=true]{background:var(--lumina-tint)!important;color:var(--lumina-ink)!important;box-shadow:inset 3px 0 var(--lumina-accent)}
+body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList]) nav button[aria-current=true]{background:var(--lumina-tint)!important;color:var(--lumina-ink)!important;box-shadow:inset 3px 0 var(--lumina-accent)}
 /* The entry belongs to the collapsed rail, not to an overlay: it must not cover the session title. */
 .lumina-compact-appearance-trigger{display:none;align-items:center;gap:8px;margin:0 12px 12px;padding:6px 12px;background:var(--lumina-tint);color:var(--lumina-accent);border:1px solid var(--lumina-border);border-radius:14px;font:inherit;font-size:11px;cursor:pointer}
 body[data-lumina-sidebar-collapsed=true] .lumina-compact-appearance-trigger{display:flex}
@@ -75,14 +75,14 @@ body[data-dsh-lumina-amber]:not(:has([class*=composerHero])) #lumina-amber-art,
 body[data-dsh-lumina-amber]:has([data-chat-flow],[role=dialog]) #lumina-amber-art{display:none!important}
 /* The host settings use a fixed desktop navigation column; stack it on phones. */
 @media(max-width:600px){
- body[data-dsh-lumina-amber] [role=dialog]:has(>nav){flex-direction:column!important;min-width:0!important}
- body[data-dsh-lumina-amber] [role=dialog]>nav{width:100%!important;min-width:0!important;max-width:none!important;flex:0 0 auto!important;max-height:160px;overflow:auto;border-right:0!important;border-bottom:1px solid var(--lumina-border);padding:12px!important}
- body[data-dsh-lumina-amber] [role=dialog]>nav [class$=_navTitle]{display:none}
- body[data-dsh-lumina-amber] [role=dialog]>nav [class$=_navList]{display:flex!important;flex-wrap:wrap;gap:4px}
- body[data-dsh-lumina-amber] [role=dialog]>nav button{width:auto!important;min-height:36px;white-space:normal}
- body[data-dsh-lumina-amber] [role=dialog]>nav+div{width:100%!important;min-width:0!important;flex:1 1 auto!important;overflow:hidden}
- body[data-dsh-lumina-amber] [role=dialog] [class$=_options]{min-width:0!important;overflow-x:hidden;overflow-wrap:anywhere;padding:12px!important}
- body[data-dsh-lumina-amber] [role=dialog] :is(select,input){max-width:100%;min-width:0}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList]):has(>nav){flex-direction:column!important;min-width:0!important}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList])>nav{width:100%!important;min-width:0!important;max-width:none!important;flex:0 0 auto!important;max-height:160px;overflow:auto;border-right:0!important;border-bottom:1px solid var(--lumina-border);padding:12px!important}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList])>nav [class$=_navTitle]{display:none}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList])>nav [class$=_navList]{display:flex!important;flex-wrap:wrap;gap:4px}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList])>nav button{width:auto!important;min-height:36px;white-space:normal}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList])>nav+div{width:100%!important;min-width:0!important;flex:1 1 auto!important;overflow:hidden}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList]) [class$=_options]{min-width:0!important;overflow-x:hidden;overflow-wrap:anywhere;padding:12px!important}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList]) :is(select,input){max-width:100%;min-width:0}
 }
 /* §5.6: a maximised right panel is a working surface. Body-level decoration resolves below
    content (see base-skin.css z-index), so nothing draws across the panel; the fullscreen state
@@ -101,7 +101,16 @@ body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) [data-chat-flow]{--l
    which is why the skin has to supply the ground. */
 body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) [data-rightbar-fullscreen]{background:var(--lumina-paper)}
 body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) :is(#lumina-scene,#lumina-amber-art,.lumina-atmosphere){display:none}
-body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) :is([data-dsh-panel-host],[data-dsh-better-sidebar]){--dsw-alias-bg-layer-1:var(--lumina-paper);--dsw-alias-bg-layer-2:color-mix(in srgb,var(--lumina-tint) 94%,var(--lumina-paper));--dsw-alias-bg-base:var(--lumina-paper)}
+body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) [data-dsh-panel-host]{--dsw-alias-bg-layer-1:var(--lumina-paper);--dsw-alias-bg-layer-2:color-mix(in srgb,var(--lumina-tint) 94%,var(--lumina-paper));--dsw-alias-bg-base:var(--lumina-paper)}
+/* Native docked and floating tools require a solid reading surface even in
+   split mode. Keep the full-viewport host and collapsed rail transparent. */
+body[data-dsh-lumina-amber] [data-sidebar-right-panel] :is([data-dockkit-pane],[data-dockkit-content]),
+body[data-dsh-lumina-amber] [data-sidebar-right-panel][data-sidebar-right-open] div[data-sidebar-right-tab]{
+  --dsw-alias-bg-base:var(--lumina-paper);
+  --dsw-alias-bg-layer-1:var(--lumina-paper);
+  --dsw-alias-bg-layer-2:color-mix(in srgb,var(--lumina-ink) 5%,var(--lumina-paper));
+  background-color:var(--lumina-paper);
+}
 /* The ground goes on the panel box itself and on the right column, both stable hooks
    ([data-dsh-panel], [data-rightbar-col]) — they sit behind their own content, so the fill
    covers the chat the maximised panel hangs over without covering the panel. Painting

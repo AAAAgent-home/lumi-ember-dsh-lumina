@@ -1,0 +1,40 @@
+/* The transparent display and its 512px source sprite share the same object-fit box. */
+[data-lm-holo="on"]{position:relative;isolation:isolate}
+[data-lm-holo="on"]>:is(.lumina-monitors,.lumina-hair-light){display:none!important}
+[data-lm-holo="on"]>#lumina-chibi{animation:none!important;transform:none!important;object-fit:contain}
+[data-lm-holo="on"]>.lm-holo{
+ position:absolute;inset:0;width:100%;height:100%;display:block;z-index:4;overflow:visible;
+ pointer-events:none;user-select:none;--lh-pace:7.1s;--lh-pace2:5s;--lh-muted:.81;--lh-bright:.95;
+}
+.lm-holo[data-compute=working]{--lh-pace:4.9s;--lh-pace2:3.5s;--lh-muted:.91;--lh-bright:1}
+.lm-holo[data-compute=overclock]{--lh-pace:3.7s;--lh-pace2:2.6s;--lh-muted:.96;--lh-bright:1}
+.lm-holo[data-compute=working] .lm-holo-glass{fill:#155666;fill-opacity:.38}
+.lm-holo[data-compute=overclock] .lm-holo-glass{stroke:#ffd994;fill:#654332;fill-opacity:.41}
+.lm-holo .lm-holo-panel{opacity:var(--lh-bright)}
+.lm-holo .lm-holo-orbit,.lm-holo .lm-holo-wave,.lm-holo .lm-holo-bars{transform-box:fill-box;transform-origin:center}
+.lm-holo .lm-holo-orbit{transform-box:view-box;transform-origin:0 0}
+.lm-holo .lm-holo-bars{transform-origin:50% 100%}
+@media(prefers-reduced-motion:no-preference){
+ .lm-holo[data-motion=on] .lm-holo-panel{animation:lh-hover var(--lh-pace) ease-in-out infinite}
+ .lm-holo[data-motion=on] [data-holo-panel=phase]{animation-delay:-1.3s}
+ .lm-holo[data-motion=on] [data-holo-panel=cell]{animation-delay:-2.5s}
+ .lm-holo[data-motion=on] [data-holo-panel=cadence]{animation-delay:-.9s}
+ .lm-holo[data-motion=on] .lm-holo-glint{animation:lh-glint var(--lh-pace2) ease-in-out infinite alternate}
+ .lm-holo[data-motion=on] .lm-holo-orbit{animation:lh-orbit calc(2 * var(--lh-pace)) linear infinite}
+ .lm-holo[data-motion=on] .lm-holo-comet{animation:lh-comet var(--lh-pace) ease-in-out infinite alternate}
+ .lm-holo[data-motion=on] .lm-holo-wave{animation:lh-wave calc(.58 * var(--lh-pace2)) ease-in-out infinite alternate}
+ .lm-holo[data-motion=on] .lm-holo-bars{animation:lh-bars calc(.47 * var(--lh-pace2)) ease-in-out infinite alternate}
+ .lm-holo[data-motion=on] .lm-holo-cursor{animation:lh-cursor var(--lh-pace) linear infinite}
+}
+:root:is([data-lm-motion=off],[data-lm-motion=reduced]) .lm-holo *{animation:none!important}
+body[data-lumina-sidebar-collapsed=true] .lm-holo *{animation-play-state:paused!important}
+@keyframes lh-hover{
+ 0%,100%{transform:translateY(.8px);opacity:var(--lh-muted)}
+ 50%{transform:translateY(-1.8px);opacity:var(--lh-bright)}
+}
+@keyframes lh-glint{0%,57%{opacity:.71}79%,100%{opacity:1}}
+@keyframes lh-wave{0%{transform:scaleY(.66)}36%{transform:scaleY(.95)}79%{transform:scaleY(.75)}100%{transform:scaleY(1.07)}}
+@keyframes lh-bars{0%{transform:scaleY(.53)}34%{transform:scaleY(1)}68%{transform:scaleY(.78)}100%{transform:scaleY(.9)}}
+@keyframes lh-orbit{to{transform:rotate(360deg)}}
+@keyframes lh-comet{0%,12%{transform:translateX(0)}88%,100%{transform:translateX(22px)}}
+@keyframes lh-cursor{0%{transform:translateX(0);opacity:0}8%,91%{opacity:1}100%{transform:translateX(94px);opacity:0}}

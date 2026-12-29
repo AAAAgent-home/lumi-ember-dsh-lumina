@@ -5,6 +5,7 @@ import {createDshData} from './dsh-data.js';
 import {createPreferences} from './preferences.js';
 import {createDshClassification} from './dsh-classify.js';
 import {createDshArchive} from './dsh-archive.js';
+import {createDshTrees} from './dsh-trees.js';
 import {createDshWindows} from './dsh-window.js';
 import {createDshMove} from './dsh-move.js';
 import {createDshFork} from './dsh-fork.js';
@@ -33,6 +34,7 @@ export function createOwnerHandler(ctx){
   const data=createDshData(ctx,prefs);
   const classification=createDshClassification(ctx,{...prefs,sourceFor:data.sourceFor});
   let writing=false;
+  const trees=createDshTrees(ctx,data);
   const archive=createDshArchive(ctx,data);
   const windows=createDshWindows(ctx,{sourceFor:data.sourceFor,list:data.list,isMutating:()=>writing});
   const move=createDshMove(ctx,data);
@@ -44,16 +46,9 @@ export function createOwnerHandler(ctx){
   }
   async function sidebar(signal){
     await ensure('sidebar');
-    const first=await data.list({view:'all',limit:1000},signal);
-    const entries=new Map(first.sessions.map(s=>[s.id,s]));
-    for(let offset=first.next;offset!==null;){
-      const more=await data.list({view:'all',limit:1000,offset},signal);
-      if(more.next!==null&&more.next<=offset)throw failure(409,'catalog/changed','会话清单已变化，请刷新。');
-      for(const s of more.sessions)entries.set(s.id,s);
-      offset=more.next;
-    }
+    const {sessions,sections,workspaces,coverage}=await data.listAll(signal);
     const {collapsed}=await prefs.getMeta();
-    return {sessions:[...entries.values()],sections:first.sections,workspaces:first.workspaces,collapsed};
+    return {sessions,sections,workspaces,collapsed,coverage};
   }
   const ops=new Map([
     ['capabilities',async()=>({version:SUITE_VERSION,modules:(await prefs.settings()).modules})],
@@ -65,6 +60,22 @@ export function createOwnerHandler(ctx){
     ['list',(args,signal)=>suite.data.list(args,signal)],
     ['source',({id},signal)=>suite.data.sourceFor(id,signal)],
     ['preview',({id,offset=0},signal)=>suite.data.preview(id,offset,signal)],
+    ['trees',async(_,signal)=>{await ensure('worktree');return trees.list(signal);}],
+    ['cleanupPlan',async({id},signal)=>{
+      await ensure('worktree');
+      const plan=await trees.plan(id,signal);
+      if(!plan.canClean||plan.status!=='ready'||plan.id!==id)return plan;
+      return {...plan,...guard.issue('cleanup',plan,[id])};
+    }],
+    ['cleanup',async(args,signal)=>{
+      if(args.userClosedTools!==true){
+        guard.cancel(args.token);
+        throw failure(409,'cleanup/consent','请先关闭使用这个检出目录的外部工具，再重新核对。');
+      }
+      const plan=guard.claim('cleanup',args);
+      await ensure('worktree');
+      return trees.execute(plan,signal);
+    }],
     ['archive',({ids},signal)=>archive.archive(ids,signal)],
     ['restore',({ids},signal)=>archive.restore(ids,signal)],
     ['windowOpen',async({id},signal)=>{

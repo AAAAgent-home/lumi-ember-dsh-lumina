@@ -30,13 +30,25 @@
     "@deepseek-ai/cordis": "~4.3.0",
     "@deepseek-ai/dsh": "0.4.0-rc.1"
   },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh": {
+      "optional": true
+    }
+  },
   "files": [
     "lib/index.js",
     "lib/client.js",
     "lib/archive-v2.js",
     "lib/resource.js",
+    "lib/media.js",
+    "assets/walls/*.mp4",
+    "assets/walls/*.webp",
     "suite/*.js",
     "suite/dsh-window.ps1",
+    "suite/dsh-trees-probe.ps1",
     "assets/boot/*.mp4",
     "assets/boot/*.webp",
     "assets/everyday.webp",

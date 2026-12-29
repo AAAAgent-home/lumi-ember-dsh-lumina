@@ -3,6 +3,223 @@
 .lm-launch:hover,.lm-launch:focus-visible{background:var(--dsw-alias-interactive-bg-hover,color-mix(in srgb,currentColor 10%,transparent));color:var(--lumina-ink,CanvasText)}
 .lm-launch:focus-visible{outline:2px solid var(--lumina-accent,Highlight);outline-offset:1px}
 .lm-toast-status{position:fixed;z-index:2147483000;inset:auto 50% 32px auto;transform:translateX(50%);padding:12px 16px;background:var(--lumina-paper,Canvas);color:var(--lumina-ink,CanvasText);border:1px solid var(--lumina-border,ButtonBorder);box-shadow:0 6px 24px #0002;border-radius:12px;max-width:min(90vw,540px);overflow-wrap:anywhere;font:14px/1.55 'Segoe UI','Microsoft YaHei',sans-serif;pointer-events:none}
+/* Separate from the optional skin. The same dialog must also work on stock DSH. */
+dialog#lumina-settings{
+  --la-bg:var(--lumina-paper,var(--dsw-alias-bg-layer-1,Canvas));
+  --la-ink:var(--lumina-ink,var(--dsw-alias-label-primary,CanvasText));
+  --la-muted:var(--lumina-muted,var(--dsw-alias-label-secondary,CanvasText));
+  --la-spot:var(--lumina-accent,var(--dsw-alias-brand-primary,Highlight));
+  --la-line:color-mix(in srgb,var(--la-ink) 13%,transparent);
+  --la-quiet:color-mix(in srgb,var(--la-ink) 4%,var(--la-bg));
+  --la-selected:color-mix(in srgb,var(--la-spot) 11%,var(--la-bg));
+  width:min(860px,calc(100vw - 48px));height:min(740px,calc(100dvh - 72px));
+  max-width:none;max-height:none;inset:0;margin:auto;padding:0;
+  box-sizing:border-box;overflow:hidden;
+  color:var(--la-ink);background:var(--la-bg)!important;border:1px solid var(--la-line);border-radius:16px;
+  font:14px/1.5 'Segoe UI','Microsoft YaHei',sans-serif;box-shadow:0 18px 64px #0003;
+  color-scheme:light dark;
+}
+dialog#lumina-settings[open]:not([hidden]){display:flex;flex-direction:column}
+body[data-lumina-theme=dark] #lumina-settings{color-scheme:dark}
+body[data-lumina-theme=light] #lumina-settings{color-scheme:light}
+dialog#lumina-settings::backdrop{background:#0b102459}
+dialog#lumina-settings *{box-sizing:border-box}
+dialog#lumina-settings [hidden]{display:none!important}
+dialog#lumina-settings :is(h2,h3,p){margin:0;text-wrap:pretty;letter-spacing:normal}
+dialog#lumina-settings h2{font-size:20px;font-weight:600;line-height:1.4}
+dialog#lumina-settings h3{color:var(--la-ink);font-size:16px;font-weight:600;line-height:1.4;margin:0 0 12px}
+dialog#lumina-settings p{color:var(--la-muted);font-size:13px;line-height:1.6}
+dialog#lumina-settings header{
+  display:flex;align-items:center;justify-content:space-between;flex:none;gap:12px;
+  padding:20px 24px;border-bottom:1px solid var(--la-line);
+}
+dialog#lumina-settings header p{margin-top:4px}
+dialog#lumina-settings :is(.lumina-settings-panel-actions,.lm-ap-actions){display:flex;flex:none;gap:8px;align-items:center;flex-wrap:wrap}
+dialog#lumina-settings .lm-ap-actions{margin-top:12px}
+dialog#lumina-settings .lm-ap-region{display:grid;grid-template-columns:152px minmax(0,1fr);min-height:0;flex:1}
+dialog#lumina-settings nav{padding:16px 12px;background:var(--la-quiet);display:flex;flex-direction:column;gap:4px;overflow:auto}
+dialog#lumina-settings .lm-ap-scroll{
+  min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  padding:0 24px 24px;scrollbar-gutter:stable;
+  scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--la-ink) 24%,transparent) transparent;
+}
+dialog#lumina-settings section{padding:20px 0;min-width:0}
+dialog#lumina-settings section+section{border-top:1px solid var(--la-line)}
+dialog#lumina-settings :is(select,button,input){font:inherit;color:inherit;max-width:100%;accent-color:var(--la-spot)}
+dialog#lumina-settings :is(select,button){
+  min-height:34px;line-height:1.45;background:var(--la-bg);border:1px solid var(--la-line);border-radius:8px;
+  padding:6px 12px;cursor:pointer;
+}
+dialog#lumina-settings nav button{border-color:transparent;text-align:left;min-height:38px;background:transparent;white-space:nowrap}
+dialog#lumina-settings nav button[aria-current=location]{
+  background:var(--la-selected);color:var(--la-spot);font-weight:600;
+}
+dialog#lumina-settings :is(button,select):enabled:hover{background:var(--la-quiet);border-color:var(--la-spot)}
+dialog#lumina-settings .lm-ap-close{background:var(--la-spot);color:var(--la-bg);border-color:var(--la-spot);font-weight:600}
+dialog#lumina-settings .lm-ap-close:hover{background:color-mix(in srgb,var(--la-spot) 90%,var(--la-ink))}
+dialog#lumina-settings :disabled{opacity:.58;cursor:default}
+dialog#lumina-settings section>label{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(148px,46%);
+  gap:12px;align-items:center;margin:0;padding:6px 0;min-height:42px;
+}
+dialog#lumina-settings section>label:has(input[type=checkbox]){grid-template-columns:minmax(0,1fr) auto;cursor:pointer}
+dialog#lumina-settings section>label:has(output){grid-template-columns:minmax(0,1fr) minmax(100px,35%) 54px}
+dialog#lumina-settings section>label>span{line-height:1.5}
+dialog#lumina-settings section :is(select,input[type=range],input[type=file]){width:100%;min-width:0;margin:0}
+dialog#lumina-settings section select{padding-inline:10px 6px;text-overflow:ellipsis}
+dialog#lumina-settings section option{background:var(--la-bg);color:var(--la-ink)}
+dialog#lumina-settings input[type=checkbox]{
+  appearance:none;width:36px;height:20px;margin:0;position:relative;cursor:pointer;
+  border:1px solid var(--la-line);border-radius:12px;background:color-mix(in srgb,var(--la-ink) 24%,var(--la-bg));
+}
+dialog#lumina-settings input[type=checkbox]::after{
+  content:"";position:absolute;inset:2px auto auto 3px;width:14px;height:14px;
+  border-radius:50%;background:var(--la-bg);box-shadow:0 1px 2px #0002;
+}
+dialog#lumina-settings input[type=checkbox]:checked{background:var(--la-spot)}
+dialog#lumina-settings input[type=checkbox]:checked::after{transform:translateX(14px)}
+dialog#lumina-settings output{font-size:13px;color:var(--la-muted);text-align:right;font-variant-numeric:tabular-nums}
+dialog#lumina-settings audio{display:block;width:100%;max-height:42px;margin:8px 0 12px}
+dialog#lumina-settings :focus-visible{outline:2px solid var(--la-spot);outline-offset:2px}
+dialog#lumina-settings .lm-ap-scroll:focus-visible{outline-offset:-3px}
+dialog#lumina-settings .lm-ap-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:12px;margin:4px 0 12px}
+dialog#lumina-settings .lm-ap-gallery button{
+  width:100%;min-width:0;padding:0;border-radius:10px;text-align:left;overflow:hidden;
+  background:var(--la-quiet);border:1px solid transparent;
+}
+dialog#lumina-settings .lm-ap-gallery img{display:block;width:100%;height:auto;max-height:140px;aspect-ratio:16/9;object-fit:cover}
+dialog#lumina-settings .lm-ap-gallery span{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;padding:6px 10px}
+dialog#lumina-settings .lm-ap-gallery button[aria-pressed=true]{color:var(--la-spot);background:var(--la-selected);border-color:var(--la-spot)}
+dialog#lumina-settings .lm-ap-gallery button[aria-pressed=true] span:after{content:"✓";font-weight:600}
+dialog#lumina-settings [data-lm-wall-state]{margin-bottom:6px}
+dialog#lumina-settings .lm-ap-reset{margin-top:12px}
+@media (prefers-reduced-motion:no-preference){
+  :root[data-lm-motion=auto] #lumina-settings input[type=checkbox]::after{transition:transform var(--lm-control-duration) var(--lm-control-ease)}
+  :root[data-lm-motion=auto] #lumina-settings .lm-ap-gallery img{transition:scale var(--lm-panel-duration) var(--lm-panel-ease)}
+  :root[data-lm-motion=auto] #lumina-settings .lm-ap-gallery button:hover img{scale:1.025}
+}
+@media(max-width:740px){
+  dialog#lumina-settings{width:calc(100vw - 24px);height:calc(100dvh - 32px);border-radius:12px}
+  dialog#lumina-settings header{padding:12px 16px}
+  dialog#lumina-settings header p{font-size:12px}
+  dialog#lumina-settings .lm-ap-region{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  dialog#lumina-settings nav{flex-direction:row;padding:6px 12px;scrollbar-width:thin}
+  dialog#lumina-settings nav button{flex:none;padding-inline:8px;min-height:32px;font-size:13px}
+  dialog#lumina-settings .lm-ap-scroll{padding:0 16px 16px;scrollbar-gutter:auto}
+  dialog#lumina-settings .lm-ap-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
+@media(max-width:490px){
+  dialog#lumina-settings header{align-items:flex-start;gap:8px}
+  dialog#lumina-settings h2{font-size:17px}
+  dialog#lumina-settings header p{display:none}
+  dialog#lumina-settings header button{font-size:13px;padding:4px 8px;min-height:30px}
+  dialog#lumina-settings section>label:has(select,input[type=file]){grid-template-columns:1fr;gap:6px;padding-block:8px}
+  dialog#lumina-settings section>label:has(output){grid-template-columns:minmax(70px,1fr) minmax(82px,33%) 44px;gap:8px}
+}
+@media(forced-colors:active){
+  dialog#lumina-settings input[type=checkbox]{appearance:auto}
+  dialog#lumina-settings input[type=checkbox]::after{display:none}
+}
+dialog.lumina-boot-overlay[open]{
+ position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;
+ margin:0;padding:0;max-width:none;max-height:none;width:100vw;height:100dvh;
+ border:0;border-radius:0;background:#11121f;overflow:hidden;color:#f6fbfd;
+ opacity:1;transition:opacity var(--lm-exit,.45s) linear;
+}
+dialog.lumina-boot-overlay::backdrop{background:transparent}
+dialog.lumina-boot-overlay[open][data-fading]{opacity:0}
+.lumina-boot-overlay video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lumina-boot-overlay[data-edition=h3] video{object-position:71% 20%}
+.lumina-boot-title{position:relative;align-self:end;margin:0 0 10vh;text-align:center;font:600 28px/1.6 'Segoe UI','Microsoft YaHei',sans-serif;letter-spacing:.16em;text-shadow:0 2px 18px #000}
+.lumina-boot-title small{display:block;font-size:11px;color:#e4d08b;letter-spacing:.2em}
+.lumina-boot-overlay .lumina-boot-skip{
+ position:absolute;right:clamp(12px,3vw,36px);top:clamp(12px,4vh,44px);background:#11121fd9;
+ color:#f6fbfd;border:1px solid #e4d08b;border-radius:20px;padding:10px 18px;
+ font:500 14px/1.3 'Segoe UI','Microsoft YaHei',sans-serif;cursor:pointer;
+ transition:background .18s, transform var(--lm-motion-press-duration,160ms) ease-out;
+}
+.lumina-boot-skip:hover{background:#302c41}
+.lumina-boot-skip:active{transform:scale(.96)}
+.lumina-boot-skip:focus-visible{outline:2px solid #fff;outline-offset:3px}
+/* The transparent display and its 512px source sprite share the same object-fit box. */
+[data-lm-holo="on"]{position:relative;isolation:isolate}
+[data-lm-holo="on"]>:is(.lumina-monitors,.lumina-hair-light){display:none!important}
+[data-lm-holo="on"]>#lumina-chibi{animation:none!important;transform:none!important;object-fit:contain}
+[data-lm-holo="on"]>.lm-holo{
+ position:absolute;inset:0;width:100%;height:100%;display:block;z-index:4;overflow:visible;
+ pointer-events:none;user-select:none;--lh-pace:7.1s;--lh-pace2:5s;--lh-muted:.81;--lh-bright:.95;
+}
+.lm-holo[data-compute=working]{--lh-pace:4.9s;--lh-pace2:3.5s;--lh-muted:.91;--lh-bright:1}
+.lm-holo[data-compute=overclock]{--lh-pace:3.7s;--lh-pace2:2.6s;--lh-muted:.96;--lh-bright:1}
+.lm-holo[data-compute=working] .lm-holo-glass{fill:#155666;fill-opacity:.38}
+.lm-holo[data-compute=overclock] .lm-holo-glass{stroke:#ffd994;fill:#654332;fill-opacity:.41}
+.lm-holo .lm-holo-panel{opacity:var(--lh-bright)}
+.lm-holo .lm-holo-orbit,.lm-holo .lm-holo-wave,.lm-holo .lm-holo-bars{transform-box:fill-box;transform-origin:center}
+.lm-holo .lm-holo-orbit{transform-box:view-box;transform-origin:0 0}
+.lm-holo .lm-holo-bars{transform-origin:50% 100%}
+@media(prefers-reduced-motion:no-preference){
+ .lm-holo[data-motion=on] .lm-holo-panel{animation:lh-hover var(--lh-pace) ease-in-out infinite}
+ .lm-holo[data-motion=on] [data-holo-panel=phase]{animation-delay:-1.3s}
+ .lm-holo[data-motion=on] [data-holo-panel=cell]{animation-delay:-2.5s}
+ .lm-holo[data-motion=on] [data-holo-panel=cadence]{animation-delay:-.9s}
+ .lm-holo[data-motion=on] .lm-holo-glint{animation:lh-glint var(--lh-pace2) ease-in-out infinite alternate}
+ .lm-holo[data-motion=on] .lm-holo-orbit{animation:lh-orbit calc(2 * var(--lh-pace)) linear infinite}
+ .lm-holo[data-motion=on] .lm-holo-comet{animation:lh-comet var(--lh-pace) ease-in-out infinite alternate}
+ .lm-holo[data-motion=on] .lm-holo-wave{animation:lh-wave calc(.58 * var(--lh-pace2)) ease-in-out infinite alternate}
+ .lm-holo[data-motion=on] .lm-holo-bars{animation:lh-bars calc(.47 * var(--lh-pace2)) ease-in-out infinite alternate}
+ .lm-holo[data-motion=on] .lm-holo-cursor{animation:lh-cursor var(--lh-pace) linear infinite}
+}
+:root:is([data-lm-motion=off],[data-lm-motion=reduced]) .lm-holo *{animation:none!important}
+body[data-lumina-sidebar-collapsed=true] .lm-holo *{animation-play-state:paused!important}
+@keyframes lh-hover{
+ 0%,100%{transform:translateY(.8px);opacity:var(--lh-muted)}
+ 50%{transform:translateY(-1.8px);opacity:var(--lh-bright)}
+}
+@keyframes lh-glint{0%,57%{opacity:.71}79%,100%{opacity:1}}
+@keyframes lh-wave{0%{transform:scaleY(.66)}36%{transform:scaleY(.95)}79%{transform:scaleY(.75)}100%{transform:scaleY(1.07)}}
+@keyframes lh-bars{0%{transform:scaleY(.53)}34%{transform:scaleY(1)}68%{transform:scaleY(.78)}100%{transform:scaleY(.9)}}
+@keyframes lh-orbit{to{transform:rotate(360deg)}}
+@keyframes lh-comet{0%,12%{transform:translateX(0)}88%,100%{transform:translateX(22px)}}
+@keyframes lh-cursor{0%{transform:translateX(0);opacity:0}8%,91%{opacity:1}100%{transform:translateX(94px);opacity:0}}
+/* Keep the session list usable on a laptop-sized host. */
+.lm-pet{position:relative;flex:none;align-self:center;block-size:min(var(--lm-pet-height,180px),16vh);aspect-ratio:1;pointer-events:none}
+.lm-pet>img{display:block;width:100%;height:100%;object-fit:contain}
+.lm-pet[hidden],body[data-dsh-lumina-amber] #lumina-archive-slot[hidden],
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot[hidden]{display:none!important}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot{
+ margin:0 12px 6px;padding:4px 4px 8px;border-block-start:none;
+ display:grid;grid-template-columns:minmax(76px,1fr) minmax(102px,1.06fr);grid-template-rows:auto auto auto;
+ column-gap:4px;row-gap:3px;align-items:center;justify-items:start;text-align:left;max-height:none;
+}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot .lumina-mascot-stage{
+ grid-area:1/1/4/2;width:100%;height:auto;aspect-ratio:1;max-height:min(16vh,var(--lumina-mascot-size));
+ align-self:center;justify-self:center;display:grid;place-items:center;
+}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot #lumina-chibi{position:absolute;inset:0;width:100%;height:100%;margin:0;object-fit:contain;max-height:none}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot :is(#lumina-wordmark-caption,#lumina-mascot-note,#lumina-wordmark-icon){display:none}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot #lumina-wordmark{grid-column:2;grid-row:1;align-self:end;justify-content:start;gap:0;padding:0;margin:0;max-width:100%}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot #lumina-wordmark-title{
+ font-size:clamp(12px,1.06vw,15px)!important;letter-spacing:0!important;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot .lumina-state-label{grid-area:2/2;align-self:center;line-height:1.45;padding:0;margin:0;font-size:11px;white-space:normal}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot .lumina-scene-control{grid-area:3/2;align-self:start;justify-self:start;margin:0;min-height:25px;padding:3px 10px;font-size:12px}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot[data-small] :is(#lumina-wordmark,.lumina-state-label){display:none}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot[data-small]{grid-template-columns:1fr 1fr}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot[data-small] .lumina-scene-control{grid-area:1/2/4/3;align-self:center}
+body[data-dsh-lumina-amber][data-lumina-sidebar-collapsed=true] #lumina-sidebar-mascot{display:none!important}
+@media(max-height:600px){
+ body[data-dsh-lumina-amber] #lumina-sidebar-mascot .lumina-mascot-stage,.lm-pet{max-height:68px}
+ body[data-dsh-lumina-amber] #lumina-sidebar-mascot #lumina-wordmark{display:none}
+}
+@media(max-height:420px){body[data-dsh-lumina-amber] #lumina-sidebar-mascot,.lm-pet{display:none!important}}
+
+[data-lm-hide-shortcut] .lm-launch{display:none}
+
+.lm-launch:has(.lm-launch-label){inline-size:auto;gap:5px;padding-inline:8px;min-height:32px;border-radius:8px}
+.lm-launch-label{font-size:13px;line-height:1.3;white-space:nowrap}
+[data-lumina-sidebar-collapsed=true] .lm-launch-label{display:none}
+[data-lumina-sidebar-collapsed=true] .lm-launch:has(.lm-launch-label){padding-inline:4px}
+@media(max-width:820px){.lm-launch-label{display:none}}
 /* The list and the transcript lead. Context and search coverage support them.
    One solid opener. The owner-confirmed destructive action remains tertiary here. */
 .lm-manager {
@@ -89,6 +306,7 @@ body[data-lumina-theme=light] .lm-manager { color-scheme: light }
 .lm-manager .lm-notice { flex: none; padding: 8px var(--lm-edge); background: var(--lm-subtle); overflow-wrap: anywhere; max-height: 20vh; overflow: auto }
 .lm-manager .lm-layout { display: grid; flex: 1; min-height: 0; grid-template-columns: clamp(300px,35%,420px) minmax(0,1fr); grid-template-rows: minmax(0,1fr) }
 .lm-manager .lm-results, .lm-manager .lm-preview { display: flex; flex-direction: column; min-height: 0 }
+.lm-manager .lm-layout { overflow:clip }
 .lm-manager .lm-results { border-right: 1px solid var(--lm-line); background: var(--lm-subtle) }
 .lm-manager :is(.lm-list,.lm-messages,.lm-preview-head,.lm-options,.lm-popover,.lm-properties) { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--lm-line) transparent }
 .lm-manager .lm-list-header { justify-content: space-between; padding: 8px var(--lm-edge); font-size: 12px; color: var(--lm-muted) }
@@ -118,6 +336,12 @@ body[data-lumina-theme=light] .lm-manager { color-scheme: light }
 .lm-manager .lm-messages { flex: 1; min-height: 0; padding: 0 var(--lm-edge) 16px; user-select: text }
 .lm-manager .lm-messages:focus-visible { outline-offset: -2px }
 .lm-manager .lm-message { padding: 16px 0; max-width: 48em; margin: auto }
+/* Preserve full text selection and native page search. Chromium can skip layout
+   of long off-screen transcripts and remembers their measured heights. */
+.lm-manager .lm-message {
+  content-visibility:auto;
+  contain-intrinsic-block-size:auto calc(32px + var(--lm-text-estimate,3.6em));
+}
 .lm-manager .lm-message + .lm-message { border-top: 1px solid var(--lm-line) }
 .lm-manager .lm-author { justify-content: space-between; color: var(--lm-amber); margin-bottom: 4px }
 .lm-manager .lm-author button { min-height: 28px; font-size: 12px; color: var(--lm-muted) }
@@ -181,7 +405,7 @@ body[data-dsh-lumina-amber] .lm-manager[role=dialog] { border: 0; box-shadow: no
 }
 /* Only the registry-owned workspace list body is switched. Existing rows stay mounted.
    Global navigation, pinned state, other injected actions, search and the footer stay native. */
-[data-sidebar-list-area]:has(> .lm-side[data-show-lumina]) > :not(.lm-side):is([role=tree],:has([role=tree]),:has([data-row-key])) { display:none !important }
+[data-sidebar-list-area]:has(> .lm-side[data-show-lumina]) > :not(.lm-side):is([class*="_treeBody"],:has(> [role=tree] [data-row-key^="session:"])) { display:none !important }
 .lm-side {
   --lm-side-ink:var(--lumina-ink,var(--dsw-alias-label-primary,#222435));
   --lm-side-muted:var(--lumina-muted,var(--dsw-alias-label-secondary,#494e62));
@@ -246,6 +470,13 @@ body[data-ds-dark-theme] .lm-side, html[data-theme=dark] .lm-side {
 .lm-side .lm-side-save.lm-side-danger { background:var(--lm-side-danger) }
 .lm-side .lm-side-save:not(:disabled):hover { background:var(--lm-side-ink) }
 .lm-side[data-view=native] { padding-bottom:0 }
+/* Large trees share the native scrollport. Keep the same row metrics for touch
+   and pointer input, and opt out of browser scroll anchoring on recycled rows. */
+.lm-side .lm-side-body[data-lm-window] { position:relative; overflow-anchor:none }
+.lm-side .lm-side-body[data-lm-window] > [data-lm-index] {
+  position:absolute; inset-inline:0; height:var(--lm-side-step); min-height:0;
+}
+.lm-side .lm-side-body[data-lm-window] > .lm-side-more { right:auto; max-width:100% }
 @media (hover:hover) {
   .lm-side .lm-side-line:not(:hover,:focus-within) .lm-side-row-action { position:absolute; right:0; opacity:0; pointer-events:none }
   .lm-side .lm-side-line:is(:hover,:focus-within) :is(.lm-side-state,.lm-side-total) { display:none }

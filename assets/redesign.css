@@ -1,11 +1,11 @@
 /* Primary: conversation and composer. Secondary: navigation. Tertiary: character.
    Existing palette roles are retained; all additions use semantic tokens. */
 body[data-dsh-lumina-amber]{--lumina-radius:16px;--lumina-glass:color-mix(in srgb,var(--lumina-paper) var(--lumina-glass-opacity,92%),transparent);--lumina-popup:color-mix(in srgb,var(--lumina-paper) 98%,transparent)}
-body[data-dsh-lumina-amber] :is([role=menu],[role=listbox],[role=dialog]){background:var(--lumina-popup);color:var(--lumina-ink)}
+body[data-dsh-lumina-amber] :is([data-context-menu],#lumina-settings,[role=dialog]:has(>nav [class$=_navList])){background:var(--lumina-popup);color:var(--lumina-ink)}
 body[data-dsh-lumina-amber] [data-chat-flow]{background:var(--lumina-glass);border-radius:var(--lumina-radius);line-height:1.7}
-body[data-dsh-lumina-amber] :is(textarea,[contenteditable=true]){color:var(--lumina-ink)}
+body[data-dsh-lumina-amber] :is([class*=_composer],.lm-dialog,#lumina-settings) :is(textarea,[contenteditable=true]){color:var(--lumina-ink)}
 body[data-dsh-lumina-amber] #lumina-amber-art{right:24px;pointer-events:none;z-index:0}
-#lumina-settings{font:14px/1.6 'Segoe UI','Microsoft YaHei',sans-serif;color:var(--lumina-ink,CanvasText);background:var(--lumina-popup,Canvas);border:1px solid var(--lumina-border,ButtonBorder);border-radius:16px;box-shadow:0 24px 72px #0006}
+#lumina-settings:not(dialog){font:14px/1.6 'Segoe UI','Microsoft YaHei',sans-serif;color:var(--lumina-ink,CanvasText);background:var(--lumina-popup,Canvas);border:1px solid var(--lumina-border,ButtonBorder);border-radius:16px;box-shadow:0 24px 72px #0006}
 #lumina-settings[hidden],#lumina-particles[hidden]{display:none!important}
 #lumina-settings label{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:14px 0}
 #lumina-settings :is(select,input,button){max-width:100%;font:inherit;color:inherit}
@@ -26,7 +26,7 @@ body[data-dsh-lumina-amber] #lumina-scene-image{width:100%;height:100%;object-fi
 body[data-dsh-lumina-amber] #lumina-amber-art:not([hidden]){display:block!important;position:fixed;right:4vw;bottom:76px;width:var(--lumina-art-width,280px)!important;max-width:28vw;opacity:var(--lumina-art-opacity,.55)!important;z-index:0;pointer-events:none}
 body[data-dsh-lumina-amber] #lumina-portrait{width:100%;height:auto;max-height:76vh;object-fit:contain}
 body[data-dsh-lumina-amber] [data-chat-flow]{padding:24px;background:var(--lumina-glass)!important;border:1px solid var(--lumina-border);box-shadow:0 12px 40px color-mix(in srgb,var(--lumina-ink) 6%,transparent);backdrop-filter:blur(var(--lumina-glass-blur,16px));margin-bottom:20px}
-body[data-dsh-lumina-amber] textarea{border:1px solid var(--lumina-border);border-radius:16px;background:var(--lumina-glass);padding:18px;box-sizing:border-box;box-shadow:0 8px 24px color-mix(in srgb,var(--lumina-ink) 5%,transparent)}
+body[data-dsh-lumina-amber] [class*=_composer] textarea{border:1px solid var(--lumina-border);border-radius:16px;background:var(--lumina-glass);padding:18px;box-sizing:border-box;box-shadow:0 8px 24px color-mix(in srgb,var(--lumina-ink) 5%,transparent)}
 body[data-dsh-lumina-amber] #lumina-circuit-frame{opacity:.22}
 body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) #lumina-amber-art{display:none!important}
 @media(max-width:1199px){body[data-dsh-lumina-amber] #lumina-amber-art:not([hidden]){display:none!important}}

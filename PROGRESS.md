@@ -1,72 +1,36 @@
-# 流眄 DSH 综合增强套件 · 进度（PROGRESS.md）
+# 流眄 DSH Desktop 增强套件第二轮
 
-> 由主代理维护。每个检查点记录：阶段、变动文件、实际命令及退出码、证据相对路径、初评、遗留风险、下一步。
-> 初评口径：通过 / 部分通过 / 失败 / 未验证。模拟测试通过与真实宿主验证分开记录。
+当前为本地 0.0.1 候选开发中。完整交付、人工实操和独立技术复核分别记录。
 
-## 基线（阶段 01）
+## 版本与隔离
 
-- 开发根目录：`D:\projects\DSH-plugin`。旧工程 `D:\projects\novaiel\DSH时装装饰设计\GUI\13-流眄DSH-skin` 只读参考，未改动。
-- 本机实测版本：DSH CLI `0.4.0-rc.1`，desktop shell `0.3.0-rc.5`（与任务书规划版本一致）。
-- 基线来源：复制旧工程工作树（含未提交改动）到根目录；排除 `.git`、`archive/`、`qa/`、`node_modules`、`__pycache__`。robocopy 退出码 3（成功）。
-- 未提交改动核查：旧工程工作树相对 HEAD `5e1b75b` 有修改/删除/未跟踪文件；本副本保留该状态，不回退。
-- 日常安装隔离：desktop profile 以 `link:` 指向旧工程，故本副本独立，不触碰日常 `.dsh`。
+开工基线 0.8.0-dev.2 在本地 Git 提交 `bc75dd0`，第一版接入为 `b43024c`。旧文档另存 `evidence/ASTRA/previous/`，旧 ZIP 原位保留。未发布或推送。实际核验版本为 Desktop、CLI、DSH 0.4.0-rc.1，Cordis 4.3.0。开发版桌面测试使用复制的原版应用代码和匹配版本 Electron，独立 DSH_HOME、DSH_AGENTS_HOME、用户数据、项目、临时目录和账号占位。所有记录来自自动生成样本，任务推理使用本地合成适配器，未接入个人账户和真实会话。旧皮肤工程只读，未执行历史清理。
 
-### 基线验证（命令与退出码）
+主线负责共享接口、构建、发行与验收。A、B、C 各自独立的 `.astra/<代号>/src` 副本、单独测试数据与证据，使用 35821–29、35831–39、35841–49，主线 35810–19。三个子代理由 Codex 调度，NAS 现有 Qwen4 35B 八槽并发协助生成测试情景，证据在 `evidence/ASTRA/MAIN/nas-*.json`。未把源码、账号或会话发送到 NAS。协作中途新增的视觉工作在并发空位释放后派发，visual 只做四屏和逐张壁纸，h3 独占离线视频生成队列，主线独自接入入口。
 
-| 命令 | 退出码 | 结果 |
-|---|---|---|
-| `python build.py --check` | 0 | `BUILD_CURRENT` |
-| `node test-state.mjs` | 0 | 通过 |
-| `node test-signals.mjs` | 0 | `SIGNAL_ADAPTER_SUBSCRIPTIONS_AND_FALLBACK=PASS` |
-| `node test-skin.mjs` | 0 | `{"passed":27,"resourceAndArchive":true}` |
-| `node test-boot.mjs` | 0 | `BOOT_INTEGRATED_ROUTES_CLAIM_AND_RANGE=PASS` |
-| `node test-dynamics.mjs` | 0 | `DYNAMICS_ACCEPTANCE_SCENARIOS=PASS` |
-| `node test-layers.mjs` | 0 | `DECORATION_STAYS_BEHIND_CONTENT=PASS` |
-| `node test-reading.mjs` | 0 | `READING_MODES_AND_FULLSCREEN_PANEL=PASS` |
-| `node test-compact.mjs` | 0 | `COMPACT_ENTRY_BELONGS_TO_THE_RAIL=PASS` |
-| `node test-archive-read.mjs` | 0 | `ARCHIVED_READ_SEPARATION_PASS_8` |
-| `node test-archive-images.mjs` | 0 | 通过 |
-| `node test-reorder.mjs` | 0 | `REORDER_PASS_9` |
-| `node test-settings.mjs` | 0 | `LUMINA_SETTINGS_INTEGRATION=PASS` |
-| `python test-maintenance.py` | 0 | `OFFLINE_DELETE_SUCCESS_STALE_AND_ROLLBACK_PASS` |
+## 实际进展
 
-初评：**通过**（基线完整、构建一致、原回归全绿）。遗留风险：无。
+以下证据路径均相对于 `evidence/ASTRA/`。
 
-## 共享接口（阶段 01，主代理）
+| 工作 | 进度和验证范围 | 复核材料 |
+| --- | --- | --- |
+| 基线、短路径 | 实际发现短路径回归 14/15，长路径 15/15。已修正测试规范化 | MAIN/baseline*、C/C1.md |
+| 数据与删除 | A1–A6 已合并。两例危险调用均封堵，删除令牌一次性，执行端核实完整关联、活动、锁和结果。归档保留守卫、移动、分区与标签用真实持久化验证 | A/A1.md 至 A/A6.md |
+| 界面 | B1–B7 已合并。管理器、侧栏、宿主菜单、功能预设、整理、分叉、工作树实装。浏览器合成契约测试独立记录 | B/B1.md 至 B/B7.md |
+| 分叉及独立窗口 | C1–C4 已合并。临时仓库、真实 Host、同授权主窗和两个原生轻量副窗，归档与清理分离 | C/C1.md 至 C/C4.md |
+| Desktop 删除 | 真实合成任务运行时暂停，勾选保留，无自动继续。切走后由用户动作重新核对，4 目标和 5 目标各成功一组，归档样本各 1 条，重启后普通分叉保留，搜索无命中 | MAIN/delete-*-safety2、MAIN/delete-*-fourdone |
+| 搜索、分类和移动 | 默认搜索 4 条，含工具时 5 条。归档图文只读、130 条消息分页、项目归属和执行目录两个分支重启验证 | MAIN/organize*-organize1 |
+| 菜单、复制和设置 | Web 隔离剪贴板核对 8 种结果、非当前行、原生菜单和回链。桌面验证独立关闭两个外观模块、14 次切换和重启自定义预设 | MAIN/copy-copy-web2、MAIN/settings*-ds-prefs |
+| 实际分叉与工作树 | Desktop 选中历史消息截止，切换项目及预设。Git 同文件部分暂存、选中一个未跟踪项、排除其他，源保持；单条与批量归档恢复均重启核验。关闭全部带入后另建干净检出，返回主目录后单独移除，分支、提交和会话仍保留 | MAIN/fork*-forkdesk2、MAIN/archive-*-forkdesk2、MAIN/trees*-forkdesk2 |
+| 双副窗 | 主线复测通过新建、切换、草稿、同会话、任务中关闭、重连、主窗审批一次、缺失与错版及启动失败。轻量工作区与官方完整编辑器功能有差异 | MAIN/windows-01 |
+| 动效与桌宠 | Remotion 在构建期采样弹簧曲线，用户无需安装 React 工具。全息四屏原位、深浅、OS 降低动态、独立关闭皮肤和切回原版通过 Desktop | MAIN/rig-v0a、visual-lab/r01/00-holo |
+| 首批测试清理 | 51 个标记根的 877 个 v4 会话头逐一核对，目录复查剩余 0。只处理本轮工具自建数据 | MAIN/retired-batch01.json |
 
-- `suite/model.js`：数据模型（会话规范化、事件解析、可见消息、去重、分页）。主机无关，供离线测试。
-- `test/fixtures.js`：合成会话夹具（字段检索、父子项目、分叉、侧对话、运行/空闲、压缩帧、缺失/损坏、空预览）。
-- `test/mock-host.js`：隔离 Host 模拟（会话持久化、工作区注册表、活动会话、工作目录、调用计数）。不指向日常 `.dsh`。
-- 冒烟验证：`node --input-type=module -e ...` 退出码 0，`SMOKE_OK`。长会话 60 消息/3 压缩帧/2 损坏/1 缺失；空预览 0 可见但非空；Host 14 会话/5 归档。
+## 已定位并复测的问题
 
-初评：**通过**。下一步：派单 A/B/C 并行实现各模块。
+1. 早期合成记录缺失真实模型在重启时要求的受保护系统头。已更正生成器，重新创建全新样本验证，未修改既有历史。原错误在 MAIN/delete-diagnose-safety-run。
+2. Desktop 会重挂接上次选中的空闲会话。保持禁止删除，手动切到另一会话并重新预检。早期挂接截图保留在 MAIN/delete-commit-safety2/failure.png，与后续成功截图分开识别。
+3. 切换前台会话后，侧栏重建可能打断菜单。现在活动菜单期间推迟重建，并跳过显示数据相同的列表替换。复制联测通过。
+4. Windows 工作目录所有者权限由宿主验证。仅对该类验收使用当前用户所有的专属临时根，未改 ACL 和执行策略。真实开发壳的 mandatory-status 缺少处理器、开发 CSP 提示与退出时连接关闭的日志在审查中保留。
 
-## 阶段进度
-
-| 阶段 | 负责人 | 状态 | 备注 |
-|---|---|---|---|
-| 01 基线 + 共享接口 | 主代理 | 通过 | 见上 |
-| 02 会话管理器与搜索 | A | 通过（隔离模拟） | search/manager 模块 + 测试 |
-| 03 增强侧栏/工作区树/分类 | A+B | 通过（隔离模拟） | classify(A)/sidebar(B) + 测试 |
-| 04 右键/复制/移动/分叉 | A+B+C | 通过（隔离模拟） | move/copy(A)/context-menu(B)/fork(C) + 测试 |
-| 05 归档/恢复/工作树/批量删除 | A+C | 通过（隔离模拟） | archive-safety/delete(A)/worktree(C) + 测试 |
-| 06 独立窗口与工作区切换 | C | 部分通过（隔离模拟）；真实独立窗口受阻 | window 协调逻辑通过；真实双窗需宿主联调 |
-| 07 回归/初评/交接 | 主代理 | 通过 | 全量回归 15/15，套件 148/148 |
-
-## 交付（候选）
-
-- 套件测试：16 个测试文件，148/148 通过（A 39、B 40、C 56、host-adapter 5、host-integration 8）。
-- 原皮肤回归：12 个 test-*.mjs 全部通过；`build.py --check` = BUILD_CURRENT；`test-maintenance.py` 通过。
-- 全量回归：`node tools/regression.mjs` → 15/15 通过。
-- 集成层：`suite/host.js` 把 A/B/C 模块接到宿主服务；`suite/host-adapter.js` 适配真实 .dsh 会话文件（只读抽查通过）。
-- 证据：`evidence/A.md`、`evidence/B.md`、`evidence/C.md`、`evidence/MAIN.md`。
-- 审核材料：`SELF_REVIEW.md`、`MANUAL_TEST.md`、`CODEX_REVIEW.md`。
-- 候选包与校验值见 `DELIVERY.md`。
-
-**最终状态：开发交付条件满足。待用户实操和 Codex 复核，不自行签署验收。**
-
-## 并发与限制
-
-- 子代理能力：`multi_agent_v1`（spawn_agent / wait_agent / send_input / close_agent）可用，继承当前模型。
-- 实际并发槽位：3（A、B、C）。NAS 推理不替代 Windows 桌面实测；真实宿主项单独标注。
-- 隔离：合成会话 + mock host + 独立证据目录；不操作真实会话，不改日常安装。
+后续工作包括视觉循环与启动片的挂载和解码检查、主机与长列表性能验证、完整离线分发、干净环境安装与回退及证据冻结。用户实操和独立技术审核未签署。

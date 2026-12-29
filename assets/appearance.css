@@ -1,0 +1,117 @@
+/* Separate from the optional skin. The same dialog must also work on stock DSH. */
+dialog#lumina-settings{
+  --la-bg:var(--lumina-paper,var(--dsw-alias-bg-layer-1,Canvas));
+  --la-ink:var(--lumina-ink,var(--dsw-alias-label-primary,CanvasText));
+  --la-muted:var(--lumina-muted,var(--dsw-alias-label-secondary,CanvasText));
+  --la-spot:var(--lumina-accent,var(--dsw-alias-brand-primary,Highlight));
+  --la-line:color-mix(in srgb,var(--la-ink) 13%,transparent);
+  --la-quiet:color-mix(in srgb,var(--la-ink) 4%,var(--la-bg));
+  --la-selected:color-mix(in srgb,var(--la-spot) 11%,var(--la-bg));
+  width:min(860px,calc(100vw - 48px));height:min(740px,calc(100dvh - 72px));
+  max-width:none;max-height:none;inset:0;margin:auto;padding:0;
+  box-sizing:border-box;overflow:hidden;
+  color:var(--la-ink);background:var(--la-bg)!important;border:1px solid var(--la-line);border-radius:16px;
+  font:14px/1.5 'Segoe UI','Microsoft YaHei',sans-serif;box-shadow:0 18px 64px #0003;
+  color-scheme:light dark;
+}
+dialog#lumina-settings[open]:not([hidden]){display:flex;flex-direction:column}
+body[data-lumina-theme=dark] #lumina-settings{color-scheme:dark}
+body[data-lumina-theme=light] #lumina-settings{color-scheme:light}
+dialog#lumina-settings::backdrop{background:#0b102459}
+dialog#lumina-settings *{box-sizing:border-box}
+dialog#lumina-settings [hidden]{display:none!important}
+dialog#lumina-settings :is(h2,h3,p){margin:0;text-wrap:pretty;letter-spacing:normal}
+dialog#lumina-settings h2{font-size:20px;font-weight:600;line-height:1.4}
+dialog#lumina-settings h3{color:var(--la-ink);font-size:16px;font-weight:600;line-height:1.4;margin:0 0 12px}
+dialog#lumina-settings p{color:var(--la-muted);font-size:13px;line-height:1.6}
+dialog#lumina-settings header{
+  display:flex;align-items:center;justify-content:space-between;flex:none;gap:12px;
+  padding:20px 24px;border-bottom:1px solid var(--la-line);
+}
+dialog#lumina-settings header p{margin-top:4px}
+dialog#lumina-settings :is(.lumina-settings-panel-actions,.lm-ap-actions){display:flex;flex:none;gap:8px;align-items:center;flex-wrap:wrap}
+dialog#lumina-settings .lm-ap-actions{margin-top:12px}
+dialog#lumina-settings .lm-ap-region{display:grid;grid-template-columns:152px minmax(0,1fr);min-height:0;flex:1}
+dialog#lumina-settings nav{padding:16px 12px;background:var(--la-quiet);display:flex;flex-direction:column;gap:4px;overflow:auto}
+dialog#lumina-settings .lm-ap-scroll{
+  min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  padding:0 24px 24px;scrollbar-gutter:stable;
+  scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--la-ink) 24%,transparent) transparent;
+}
+dialog#lumina-settings section{padding:20px 0;min-width:0}
+dialog#lumina-settings section+section{border-top:1px solid var(--la-line)}
+dialog#lumina-settings :is(select,button,input){font:inherit;color:inherit;max-width:100%;accent-color:var(--la-spot)}
+dialog#lumina-settings :is(select,button){
+  min-height:34px;line-height:1.45;background:var(--la-bg);border:1px solid var(--la-line);border-radius:8px;
+  padding:6px 12px;cursor:pointer;
+}
+dialog#lumina-settings nav button{border-color:transparent;text-align:left;min-height:38px;background:transparent;white-space:nowrap}
+dialog#lumina-settings nav button[aria-current=location]{
+  background:var(--la-selected);color:var(--la-spot);font-weight:600;
+}
+dialog#lumina-settings :is(button,select):enabled:hover{background:var(--la-quiet);border-color:var(--la-spot)}
+dialog#lumina-settings .lm-ap-close{background:var(--la-spot);color:var(--la-bg);border-color:var(--la-spot);font-weight:600}
+dialog#lumina-settings .lm-ap-close:hover{background:color-mix(in srgb,var(--la-spot) 90%,var(--la-ink))}
+dialog#lumina-settings :disabled{opacity:.58;cursor:default}
+dialog#lumina-settings section>label{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(148px,46%);
+  gap:12px;align-items:center;margin:0;padding:6px 0;min-height:42px;
+}
+dialog#lumina-settings section>label:has(input[type=checkbox]){grid-template-columns:minmax(0,1fr) auto;cursor:pointer}
+dialog#lumina-settings section>label:has(output){grid-template-columns:minmax(0,1fr) minmax(100px,35%) 54px}
+dialog#lumina-settings section>label>span{line-height:1.5}
+dialog#lumina-settings section :is(select,input[type=range],input[type=file]){width:100%;min-width:0;margin:0}
+dialog#lumina-settings section select{padding-inline:10px 6px;text-overflow:ellipsis}
+dialog#lumina-settings section option{background:var(--la-bg);color:var(--la-ink)}
+dialog#lumina-settings input[type=checkbox]{
+  appearance:none;width:36px;height:20px;margin:0;position:relative;cursor:pointer;
+  border:1px solid var(--la-line);border-radius:12px;background:color-mix(in srgb,var(--la-ink) 24%,var(--la-bg));
+}
+dialog#lumina-settings input[type=checkbox]::after{
+  content:"";position:absolute;inset:2px auto auto 3px;width:14px;height:14px;
+  border-radius:50%;background:var(--la-bg);box-shadow:0 1px 2px #0002;
+}
+dialog#lumina-settings input[type=checkbox]:checked{background:var(--la-spot)}
+dialog#lumina-settings input[type=checkbox]:checked::after{transform:translateX(14px)}
+dialog#lumina-settings output{font-size:13px;color:var(--la-muted);text-align:right;font-variant-numeric:tabular-nums}
+dialog#lumina-settings audio{display:block;width:100%;max-height:42px;margin:8px 0 12px}
+dialog#lumina-settings :focus-visible{outline:2px solid var(--la-spot);outline-offset:2px}
+dialog#lumina-settings .lm-ap-scroll:focus-visible{outline-offset:-3px}
+dialog#lumina-settings .lm-ap-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:12px;margin:4px 0 12px}
+dialog#lumina-settings .lm-ap-gallery button{
+  width:100%;min-width:0;padding:0;border-radius:10px;text-align:left;overflow:hidden;
+  background:var(--la-quiet);border:1px solid transparent;
+}
+dialog#lumina-settings .lm-ap-gallery img{display:block;width:100%;height:auto;max-height:140px;aspect-ratio:16/9;object-fit:cover}
+dialog#lumina-settings .lm-ap-gallery span{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;padding:6px 10px}
+dialog#lumina-settings .lm-ap-gallery button[aria-pressed=true]{color:var(--la-spot);background:var(--la-selected);border-color:var(--la-spot)}
+dialog#lumina-settings .lm-ap-gallery button[aria-pressed=true] span:after{content:"✓";font-weight:600}
+dialog#lumina-settings [data-lm-wall-state]{margin-bottom:6px}
+dialog#lumina-settings .lm-ap-reset{margin-top:12px}
+@media (prefers-reduced-motion:no-preference){
+  :root[data-lm-motion=auto] #lumina-settings input[type=checkbox]::after{transition:transform var(--lm-control-duration) var(--lm-control-ease)}
+  :root[data-lm-motion=auto] #lumina-settings .lm-ap-gallery img{transition:scale var(--lm-panel-duration) var(--lm-panel-ease)}
+  :root[data-lm-motion=auto] #lumina-settings .lm-ap-gallery button:hover img{scale:1.025}
+}
+@media(max-width:740px){
+  dialog#lumina-settings{width:calc(100vw - 24px);height:calc(100dvh - 32px);border-radius:12px}
+  dialog#lumina-settings header{padding:12px 16px}
+  dialog#lumina-settings header p{font-size:12px}
+  dialog#lumina-settings .lm-ap-region{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  dialog#lumina-settings nav{flex-direction:row;padding:6px 12px;scrollbar-width:thin}
+  dialog#lumina-settings nav button{flex:none;padding-inline:8px;min-height:32px;font-size:13px}
+  dialog#lumina-settings .lm-ap-scroll{padding:0 16px 16px;scrollbar-gutter:auto}
+  dialog#lumina-settings .lm-ap-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
+@media(max-width:490px){
+  dialog#lumina-settings header{align-items:flex-start;gap:8px}
+  dialog#lumina-settings h2{font-size:17px}
+  dialog#lumina-settings header p{display:none}
+  dialog#lumina-settings header button{font-size:13px;padding:4px 8px;min-height:30px}
+  dialog#lumina-settings section>label:has(select,input[type=file]){grid-template-columns:1fr;gap:6px;padding-block:8px}
+  dialog#lumina-settings section>label:has(output){grid-template-columns:minmax(70px,1fr) minmax(82px,33%) 44px;gap:8px}
+}
+@media(forced-colors:active){
+  dialog#lumina-settings input[type=checkbox]{appearance:auto}
+  dialog#lumina-settings input[type=checkbox]::after{display:none}
+}

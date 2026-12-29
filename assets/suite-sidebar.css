@@ -1,6 +1,6 @@
 /* Only the registry-owned workspace list body is switched. Existing rows stay mounted.
    Global navigation, pinned state, other injected actions, search and the footer stay native. */
-[data-sidebar-list-area]:has(> .lm-side[data-show-lumina]) > :not(.lm-side):is([role=tree],:has([role=tree]),:has([data-row-key])) { display:none !important }
+[data-sidebar-list-area]:has(> .lm-side[data-show-lumina]) > :not(.lm-side):is([class*="_treeBody"],:has(> [role=tree] [data-row-key^="session:"])) { display:none !important }
 .lm-side {
   --lm-side-ink:var(--lumina-ink,var(--dsw-alias-label-primary,#222435));
   --lm-side-muted:var(--lumina-muted,var(--dsw-alias-label-secondary,#494e62));
@@ -65,6 +65,13 @@ body[data-ds-dark-theme] .lm-side, html[data-theme=dark] .lm-side {
 .lm-side .lm-side-save.lm-side-danger { background:var(--lm-side-danger) }
 .lm-side .lm-side-save:not(:disabled):hover { background:var(--lm-side-ink) }
 .lm-side[data-view=native] { padding-bottom:0 }
+/* Large trees share the native scrollport. Keep the same row metrics for touch
+   and pointer input, and opt out of browser scroll anchoring on recycled rows. */
+.lm-side .lm-side-body[data-lm-window] { position:relative; overflow-anchor:none }
+.lm-side .lm-side-body[data-lm-window] > [data-lm-index] {
+  position:absolute; inset-inline:0; height:var(--lm-side-step); min-height:0;
+}
+.lm-side .lm-side-body[data-lm-window] > .lm-side-more { right:auto; max-width:100% }
 @media (hover:hover) {
   .lm-side .lm-side-line:not(:hover,:focus-within) .lm-side-row-action { position:absolute; right:0; opacity:0; pointer-events:none }
   .lm-side .lm-side-line:is(:hover,:focus-within) :is(.lm-side-state,.lm-side-total) { display:none }

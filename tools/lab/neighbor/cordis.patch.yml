@@ -1,0 +1,4 @@
+- insert:
+    - id: lab-neighbor
+      name: '@lab/dsh-neighbor'
+      disabled: false

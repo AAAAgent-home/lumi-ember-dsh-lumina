@@ -1,0 +1,29 @@
+@echo off
+setlocal EnableExtensions DisableDelayedExpansion
+for /f "tokens=2 delims=:" %%C in ('chcp') do set "LM_CP=%%C"
+chcp 65001 >nul
+set "LM_CODE=1"
+set "npm_config_offline=true"
+set "npm_config_fetch_retries=0"
+set "LM_CLI=%~1"
+if not defined LM_CLI if exist "%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" set "LM_CLI=%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd"
+if not defined LM_CLI set "LM_CLI=%ProgramFiles%\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd"
+if not exist "%LM_CLI%" (
+  echo Desktop CLI not found. Drop the official resources\runtime\cli\bin\dsh.cmd on this helper.
+  goto finish
+)
+set "LM_PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if not exist "%LM_PS%" goto finish
+echo Lumina @VERSION@  ^|  @ACTION@
+echo Save drafts, disable any old Lumina plugin and quit DSH before installing.
+"%LM_PS%" -NoLogo -NonInteractive -NoProfile -Command "$ErrorActionPreference='Stop'; $v=(& $env:LM_CLI --version | Out-String).Trim(); if ($LASTEXITCODE -ne 0 -or $v -ne '@HOST@'){Write-Output ('Expected Desktop @HOST@. Detected '+$v);exit 2}"
+if errorlevel 1 goto finish
+@OPERATION@
+if errorlevel 1 goto finish
+set "LM_CODE=0"
+echo @SUCCESS@
+:finish
+if not "%LM_CODE%"=="0" echo Operation failed. Check the version, paths and access in the installation guide.
+if not "%LM_NO_PAUSE%"=="1" pause
+if defined LM_CP chcp %LM_CP% >nul
+exit /b %LM_CODE%

@@ -84,6 +84,7 @@ body[data-lumina-theme=light] .lm-manager { color-scheme: light }
 .lm-manager .lm-notice { flex: none; padding: 8px var(--lm-edge); background: var(--lm-subtle); overflow-wrap: anywhere; max-height: 20vh; overflow: auto }
 .lm-manager .lm-layout { display: grid; flex: 1; min-height: 0; grid-template-columns: clamp(300px,35%,420px) minmax(0,1fr); grid-template-rows: minmax(0,1fr) }
 .lm-manager .lm-results, .lm-manager .lm-preview { display: flex; flex-direction: column; min-height: 0 }
+.lm-manager .lm-layout { overflow:clip }
 .lm-manager .lm-results { border-right: 1px solid var(--lm-line); background: var(--lm-subtle) }
 .lm-manager :is(.lm-list,.lm-messages,.lm-preview-head,.lm-options,.lm-popover,.lm-properties) { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--lm-line) transparent }
 .lm-manager .lm-list-header { justify-content: space-between; padding: 8px var(--lm-edge); font-size: 12px; color: var(--lm-muted) }
@@ -113,6 +114,12 @@ body[data-lumina-theme=light] .lm-manager { color-scheme: light }
 .lm-manager .lm-messages { flex: 1; min-height: 0; padding: 0 var(--lm-edge) 16px; user-select: text }
 .lm-manager .lm-messages:focus-visible { outline-offset: -2px }
 .lm-manager .lm-message { padding: 16px 0; max-width: 48em; margin: auto }
+/* Preserve full text selection and native page search. Chromium can skip layout
+   of long off-screen transcripts and remembers their measured heights. */
+.lm-manager .lm-message {
+  content-visibility:auto;
+  contain-intrinsic-block-size:auto calc(32px + var(--lm-text-estimate,3.6em));
+}
 .lm-manager .lm-message + .lm-message { border-top: 1px solid var(--lm-line) }
 .lm-manager .lm-author { justify-content: space-between; color: var(--lm-amber); margin-bottom: 4px }
 .lm-manager .lm-author button { min-height: 28px; font-size: 12px; color: var(--lm-muted) }

@@ -10,7 +10,7 @@ export const nm=path.join(runtime,'dsh','node_modules','@deepseek-ai');
 export const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json')));
 const dir=p=>{fs.mkdirSync(p,{recursive:true});return p};
 const json=(f,d)=>fs.writeFileSync(f,JSON.stringify(d,null,2)+'\n');
-export function setup(name,kind='web',source=root,{plugin=true,fixtures=true,worktrees=false,models=true,preserveProfile=false,ownedTemp=false,synthetic=0,approvalTest=false}={}){
+export function setup(name,kind='web',source=root,{plugin=true,fixtures=true,worktrees=false,models=true,sampleSize=0,stageFixture=false,preserveProfile=false,ownedTemp=false,synthetic=0,approvalTest=false}={}){
  if(!/^[a-z][a-z0-9-]{0,40}$/.test(name)||!['desktop','web'].includes(kind))throw Error('Invalid isolated profile');
  const index=path.join(root,'.astra','owned-'+name+'.json');
  let lab=dir(path.join(root,'.astra','lab-'+name));
@@ -44,9 +44,10 @@ export function setup(name,kind='web',source=root,{plugin=true,fixtures=true,wor
    DSH_DESKTOP_PNPM_ENTRY:path.join(desktop,'resources','runtime','primary-runtime','dependencies','pnpm','bin','pnpm.mjs'),
    DSH_DESKTOP_DIAGNOSTIC_FILE:path.join(lab,'logs','desktop-error.log')});
  for(const sub of ['AppData/Local','AppData/Roaming','AppData/LocalLow','Desktop','Documents','Downloads'])dir(path.join(folders.profile,sub));
+ if(sampleSize)env.LUMINA_LAB_ROWS=String(sampleSize);
  if(models&&kind==='desktop')env.DEEPSEEK_API_KEY='lumina-isolated-dummy-not-a-credential';
  const cwd=dir(path.join(lab,'projects','sociology')), gitDir=dir(path.join(lab,'projects','git-source'));
- if(fixtures&&!fs.existsSync(path.join(gitDir,'.git'))){
+ if(fixtures&&!preserveProfile&&!fs.existsSync(path.join(gitDir,'.git'))){
    const git=args=>execFileSync('git',args,{cwd:gitDir,env,windowsHide:true,stdio:'pipe'});
    git(['init','-b','main']);git(['config','user.name','Lumina lab']);git(['config','user.email','lab@example.invalid']);
    fs.writeFileSync(path.join(gitDir,'notes.md'),'base\n');fs.writeFileSync(path.join(gitDir,'.gitignore'),'.agents/\n*.tmp\n');
@@ -68,7 +69,7 @@ export function setup(name,kind='web',source=root,{plugin=true,fixtures=true,wor
     bundles.push(name);deps[name]=version;return target;
  }
  if(fixtures){
-   const name='@local/lumina-synthetic-lab', target=install(name,'1.0.0');
+   const name='@local/lumina-synthetic-lab', target=stageFixture?dir(path.join(lab,'fixture-src')):install(name,'1.0.0');
    json(path.join(target,'package.json'),{name,version:'1.0.0',private:true,type:'module',main:'index.mjs',dsh:{bundle:{patch:'./cordis.patch.yml'}}});
    fs.writeFileSync(path.join(target,'cordis.patch.yml'),'- insert:\n    - id: lumina-synthetic-lab\n      name: '+JSON.stringify(name)+'\n');
    fs.copyFileSync(new URL('./fixture.mjs',import.meta.url),path.join(target,'index.mjs'));

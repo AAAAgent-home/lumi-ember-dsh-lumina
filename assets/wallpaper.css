@@ -1,0 +1,22 @@
+/* Holograms and full-frame scenes stay behind the host's reading and input surfaces. */
+body[data-dsh-lumina-amber] #lumina-scene[data-lm-wall] :is(#lumina-scene-image,.lumina-scene-video,.lumina-scene-transition){
+  width:100%;height:calc(100% - min(var(--lm-safe-top,36px),10vh));position:absolute;
+  inset:min(var(--lm-safe-top,36px),10vh) 0 0;object-fit:cover;
+  object-position:var(--lm-focus-x,71%) var(--lm-focus-y,22%);
+  opacity:min(.94,calc(var(--lumina-scene-opacity,.42) * 1.7))!important;
+  filter:none;pointer-events:none;
+}
+body[data-dsh-lumina-amber] #lumina-scene[data-lm-wall] :is(#lumina-scene-image,.lumina-scene-video,.lumina-scene-transition)[hidden]{display:none!important}
+body[data-dsh-lumina-amber] #lumina-scene[data-lm-wall] .lumina-scene-transition{opacity:0!important;transition:none}
+body[data-dsh-lumina-amber] #lumina-scene[data-lm-wall]::after{
+  top:min(var(--lm-safe-top,36px),10vh);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--lumina-paper) 80%,transparent),color-mix(in srgb,var(--lumina-paper) 18%,transparent) 37%,transparent 70%),
+  linear-gradient(180deg,transparent 31%,color-mix(in srgb,var(--lumina-paper) 34%,transparent) 59%,transparent);
+}
+body[data-dsh-lumina-amber]:has(#lumina-scene[data-lm-wall]:not([hidden])) #lumina-amber-art:not([hidden]){display:none!important}
+body[data-dsh-lumina-amber] #lumina-scene[data-lm-wall] .lumina-atmosphere{display:none}
+body[data-dsh-lumina-amber]:has(#lumina-scene[data-lm-wall]) [data-chat-flow]{backdrop-filter:none;background:color-mix(in srgb,var(--lumina-paper) 94%,transparent)!important}
+body[data-dsh-lumina-amber] #lumina-scene[data-in-chat=true][data-lm-wall]::after{background:color-mix(in srgb,var(--lumina-paper) 34%,transparent)}
+#lumina-settings [data-lm-wall-state]{font-size:13px;line-height:1.6;color:var(--lumina-muted,currentColor)}
+@media(max-aspect-ratio:1/1){body[data-dsh-lumina-amber] #lumina-scene[data-lm-wall]{--lm-focus-x:var(--lm-narrow,71%)!important}}
+@media(prefers-reduced-motion:reduce){.lumina-scene-transition{display:none!important}}

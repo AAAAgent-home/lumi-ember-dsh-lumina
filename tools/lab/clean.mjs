@@ -48,6 +48,46 @@ try{
  report.pluginListing=body.split('\n').filter(x=>/流眄|lumina|lumi-ember|0\.0\.1/i.test(x)).slice(0,12);
  await shot('plugins');
  if(action!=='removed'&&!report.pluginListing.some(t=>/流眄|dsh-lumina/.test(t)))throw Error('Missing Lumina entry in loaded plugin manager');
+ if(action==='toggle'){
+   const target=page.getByText(pkg.name,{exact:true}).first();
+   await target.click();
+   const control=page.getByRole('switch',{name:'启用 '+pkg.name,exact:true}).first();
+   await control.waitFor({timeout:12000});
+   const state=async()=>{
+     const value=await page.evaluate(()=>({
+       skins:document.querySelectorAll('body[data-dsh-lumina-amber]').length,
+       launchers:document.querySelectorAll('[data-lm-launch]').length, css:document.querySelectorAll('link[data-lm-suite]').length,
+       pet:document.querySelectorAll('#lumina-sidebar-mascot,.lm-pet').length,
+       listeners:document.querySelectorAll('.lm-side').length,
+       own:document.querySelectorAll('#lumina-archive-layer,#lumina-settings').length,
+       media:document.querySelectorAll('.lumina-scene-video').length,
+       globals:['LuminaState','LuminaSignals','LuminaDynamics','__luminaGlobalSettings'].filter(k=>!!window[k])
+     }));
+     return value;
+   };
+   report.states=[];
+   await shot('active');
+   for(const enabled of [false,true]){
+     await control.waitFor();assert.equal(await control.getAttribute('aria-checked'),String(!enabled));
+     await control.click();await wait(1500);await shot(enabled?'enable-request':'disable-request');
+     const decision=page.getByRole('button',{name:/^(确认|停用|禁用|启用|确认停用|确认禁用|继续|应用并重载)$/}).last();
+     if(await decision.isVisible())await decision.click();
+     const end=Date.now()+44000;
+     while(Date.now()<end){
+        if((await control.getAttribute('aria-checked',{timeout:1300}).catch(()=>null))===String(enabled)
+          && (await launcher.count())===(enabled?1:0))break;
+        await wait(420);
+     }
+     await wait(880);
+     const values=await state();report.states.push({enabled,...values});
+     await shot(enabled?'reenabled':'disabled');console.log('STATE',JSON.stringify(values));
+     for(const key of ['skins','launchers','css','listeners','media'])assert.equal(values[key],Number(enabled),key);
+     if(!enabled)assert.deepEqual(values.globals,[]);
+     check('Desktop plugin manager '+(enabled?'re-enabled with 1 instance':'disabled, UI removed'));
+   }
+   await launcher.click();await page.locator('.lm-manager').waitFor();
+   await page.keyboard.press('Escape');check('manager operational after toggle');
+ }
  await page.getByText('新会话',{exact:true}).first().click().catch(()=>{});
  await wait(1700);
  console.log('LISTING',report.pluginListing);

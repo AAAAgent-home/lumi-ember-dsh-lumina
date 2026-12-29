@@ -1,4 +1,5 @@
 // DSH 0.4 Host 只读适配。只从注入的服务读取，不推断 DSH_HOME，也不打开或恢复 Agent。
+import { setImmediate as yieldToHost } from 'node:timers/promises';
 import { isConversationEvent, buildCopyVariants } from './copy.js';
 import { searchSessions } from './search.js';
 import { visibleMessages } from './model.js';
@@ -48,7 +49,7 @@ function registryView(registry, meta) {
     for (const id of ws.sessionIds) add(id, ws.id);
   }
   for (const id of [...archived, ...pinned]) add(id);
-  return {workspaces, owners, sections, tags, add, partial};
+  return {workspaces, owners, sections, tags, add, get partial(){return partial;}, set partial(v){partial=!!v;}};
 }
 
 function filterCandidates(catalog, filters) {
@@ -213,7 +214,7 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     return result;
   }
 
-  async function readRow(row, signal, {full = false, snapshot} = {}) {
+  async function readRow(row, signal, {full = false, snapshot, inspectedLog} = {}) {
     const {id} = row;
     signal?.throwIfAborted();
     try {
@@ -231,14 +232,14 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
       if (!summary || full) {
         const values = full ? {} : projected(ctx, header, live);
         if (full || !['title','workingDirectory','agentPreset','modelSelection','sessionListMetadata'].every(k => Object.hasOwn(values, k))) {
-          const log = await loadLog(ctx, id, signal);
+          const log = inspectedLog || await loadLog(ctx, id, signal);
           if (log.header && log.header.id !== id) throw failure('记录与请求的 ID 不匹配');
           events = log.events;
         }
         summary = summarize(header, values, events);
-        if (!live && revision != null) {
+        if (!live && !inspectedLog && revision != null && summary.title.length<=1024 && summary.workingDirectory.length<=2048) {
           summaries.set(id, {revision, summary});
-          if (summaries.size > 1000) summaries.delete(summaries.keys().next().value);
+          if (summaries.size > 8192) summaries.delete(summaries.keys().next().value);
         }
       }
       const current = {...row, ...summary, live: sessions ? !!live : null, missing: false, readFailed: false};
@@ -273,7 +274,20 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     return readRow(view.owners.get(id), signal, {full: true});
   }
 
-  async function list(filters = {}, signal) {
+  // One short-lived registry view for a single worktree inspection. Each
+  // target is still read from its own current Host lease and live agent.
+  async function inspection(signal){
+    signal?.throwIfAborted();
+    const view=await catalog();
+    return {ids:[...view.owners.keys()],partial:view.partial,
+      async read(id, lease) {
+        requireId(id);
+        if(lease?.header?.id!==id||!Array.isArray(lease.events))throw failure('会话快照与请求不匹配。');
+        view.add(id);
+        return (await readRow(view.owners.get(id),signal,{full:true,inspectedLog:lease})).row;
+      }};
+  }
+  async function collect(filters = {}, signal, all = false) {
     signal?.throwIfAborted();
     const view = await catalog();
     const persisted = new Map();
@@ -298,13 +312,18 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     const includeTools = filters.includeTools === true;
     const index = await queryIndex(ctx, rows, query, includeTools, signal);
     // 优先核查有索引命中的记录。覆盖不足时仍须补查其他候选，最终排序不随异步完成顺序变化。
-    const queue = rows.map((row, i) => ({row, i})).sort((a,b) => +index.hits.has(b.row.id) - +index.hits.has(a.row.id));
+    const queue = rows.map((row, i) => ({row, i}));
+    if(index.hits.size)queue.sort((a,b) => +index.hits.has(b.row.id) - +index.hits.has(a.row.id));
     const matches = [];
     let cursor = 0, failed = 0;
     async function worker() {
       while (cursor < queue.length) {
         signal?.throwIfAborted();
         const {row, i} = queue[cursor++];
+        if ((cursor & 127) < 4 && cursor >= 128) {
+          await yieldToHost();
+          signal?.throwIfAborted();
+        }
         const {row: result, events} = await readRow(row, signal, {full: !!query, snapshot: persisted.get(row.id)});
         if (result.missing || result.readFailed) failed++;
         if (query) {
@@ -326,7 +345,7 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     const focus = filters.focusId ? filtered.findIndex(row => row.id === filters.focusId) : -1;
     if (focus >= 0) offset = Math.floor(focus / limit) * limit;
     return {
-      sessions: filtered.slice(offset, offset + limit), total, offset, next: offset + limit < total ? offset + limit : null,
+      sessions: all ? filtered : filtered.slice(offset, offset + limit), total, offset, next: !all && offset + limit < total ? offset + limit : null,
       workspaces: view.workspaces, sections: view.sections, tags: [...view.tags].sort(),
       coverage: coverageReport(index, view.partial, failed, query, rows.length),
     };
@@ -361,5 +380,8 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     return {...buildCopyVariants(row, events), sessionLink: ''}; // 由注册入口生成当前授权 Host 可定位的链接。
   }
 
-  return {list, preview, copy, sourceFor: async (id, signal) => (await single(id, signal)).row};
+  // The list command always goes through the bounded public interface.
+  const list=(filters,signal)=>collect(filters,signal);
+  const listAll=signal=>collect({view:'all'},signal,true);
+  return {list, listAll, inspection, preview, copy, sourceFor: async (id, signal) => (await single(id, signal)).row};
 }

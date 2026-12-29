@@ -63,6 +63,7 @@ body[data-dsh-lumina-amber]{
  --dsw-specific-sidebar-fill:color-mix(in srgb,var(--lumina-paper) 96%,transparent);
  --dsw-specific-input-major:color-mix(in srgb,var(--lumina-paper) 93%,transparent);
  --dsw-specific-selector:var(--lumina-tint);
+ --dsw-specific-bubble:color-mix(in srgb,var(--lumina-accent) 10%,var(--lumina-tint));
  --dsw-specific-menu:var(--dsw-alias-bg-layer-3);
  --dsw-focus-ring-width:2px;
  --dsw-focus-ring-color:var(--lumina-accent);
@@ -129,14 +130,14 @@ body[data-dsh-lumina-amber] [class*=sidebarCol]{scrollbar-color:color-mix(in srg
 #lumina-archive-count{margin-left:auto;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--lumina-tint);color:var(--lumina-accent);font-size:11px;font-weight:600;line-height:22px;text-align:center}
 #lumina-archive-count[hidden],#lumina-archive-slot[hidden],#lumina-archive-layer[hidden],#lumina-delete-confirm[hidden]{display:none!important}
 
-body[data-dsh-lumina-amber] [data-slot=sidebar] :is(button[aria-selected=true],[aria-current=page]){background:var(--lumina-tint)!important;color:var(--lumina-accent);box-shadow:inset 3px 0 var(--lumina-accent)}
+body[data-dsh-lumina-amber] [data-slot=sidebar] :is([data-row-key][aria-selected=true],[data-row-key][aria-current=page]){background:var(--lumina-tint)!important;color:var(--lumina-accent);box-shadow:inset 3px 0 var(--lumina-accent)}
 body[data-dsh-lumina-amber] [data-row-key^="session:"]{border-radius:var(--lumina-radius);transition:background-color .14s ease,color .14s ease,opacity .14s ease}
 body[data-dsh-lumina-amber] [data-row-key^="session:"]:hover{background:color-mix(in srgb,var(--lumina-tint) 58%,transparent)!important}
 body[data-dsh-lumina-amber] [data-lumina-session-row][aria-selected=true]{background:var(--lumina-tint)!important;color:var(--lumina-accent)!important}
 body[data-dsh-lumina-amber] [data-lumina-archived-row]{opacity:.7;box-shadow:inset 2px 0 color-mix(in srgb,var(--lumina-accent) 54%,transparent)}
 body[data-dsh-lumina-amber] [data-slot="conversation.header"]>header{border-bottom:1px solid var(--lumina-border);background:color-mix(in srgb,var(--lumina-paper) 91%,transparent);backdrop-filter:blur(12px)}
-body[data-dsh-lumina-amber] :is([role=dialog],[role=alertdialog],[role=menu],[data-menu-material],[data-radix-popper-content-wrapper]>*){color:var(--lumina-ink);border-color:var(--lumina-border);box-shadow:var(--dsw-shadow-lv2)}
-body[data-dsh-lumina-amber] :is([role=dialog],[role=alertdialog]){background:color-mix(in srgb,var(--lumina-paper) 98%,transparent)!important;border:1px solid var(--lumina-border)}
+body[data-dsh-lumina-amber] :is([role=dialog]:has(>nav [class$=_navList]),[data-context-menu],[data-menu-material],#lumina-settings,.lumina-boot-settings){color:var(--lumina-ink);border-color:var(--lumina-border);box-shadow:var(--dsw-shadow-lv2)}
+body[data-dsh-lumina-amber] :is([role=dialog]:has(>nav [class$=_navList]),#lumina-settings,.lumina-boot-settings){background:color-mix(in srgb,var(--lumina-paper) 98%,transparent)!important;border:1px solid var(--lumina-border)}
 body[data-lumina-icons=true] [data-lumina-icon]{position:relative}
 body[data-lumina-icons=true] [data-lumina-icon] svg:first-of-type{visibility:hidden}
 body[data-lumina-icons=true] [data-lumina-icon]::before{content:'';position:absolute;left:12px;top:50%;transform:translateY(-50%);width:20px;height:20px;background:currentColor;mask:center/contain no-repeat var(--lumina-icon);-webkit-mask:center/contain no-repeat var(--lumina-icon);pointer-events:none}
@@ -149,7 +150,7 @@ body[data-lumina-icons=true] [data-lumina-icon]::before{content:'';position:abso
 [data-lumina-icon=search]{--lumina-icon:url(search.svg)}
 [data-lumina-icon=new]{--lumina-icon:url(new.svg)}
 body[data-lumina-panels=true] :is([data-composer-card],[data-composer-seat]){background:color-mix(in srgb,var(--lumina-paper) 94%,transparent)!important;color:var(--lumina-ink);border-color:var(--lumina-border)!important;border-radius:var(--lumina-radius);box-shadow:0 16px 48px #11121f18}
-body[data-dsh-lumina-amber] :is(textarea,[contenteditable=true]):focus-visible{outline:2px solid var(--lumina-accent);outline-offset:4px}
+body[data-dsh-lumina-amber] :is([class*=_composer],.lm-dialog,#lumina-settings) :is(textarea,[contenteditable=true]):focus-visible{outline:2px solid var(--lumina-accent);outline-offset:4px}
 body[data-dsh-lumina-amber] ::selection{background:var(--lumina-accent);color:var(--lumina-paper)}
 #lumina-amber-art{position:fixed;right:24px;bottom:100px;z-index:0;max-height:65vh;pointer-events:none;user-select:none;mask-image:linear-gradient(#000 75%,transparent)}
 #lumina-amber-art img{display:block;width:100%;max-height:65vh;object-fit:contain}
@@ -297,7 +298,7 @@ body[data-dsh-lumina-amber] #lumina-sidebar-mascot{flex-shrink:0}
 .lumina-appearance-backdrop{position:absolute;inset:0;border:0;background:#0008}
 .lumina-appearance-dialog{position:relative;width:min(480px,100%);max-height:88vh;overflow:auto;background:var(--lumina-paper);border:1px solid var(--lumina-border);border-radius:16px;padding:12px;box-shadow:0 16px 48px #0003}
 .lumina-appearance-dialog>button{display:block;margin-left:auto}
-body[data-dsh-lumina-amber] :is(button,select):focus-visible{outline:2px solid var(--lumina-accent);outline-offset:3px}
+body[data-dsh-lumina-amber] :is(#lumina-settings,#lumina-sidebar-mascot,.lm-settings,.lm-manager,.lm-dialog) :is(button,select):focus-visible{outline:2px solid var(--lumina-accent);outline-offset:3px}
 body[data-dsh-lumina-amber] [data-chat-flow]{background:color-mix(in srgb,var(--lumina-paper) 96%,transparent);line-height:1.75}
 body[data-dsh-lumina-amber] [data-composer-card]{background:color-mix(in srgb,var(--lumina-paper) 97%,transparent)!important}
 body[data-lumina-layout=compact] [data-lumina-icon]{min-height:32px!important}
@@ -315,7 +316,7 @@ body[data-lumina-sidebar-collapsed=true] :is(#lumina-sidebar-mascot,#lumina-arch
 body[data-dsh-lumina-amber] #lumina-amber-brand{right:112px;max-width:calc(100vw - 144px)}
 @media(max-width:600px){body[data-dsh-lumina-amber] :is(#lumina-amber-brand,#lumina-circuit-frame){display:none!important}}
 body[data-dsh-lumina-amber]{--dsw-alias-label-tertiary:var(--lumina-muted);--dsw-alias-label-caption:var(--lumina-muted)}
-body[data-dsh-lumina-amber] [role=dialog] nav button[aria-current=true]{background:var(--lumina-tint)!important;color:var(--lumina-ink)!important;box-shadow:inset 3px 0 var(--lumina-accent)}
+body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList]) nav button[aria-current=true]{background:var(--lumina-tint)!important;color:var(--lumina-ink)!important;box-shadow:inset 3px 0 var(--lumina-accent)}
 /* The entry belongs to the collapsed rail, not to an overlay: it must not cover the session title. */
 .lumina-compact-appearance-trigger{display:none;align-items:center;gap:8px;margin:0 12px 12px;padding:6px 12px;background:var(--lumina-tint);color:var(--lumina-accent);border:1px solid var(--lumina-border);border-radius:14px;font:inherit;font-size:11px;cursor:pointer}
 body[data-lumina-sidebar-collapsed=true] .lumina-compact-appearance-trigger{display:flex}
@@ -351,14 +352,14 @@ body[data-dsh-lumina-amber]:not(:has([class*=composerHero])) #lumina-amber-art,
 body[data-dsh-lumina-amber]:has([data-chat-flow],[role=dialog]) #lumina-amber-art{display:none!important}
 /* The host settings use a fixed desktop navigation column; stack it on phones. */
 @media(max-width:600px){
- body[data-dsh-lumina-amber] [role=dialog]:has(>nav){flex-direction:column!important;min-width:0!important}
- body[data-dsh-lumina-amber] [role=dialog]>nav{width:100%!important;min-width:0!important;max-width:none!important;flex:0 0 auto!important;max-height:160px;overflow:auto;border-right:0!important;border-bottom:1px solid var(--lumina-border);padding:12px!important}
- body[data-dsh-lumina-amber] [role=dialog]>nav [class$=_navTitle]{display:none}
- body[data-dsh-lumina-amber] [role=dialog]>nav [class$=_navList]{display:flex!important;flex-wrap:wrap;gap:4px}
- body[data-dsh-lumina-amber] [role=dialog]>nav button{width:auto!important;min-height:36px;white-space:normal}
- body[data-dsh-lumina-amber] [role=dialog]>nav+div{width:100%!important;min-width:0!important;flex:1 1 auto!important;overflow:hidden}
- body[data-dsh-lumina-amber] [role=dialog] [class$=_options]{min-width:0!important;overflow-x:hidden;overflow-wrap:anywhere;padding:12px!important}
- body[data-dsh-lumina-amber] [role=dialog] :is(select,input){max-width:100%;min-width:0}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList]):has(>nav){flex-direction:column!important;min-width:0!important}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList])>nav{width:100%!important;min-width:0!important;max-width:none!important;flex:0 0 auto!important;max-height:160px;overflow:auto;border-right:0!important;border-bottom:1px solid var(--lumina-border);padding:12px!important}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList])>nav [class$=_navTitle]{display:none}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList])>nav [class$=_navList]{display:flex!important;flex-wrap:wrap;gap:4px}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList])>nav button{width:auto!important;min-height:36px;white-space:normal}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList])>nav+div{width:100%!important;min-width:0!important;flex:1 1 auto!important;overflow:hidden}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList]) [class$=_options]{min-width:0!important;overflow-x:hidden;overflow-wrap:anywhere;padding:12px!important}
+ body[data-dsh-lumina-amber] [role=dialog]:has(>nav [class$=_navList]) :is(select,input){max-width:100%;min-width:0}
 }
 /* §5.6: a maximised right panel is a working surface. Body-level decoration resolves below
    content (see base-skin.css z-index), so nothing draws across the panel; the fullscreen state
@@ -377,7 +378,16 @@ body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) [data-chat-flow]{--l
    which is why the skin has to supply the ground. */
 body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) [data-rightbar-fullscreen]{background:var(--lumina-paper)}
 body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) :is(#lumina-scene,#lumina-amber-art,.lumina-atmosphere){display:none}
-body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) :is([data-dsh-panel-host],[data-dsh-better-sidebar]){--dsw-alias-bg-layer-1:var(--lumina-paper);--dsw-alias-bg-layer-2:color-mix(in srgb,var(--lumina-tint) 94%,var(--lumina-paper));--dsw-alias-bg-base:var(--lumina-paper)}
+body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) [data-dsh-panel-host]{--dsw-alias-bg-layer-1:var(--lumina-paper);--dsw-alias-bg-layer-2:color-mix(in srgb,var(--lumina-tint) 94%,var(--lumina-paper));--dsw-alias-bg-base:var(--lumina-paper)}
+/* Native docked and floating tools require a solid reading surface even in
+   split mode. Keep the full-viewport host and collapsed rail transparent. */
+body[data-dsh-lumina-amber] [data-sidebar-right-panel] :is([data-dockkit-pane],[data-dockkit-content]),
+body[data-dsh-lumina-amber] [data-sidebar-right-panel][data-sidebar-right-open] div[data-sidebar-right-tab]{
+  --dsw-alias-bg-base:var(--lumina-paper);
+  --dsw-alias-bg-layer-1:var(--lumina-paper);
+  --dsw-alias-bg-layer-2:color-mix(in srgb,var(--lumina-ink) 5%,var(--lumina-paper));
+  background-color:var(--lumina-paper);
+}
 /* The ground goes on the panel box itself and on the right column, both stable hooks
    ([data-dsh-panel], [data-rightbar-col]) — they sit behind their own content, so the fill
    covers the chat the maximised panel hangs over without covering the panel. Painting
@@ -423,11 +433,11 @@ body[data-dsh-lumina-amber][data-lumina-reading=open] [data-chat-flow]{backgroun
 /* Primary: conversation and composer. Secondary: navigation. Tertiary: character.
    Existing palette roles are retained; all additions use semantic tokens. */
 body[data-dsh-lumina-amber]{--lumina-radius:16px;--lumina-glass:color-mix(in srgb,var(--lumina-paper) var(--lumina-glass-opacity,92%),transparent);--lumina-popup:color-mix(in srgb,var(--lumina-paper) 98%,transparent)}
-body[data-dsh-lumina-amber] :is([role=menu],[role=listbox],[role=dialog]){background:var(--lumina-popup);color:var(--lumina-ink)}
+body[data-dsh-lumina-amber] :is([data-context-menu],#lumina-settings,[role=dialog]:has(>nav [class$=_navList])){background:var(--lumina-popup);color:var(--lumina-ink)}
 body[data-dsh-lumina-amber] [data-chat-flow]{background:var(--lumina-glass);border-radius:var(--lumina-radius);line-height:1.7}
-body[data-dsh-lumina-amber] :is(textarea,[contenteditable=true]){color:var(--lumina-ink)}
+body[data-dsh-lumina-amber] :is([class*=_composer],.lm-dialog,#lumina-settings) :is(textarea,[contenteditable=true]){color:var(--lumina-ink)}
 body[data-dsh-lumina-amber] #lumina-amber-art{right:24px;pointer-events:none;z-index:0}
-#lumina-settings{font:14px/1.6 'Segoe UI','Microsoft YaHei',sans-serif;color:var(--lumina-ink,CanvasText);background:var(--lumina-popup,Canvas);border:1px solid var(--lumina-border,ButtonBorder);border-radius:16px;box-shadow:0 24px 72px #0006}
+#lumina-settings:not(dialog){font:14px/1.6 'Segoe UI','Microsoft YaHei',sans-serif;color:var(--lumina-ink,CanvasText);background:var(--lumina-popup,Canvas);border:1px solid var(--lumina-border,ButtonBorder);border-radius:16px;box-shadow:0 24px 72px #0006}
 #lumina-settings[hidden],#lumina-particles[hidden]{display:none!important}
 #lumina-settings label{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:14px 0}
 #lumina-settings :is(select,input,button){max-width:100%;font:inherit;color:inherit}
@@ -448,7 +458,7 @@ body[data-dsh-lumina-amber] #lumina-scene-image{width:100%;height:100%;object-fi
 body[data-dsh-lumina-amber] #lumina-amber-art:not([hidden]){display:block!important;position:fixed;right:4vw;bottom:76px;width:var(--lumina-art-width,280px)!important;max-width:28vw;opacity:var(--lumina-art-opacity,.55)!important;z-index:0;pointer-events:none}
 body[data-dsh-lumina-amber] #lumina-portrait{width:100%;height:auto;max-height:76vh;object-fit:contain}
 body[data-dsh-lumina-amber] [data-chat-flow]{padding:24px;background:var(--lumina-glass)!important;border:1px solid var(--lumina-border);box-shadow:0 12px 40px color-mix(in srgb,var(--lumina-ink) 6%,transparent);backdrop-filter:blur(var(--lumina-glass-blur,16px));margin-bottom:20px}
-body[data-dsh-lumina-amber] textarea{border:1px solid var(--lumina-border);border-radius:16px;background:var(--lumina-glass);padding:18px;box-sizing:border-box;box-shadow:0 8px 24px color-mix(in srgb,var(--lumina-ink) 5%,transparent)}
+body[data-dsh-lumina-amber] [class*=_composer] textarea{border:1px solid var(--lumina-border);border-radius:16px;background:var(--lumina-glass);padding:18px;box-sizing:border-box;box-shadow:0 8px 24px color-mix(in srgb,var(--lumina-ink) 5%,transparent)}
 body[data-dsh-lumina-amber] #lumina-circuit-frame{opacity:.22}
 body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) #lumina-amber-art{display:none!important}
 @media(max-width:1199px){body[data-dsh-lumina-amber] #lumina-amber-art:not([hidden]){display:none!important}}
@@ -464,3 +474,25 @@ body[data-dsh-lumina-amber] #lumina-amber-brand{display:none}
 .lumina-archive-row-actions button,#lumina-archive-preview button{font:inherit;color:var(--lumina-ink);background:var(--lumina-glass);border:1px solid var(--lumina-border);border-radius:8px;padding:7px 12px;cursor:pointer;min-height:34px}
 .lumina-archive-row-actions button:hover,#lumina-archive-preview button:hover{border-color:var(--lumina-accent)}
 #lumina-archive-status{white-space:pre-wrap;overflow-wrap:anywhere}
+/* Holograms and full-frame scenes stay behind the host's reading and input surfaces. */
+body[data-dsh-lumina-amber] #lumina-scene[data-lm-wall] :is(#lumina-scene-image,.lumina-scene-video,.lumina-scene-transition){
+  width:100%;height:calc(100% - min(var(--lm-safe-top,36px),10vh));position:absolute;
+  inset:min(var(--lm-safe-top,36px),10vh) 0 0;object-fit:cover;
+  object-position:var(--lm-focus-x,71%) var(--lm-focus-y,22%);
+  opacity:min(.94,calc(var(--lumina-scene-opacity,.42) * 1.7))!important;
+  filter:none;pointer-events:none;
+}
+body[data-dsh-lumina-amber] #lumina-scene[data-lm-wall] :is(#lumina-scene-image,.lumina-scene-video,.lumina-scene-transition)[hidden]{display:none!important}
+body[data-dsh-lumina-amber] #lumina-scene[data-lm-wall] .lumina-scene-transition{opacity:0!important;transition:none}
+body[data-dsh-lumina-amber] #lumina-scene[data-lm-wall]::after{
+  top:min(var(--lm-safe-top,36px),10vh);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--lumina-paper) 80%,transparent),color-mix(in srgb,var(--lumina-paper) 18%,transparent) 37%,transparent 70%),
+  linear-gradient(180deg,transparent 31%,color-mix(in srgb,var(--lumina-paper) 34%,transparent) 59%,transparent);
+}
+body[data-dsh-lumina-amber]:has(#lumina-scene[data-lm-wall]:not([hidden])) #lumina-amber-art:not([hidden]){display:none!important}
+body[data-dsh-lumina-amber] #lumina-scene[data-lm-wall] .lumina-atmosphere{display:none}
+body[data-dsh-lumina-amber]:has(#lumina-scene[data-lm-wall]) [data-chat-flow]{backdrop-filter:none;background:color-mix(in srgb,var(--lumina-paper) 94%,transparent)!important}
+body[data-dsh-lumina-amber] #lumina-scene[data-in-chat=true][data-lm-wall]::after{background:color-mix(in srgb,var(--lumina-paper) 34%,transparent)}
+#lumina-settings [data-lm-wall-state]{font-size:13px;line-height:1.6;color:var(--lumina-muted,currentColor)}
+@media(max-aspect-ratio:1/1){body[data-dsh-lumina-amber] #lumina-scene[data-lm-wall]{--lm-focus-x:var(--lm-narrow,71%)!important}}
+@media(prefers-reduced-motion:reduce){.lumina-scene-transition{display:none!important}}

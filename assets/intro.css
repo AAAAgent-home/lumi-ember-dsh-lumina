@@ -1,0 +1,21 @@
+dialog.lumina-boot-overlay[open]{
+ position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;
+ margin:0;padding:0;max-width:none;max-height:none;width:100vw;height:100dvh;
+ border:0;border-radius:0;background:#11121f;overflow:hidden;color:#f6fbfd;
+ opacity:1;transition:opacity var(--lm-exit,.45s) linear;
+}
+dialog.lumina-boot-overlay::backdrop{background:transparent}
+dialog.lumina-boot-overlay[open][data-fading]{opacity:0}
+.lumina-boot-overlay video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lumina-boot-overlay[data-edition=h3] video{object-position:71% 20%}
+.lumina-boot-title{position:relative;align-self:end;margin:0 0 10vh;text-align:center;font:600 28px/1.6 'Segoe UI','Microsoft YaHei',sans-serif;letter-spacing:.16em;text-shadow:0 2px 18px #000}
+.lumina-boot-title small{display:block;font-size:11px;color:#e4d08b;letter-spacing:.2em}
+.lumina-boot-overlay .lumina-boot-skip{
+ position:absolute;right:clamp(12px,3vw,36px);top:clamp(12px,4vh,44px);background:#11121fd9;
+ color:#f6fbfd;border:1px solid #e4d08b;border-radius:20px;padding:10px 18px;
+ font:500 14px/1.3 'Segoe UI','Microsoft YaHei',sans-serif;cursor:pointer;
+ transition:background .18s, transform var(--lm-motion-press-duration,160ms) ease-out;
+}
+.lumina-boot-skip:hover{background:#302c41}
+.lumina-boot-skip:active{transform:scale(.96)}
+.lumina-boot-skip:focus-visible{outline:2px solid #fff;outline-offset:3px}

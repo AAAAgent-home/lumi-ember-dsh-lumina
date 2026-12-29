@@ -1,0 +1,1 @@
+call "%LM_CLI%" plugin --profile desktop remove "@NAME@"

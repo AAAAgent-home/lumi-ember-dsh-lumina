@@ -27,7 +27,7 @@ export async function scenario(label,run,options={}){
    const task=(async()=>{
     try{
      const data=await response.json(),{op,args}=response.request().postDataJSON(),v=data.result;
-     const item={op,status:response.status(),id:args.id,ids:args.ids,query:args.query,action:args.op,source:args.variant,code:data.code,
+     const item={op,status:response.status(),id:args.id,ids:args.ids,queryLength:typeof args.query==='string'?args.query.length:undefined,action:args.op,source:args.variant,code:data.code,
        total:v?.total,read:v?.sessions?.length,partial:v?.coverage?.partial,outcome:v?.status,sessionId:v?.sessionId,
        targets:v?.targets?.map(t=>t.id),deleted:v?.deletedIds,attempted:v?.attemptedIds,deleteCalls:v?.deleteCalls,
        blocked:v?.blockedReason,errors:v?.error||data.message,revision:v?.revision};
@@ -46,7 +46,7 @@ export async function scenario(label,run,options={}){
      await wait(180);
    }
    const fixture=JSON.parse(fs.readFileSync(join(box.lab,'seed.json')));
-   assert.equal(fixture.results.length,19);
+   assert.equal(fixture.results.length,19+(rest.sampleSize||0));
    for(const row of fixture.results)ids[row.n]=row.id;
    const intro=page.getByText('预览版说明',{exact:true}).first();
    if(kind==='web')await intro.waitFor({timeout:16500}).catch(()=>{});

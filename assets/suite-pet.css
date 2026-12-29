@@ -1,0 +1,39 @@
+/* Keep the session list usable on a laptop-sized host. */
+.lm-pet{position:relative;flex:none;align-self:center;block-size:min(var(--lm-pet-height,180px),16vh);aspect-ratio:1;pointer-events:none}
+.lm-pet>img{display:block;width:100%;height:100%;object-fit:contain}
+.lm-pet[hidden],body[data-dsh-lumina-amber] #lumina-archive-slot[hidden],
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot[hidden]{display:none!important}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot{
+ margin:0 12px 6px;padding:4px 4px 8px;border-block-start:none;
+ display:grid;grid-template-columns:minmax(76px,1fr) minmax(102px,1.06fr);grid-template-rows:auto auto auto;
+ column-gap:4px;row-gap:3px;align-items:center;justify-items:start;text-align:left;max-height:none;
+}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot .lumina-mascot-stage{
+ grid-area:1/1/4/2;width:100%;height:auto;aspect-ratio:1;max-height:min(16vh,var(--lumina-mascot-size));
+ align-self:center;justify-self:center;display:grid;place-items:center;
+}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot #lumina-chibi{position:absolute;inset:0;width:100%;height:100%;margin:0;object-fit:contain;max-height:none}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot :is(#lumina-wordmark-caption,#lumina-mascot-note,#lumina-wordmark-icon){display:none}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot #lumina-wordmark{grid-column:2;grid-row:1;align-self:end;justify-content:start;gap:0;padding:0;margin:0;max-width:100%}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot #lumina-wordmark-title{
+ font-size:clamp(12px,1.06vw,15px)!important;letter-spacing:0!important;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot .lumina-state-label{grid-area:2/2;align-self:center;line-height:1.45;padding:0;margin:0;font-size:11px;white-space:normal}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot .lumina-scene-control{grid-area:3/2;align-self:start;justify-self:start;margin:0;min-height:25px;padding:3px 10px;font-size:12px}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot[data-small] :is(#lumina-wordmark,.lumina-state-label){display:none}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot[data-small]{grid-template-columns:1fr 1fr}
+body[data-dsh-lumina-amber] #lumina-sidebar-mascot[data-small] .lumina-scene-control{grid-area:1/2/4/3;align-self:center}
+body[data-dsh-lumina-amber][data-lumina-sidebar-collapsed=true] #lumina-sidebar-mascot{display:none!important}
+@media(max-height:600px){
+ body[data-dsh-lumina-amber] #lumina-sidebar-mascot .lumina-mascot-stage,.lm-pet{max-height:68px}
+ body[data-dsh-lumina-amber] #lumina-sidebar-mascot #lumina-wordmark{display:none}
+}
+@media(max-height:420px){body[data-dsh-lumina-amber] #lumina-sidebar-mascot,.lm-pet{display:none!important}}
+
+[data-lm-hide-shortcut] .lm-launch{display:none}
+
+.lm-launch:has(.lm-launch-label){inline-size:auto;gap:5px;padding-inline:8px;min-height:32px;border-radius:8px}
+.lm-launch-label{font-size:13px;line-height:1.3;white-space:nowrap}
+[data-lumina-sidebar-collapsed=true] .lm-launch-label{display:none}
+[data-lumina-sidebar-collapsed=true] .lm-launch:has(.lm-launch-label){padding-inline:4px}
+@media(max-width:820px){.lm-launch-label{display:none}}

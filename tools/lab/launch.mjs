@@ -43,6 +43,12 @@ export async function launch({kind,name,port=35811,options={},source=root,timeou
      child.stderr?.on('data',b=>note(b.toString()));child.stdout?.on('data',b=>note(b.toString()));
      app.on('console',m=>note('[electron] '+m.text()+'\n'));
      page=await app.firstWindow({timeout});
+     if(!process.argv.includes('--native-focus')&&!process.argv.includes('--isolated-desktop')){
+       // CDP drives the copied test app. Do not receive the user's keystrokes.
+       const window=await app.browserWindow(page);
+       await window.evaluate(w=>{w.setFocusable(false);w.setSkipTaskbar(true);});
+       await window.dispose();
+     }
    }else{
      let address;
      child=spawn(process.execPath,[join(nm,'dsh','lib','bin.js'),'--profile','web','--no-open','--host','127.0.0.1','--port',String(port)],{cwd:box.cwd,env:box.env,windowsHide:true,stdio:['pipe','pipe','pipe']});

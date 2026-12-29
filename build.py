@@ -20,14 +20,19 @@ head, tail = base.split(anchor, 1)
 version=json.loads((P/'package.json').read_text(encoding='utf-8'))['version']
 if ('SUITE_VERSION = '+repr(version)) not in (P/'suite/model.js').read_text(encoding='utf-8'):
     raise SystemExit('suite/model.js version mismatch')
-browser = ['suite-manager.js','suite-sidebar.js','suite-menu.js','suite-dialog.js','suite-organize.js','suite-fork.js','suite-settings.js','suite-trees.js','suite-window.js','suite-client.js']
+browser = ['suite-pet.js','suite-manager.js','suite-sidebar.js','suite-menu.js','suite-dialog.js','suite-organize.js','suite-fork.js','suite-settings.js','suite-trees.js','suite-window.js','suite-client.js']
 parts=[read(name) for name in browser]
 if any('node:' in part or 'import(' in part for part in parts):
     raise SystemExit('Native dependency in browser sources')
 suite = L.join(['const luminaSuiteVersion='+repr(version)+';', *parts])
-client = L.join([read('state.js'), read('signals.js'), read('runtime.js'), head + anchor + L + suite + L + boot + L + read('standalone.js'), tail.rstrip(L)]) + L
-outputs={P/'lib/client.js':client,P/'assets/skin.css':L.join([css('base-skin.css'),css('dynamic.css'),css('refinements.css'),css('redesign.css')])+L}
-outputs[P/'assets/suite.css']=L.join(css(name) for name in ['suite-base.css','suite-manager.css','suite-sidebar.css','suite-dialog.css','suite-organize.css','suite-fork.css','suite-settings.css','suite-trees.css','suite-springs.css','suite-motion.css'])+L
+def local_module(name):
+    source=read(name)
+    if source.count('})(window);')!=1:
+        raise SystemExit('Unexpected browser export for '+name)
+    return source.replace('})(window);','})(luminaScope);')
+client = L.join(["(function(){","const luminaScope=Object.create(null);",local_module('state.js'), local_module('signals.js'), read('media.js').replace('export const luminaMedia','const luminaMedia'), read('wallpaper.js'), read('hologram.js'), local_module('runtime.js'), head + anchor + L + suite + L + boot + L + read('appearance-media.js') + L + read('standalone.js'), tail.rstrip(L),'})();']) + L
+outputs={P/'lib/client.js':client,P/'assets/skin.css':L.join([css('base-skin.css'),css('dynamic.css'),css('refinements.css'),css('redesign.css'),css('wallpaper.css')])+L}
+outputs[P/'assets/suite.css']=L.join(css(name) for name in ['suite-base.css','appearance.css','intro.css','hologram.css','suite-pet.css','suite-manager.css','suite-sidebar.css','suite-dialog.css','suite-organize.css','suite-fork.css','suite-settings.css','suite-trees.css','suite-springs.css','suite-motion.css'])+L
 if '--check' in sys.argv:
     stale=[str(f.relative_to(P)) for f,value in outputs.items() if not f.exists() or f.read_text(encoding='utf-8')!=value]
     if stale:raise SystemExit('STALE_BUILD: '+', '.join(stale))
