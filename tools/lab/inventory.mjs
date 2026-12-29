@@ -52,6 +52,12 @@ for(const owner of input.teams||[]){
    targets.push({dir,lab,owner,tag:owner+'-'+basename(lab)+'-'+hash(dir).slice(0,6)});
  }
 }
+if(input.a9Search===true){
+ const lab=join(area,'A','A9','.astra','lab-a9-search');
+ const marker=join(lab,'isolation.json');
+ assert.deepEqual(json(marker),{purpose:'lumina-synthetic-v1',root:lab,kind:'web'});
+ targets.push({dir:lab,lab,owner:'A9',tag:'a9-search'});
+}
 for(const name of input.main){
  assert.match(name,/^[a-z][a-z0-9-]{0,40}$/);
  const ptr=join(area,'owned-'+name+'.json');

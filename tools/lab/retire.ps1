@@ -46,6 +46,8 @@ function Confirm-LuminaIsolatedRoot($Entry) {
       if ($Entry.pointer -cne $pointer -or (Get-Content -Raw -LiteralPath $pointer|ConvertFrom-Json).root -cne $path) {throw 'Owner pointer mismatch'}
       $allowed=$true
     }
+  } elseif ($Entry.owner -ceq 'A9' -and $Entry.tag -ceq 'a9-search') {
+    if ($path -ceq (Join-Path $area 'A\A9\.astra\lab-a9-search')) {$allowed=$true}
   } elseif ($Entry.owner -eq 'A') {
     if ($parent -ceq (Join-Path $area 'A\src\.astra') -and $leaf -cmatch '^lab-a[3456]-[a-z0-9]+$') {$allowed=$true}
     if ($parent -ceq $localTemp -and $leaf -cmatch '^lumina-astra-a6-[A-Za-z0-9]{6}$') {

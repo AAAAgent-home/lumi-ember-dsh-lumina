@@ -11,4 +11,34 @@
 }
 .lm-desk-launch:is(:hover,:focus-visible){background:var(--dsw-alias-interactive-bg-hover,color-mix(in srgb,currentColor 10%,transparent));color:var(--lumina-ink,CanvasText)}
 .lm-desk-launch:focus-visible{outline:2px solid var(--lumina-accent,Highlight);outline-offset:1px}
-body[data-lumina-sidebar-collapsed=true] .lm-desk-launch{display:none}
+/* DSH's Windows caption keeps only native controls when the left track is zero.
+   A separate icon rail stays interactive on hosts without native captions. */
+:is(html[data-windows-titlebar],html[data-platform=darwin]) [data-sidebar-collapsed=true] :is(.lm-launch,.lm-desk-launch){display:none}
+[data-sidebar-collapsed=true] .lm-launch-label{display:none}
+[data-sidebar-collapsed=true] .lm-launch:has(.lm-launch-label){padding-inline:6px}
+
+/* Measure the actual row, independent of window size. Never contain the collapsed
+   track: the native New Session button is then fixed in the window caption. */
+[data-slot=sidebar] [class*="_newSessionRow"]:has(.lm-launch,.lm-desk-launch):not([data-sidebar-collapsed=true] *){
+ container:lm-session-actions / inline-size;
+ flex-wrap:wrap;
+}
+@container lm-session-actions (min-width:0px){
+ [data-slot="sidebar.session.action"] button[class$="_newSession"]{min-inline-size:min(130px,100%)}
+}
+@container lm-session-actions (max-width:272px){
+ [data-slot="sidebar.session.action"]:has(button:not(.lm-launch,[class$="_newSession"])) .lm-launch-label{display:none}
+ [data-slot="sidebar.session.action"]:has(button:not(.lm-launch,[class$="_newSession"])) .lm-launch:has(.lm-launch-label){padding-inline:6px}
+}
+/* In a compact host button keep the visible Ctrl+N and the New Session text
+   side by side. Limit this to the native button in our occupied action slot. */
+@container (max-width:178px){
+ [data-slot="sidebar.session.action"]:has(.lm-launch,.lm-desk-launch)
+ button[class*="_newSession"]:is(:focus-visible,:hover) [class*="_newSessionLabelMask"]:has(+ [class*="_newSessionShortcut"]){
+   mask-image:none;
+ }
+ [data-slot="sidebar.session.action"]:has(.lm-launch,.lm-desk-launch)
+ button[class*="_newSession"]:is(:focus-visible,:hover) [class*="_newSessionLabelMask"]:has(+ [class*="_newSessionShortcut"]) > [class*="_newSessionContent"]{
+   width:100%;
+ }
+}

@@ -449,3 +449,196 @@ test('a live lease racing page hydration cannot publish its temporary fields und
   assert.equal(f.stats.opened,f.stats.closed);
   assert.equal(f.stats.observed,f.stats.disposed);
 });
+
+// A9. Simulate the mounted SQLite searcher's per-request excerpts and limits.
+function indexedShort(count=12) {
+  const f=coldSearch(count), requests=[];
+  for(const [id,events] of f.logs)events[1].data.content[0].text='卷宗检索 '+String(Number(id.slice(5))+1).padStart(3,'0');
+  f.services.sessionSearch={
+    capabilities:()=>({enabled:true,indexedFields:['title','prompt','response'],maxLimit:5}),
+    async search({query,fields,includeSessionIds:ids},{signal,continuation}){
+      signal?.throwIfAborted();
+      requests.push({ids,fields,continuation:!!continuation});
+      const items=[];
+      for(const sessionId of ids) {
+        const s=f.logs.get(sessionId)[1].data.content[0].text;
+        const snippet=f.hooks.snippet?.(sessionId,s)??s;
+        if(snippet.includes(query))items.push({sessionId,match:{field:'prompt',snippet}});
+      }
+      return {items,complete:true,hasMore:false};
+    }
+  };
+  return {...f,requests};
+}
+
+test('warm page verifies native excerpts against prior full messages, re-stats and checks activity for every visible body',async()=>{
+  const f=indexedShort(12), base={query:'卷宗检索',limit:4};
+  let checks=0;
+  f.ctx.waterfall=async()=>{checks++;return [];};
+  const first=await f.data.list(base);
+  assert.equal(first.total,12);assert.equal(f.stats.opened,12);
+  assert.deepEqual(f.requests.map(r=>r.continuation),[false,true,true]);
+  const page=await f.data.list({...base,offset:4});
+  assert.equal(page.total,12);
+  assert.equal(page.sessions[0].snippet,'卷宗检索 008');
+  assert.equal(page.sessions[3].snippet,'卷宗检索 005');
+  assert.equal(f.stats.stat,4);
+  assert.equal(f.stats.observed,0);
+  assert.equal(checks,28);
+  assert.deepEqual(f.requests.slice(3).map(r=>r.continuation),[true,true,true]);
+  const narrowed=await f.data.list({...base,query:'卷宗检索 006'});
+  assert.equal(narrowed.total,1);
+  assert.equal(narrowed.sessions[0].id,'perf-5');
+  assert.equal(f.stats.opened,13);
+  assert.equal(f.stats.closed,13);
+  assert.equal(checks,40);
+  assert.deepEqual(f.requests.slice(6).map(r=>r.continuation),[false,true,true]);
+});
+
+test('a native stale, truncated or absent excerpt always reopens the current Host observation',async()=>{
+  const f=indexedShort(4), base={query:'卷宗检索',limit:4};
+  const first=await f.data.list(base);
+  f.hooks.snippet=(id,s)=>id==='perf-0'?'卷宗检索 999':id==='perf-1'?s.slice(0,5):id==='perf-2'?'':s;
+  const page=await f.data.list(base);
+  assert.deepEqual(page.sessions,first.sessions);
+  assert.equal(f.stats.observed,3);
+  assert.equal(f.stats.disposed,3);
+  assert.equal(f.stats.stat,1);
+  f.services.sessionSearch.search=async()=>{throw Error('offline');};
+  const offline=await f.data.list(base);
+  assert.deepEqual(offline.sessions,first.sessions);
+  assert.equal(f.stats.observed,7);
+  assert.equal(f.stats.disposed,7);
+});
+
+test('longer needle exclusions keep title and tags, re-read ambiguous events, tool matches and changed rows',async()=>{
+  const f=indexedShort(11),q='卷宗检索 777';
+  const body=text=>({type:'user/message',data:{source:{kind:'user'},content:[{type:'text',text}] }});
+  f.logs.get('perf-1')[0].data.title=q;
+  f.meta.sessions['perf-2']={tags:[q]};
+  f.logs.get('perf-3').push(body(q));
+  f.logs.get('perf-4').push({type:'tool/result',data:{text:q}});
+  f.logs.get('perf-5').push({type:'assistant/message',data:{message:{content:[{type:'text',text:q}]}}});
+  f.logs.get('perf-6')[1]=body('Z'.repeat(45)+q);
+  f.logs.get('perf-7')[1]=body('abc'+q);
+  f.logs.get('perf-8')[1]=body('X'+q);
+  f.logs.get('perf-9')[1]=body(q+'\n'+q);
+  delete f.services.sessionSearch;
+  assert.equal((await f.data.list({query:'卷宗检索',includeTools:true})).total,11);
+  f.logs.get('perf-10')[1]=body(q);f.index.get('perf-10').revision='new';
+  const next=await f.data.list({query:q,includeTools:true});
+  assert.equal(next.total,10);
+  const rows=new Map(next.sessions.map(x=>[x.id,x]));
+  assert.equal(rows.get('perf-1').matchedFields.title,true);
+  assert.equal(rows.get('perf-1').matchedFields.user,false);
+  assert.equal(rows.get('perf-2').matchedFields.tags,true);
+  assert.equal(rows.get('perf-3').matchedFields.user,true);
+  assert.equal(rows.get('perf-4').matchedFields.tool,true);
+  assert.equal(rows.get('perf-5').matchedFields.assistant,true);
+  assert.equal(rows.get('perf-10').matchedFields.user,true);
+  assert.equal(f.stats.opened,19);
+});
+
+
+test('cached native excerpt loses to denied access, a new revision or a live attachment during the page stat',async()=>{
+  for(const race of ['denied','revision','live','uncertain']){
+    const f=indexedShort(1),id='perf-0',q={query:'卷宗检索'};
+    await f.data.list(q);
+    const stat=f.services.sessionPersistence.stat;
+    let changed=false;
+    f.services.sessionPersistence.stat=async current=>{
+      const record=await stat(current);
+      if(race==='denied'){
+        const denied=()=>{throw Object.assign(new Error('EACCES'),{code:'EACCES'});};
+        f.hooks.open=denied;
+        denied();
+      }
+      if(!changed){
+        changed=true;
+        if(race==='live')f.live.set(id,{id,header:record.header,events:[]});
+        if(race==='revision'){
+          record.revision='changed';
+          f.logs.get(id)[1].data.content[0].text='已改文';
+        }
+        if(race==='uncertain')f.ctx.waterfall=async()=>{throw Error('unknown status')};
+      }
+      return record;
+    };
+    const page=await f.data.list(q);
+    if(race==='uncertain'){
+      assert.equal(page.total,1);
+      assert.equal(page.sessions[0].running,null);
+      assert.ok(f.stats.observed>0);
+    }else{
+      assert.equal(page.total,0,race);
+      if(race==='denied')assert.equal(page.coverage.failed,1);
+    }
+    assert.equal(f.stats.opened,f.stats.closed);
+    assert.equal(f.stats.observed,f.stats.disposed);
+  }
+});
+
+test('short proof expires at original 45s despite page access, cannot cross stores or data adapters',async t=>{
+  let now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  const f=indexedShort(3),q={query:'卷宗检索'};
+  await f.data.list(q);
+  assert.equal(f.stats.opened,3);
+  now+=44000;
+  await f.data.list(q);
+  assert.equal(f.stats.opened,3);
+  now+=1001;
+  await f.data.list(q);
+  assert.equal(f.stats.opened,6);
+  f.services.sessionPersistence.identity=Symbol('fresh origin');
+  await f.data.list(q);
+  assert.equal(f.stats.opened,9);
+  const other=createDshData(f.ctx,{getMeta:()=>f.meta});
+  await other.list(q);
+  assert.equal(f.stats.opened,12);
+  assert.equal(f.stats.opened,f.stats.closed);
+});
+
+test('cancelled native snippet revalidation does not publish a stale page',async()=>{
+  const f=indexedShort(3),opts={query:'卷宗检索'},abort=new AbortController();
+  await f.data.list(opts);
+  const stat=f.services.sessionPersistence.stat;
+  f.services.sessionPersistence.stat=async id=>{abort.abort();return stat(id);};
+  await assert.rejects(f.data.list(opts,abort.signal),{name:'AbortError'});
+  f.services.sessionPersistence.stat=stat;
+  f.index.get('perf-0').revision='new';
+  f.logs.get('perf-0')[1].data.content[0].text='不会再出现';
+  assert.equal((await f.data.list(opts)).total,2);
+  assert.equal(f.stats.handles,0);
+});
+
+test('narrow searches match a fresh full scan across case folding, repeated messages, whitespace, tools and UTF-16',async()=>{
+  const f=indexedShort(10);
+  const content=['aßİ','a𝄞🐉','a\n\t two','a\0b','aςσ','abc abc 12','Abc 12','a\ud800','abc 123','a12'];
+  for(const [i,value] of content.entries())f.logs.get('perf-'+i)[1].data.content[0].text=value;
+  f.logs.get('perf-9').push({type:'tool/result',data:{text:'abc 123'}});
+  f.logs.get('perf-6').push({type:'user/message',data:{source:{kind:'user'},content:[{type:'text',text:'abc 123'}]}});
+  f.logs.get('perf-4').push({type:'assistant/message',data:{message:{content:[{type:'text',text:'abc 123'}]}}});
+  f.meta.sessions['perf-8']={tags:['ABC 123']};
+  for(const includeTools of [true,false]){
+    for(const query of ['a','a','abc','abc 12','abc 123','a','aßi\u0307','a','a𝄞🐉','a','a\n\t two','a','a\0b','a','aςσ','a','a\ud800']){
+      const filters={query,includeTools,limit:10};
+      const actual=await f.data.list(filters);
+      const fresh=createDshData(f.ctx,{getMeta:()=>f.meta});
+      assert.deepEqual(actual,await fresh.list(filters));
+    }
+  }
+});
+
+
+test('a provider with no stable store identity never stores or trusts short-message fingerprints',async()=>{
+  const f=indexedShort(5),q={query:'卷宗检索',limit:2};
+  delete f.services.sessionPersistence.identity;
+  assert.equal((await f.data.list(q)).total,5);
+  assert.equal((await f.data.list({...q,offset:2})).total,5);
+  assert.equal(f.stats.observed,2);
+  assert.equal(f.stats.stat,0);
+  f.logs.get('perf-4')[1].data.content[0].text='卷宗检索 001';
+  assert.equal((await f.data.list({query:'卷宗检索 001'})).total,2);
+  assert.equal(f.stats.opened,10);
+});

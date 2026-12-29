@@ -59,7 +59,7 @@ function Get-LabViewProcesses {
     $matches = Get-CimInstance Win32_Process -Filter "ParentProcessId = $LabParent AND Name = 'powershell.exe'" -Property ProcessId
     foreach ($item in $matches) {
         $p=Get-Process -Id $item.ProcessId -ErrorAction SilentlyContinue
-        if ($p -and $p.MainWindowHandle -ne 0 -and $p.MainWindowTitle.StartsWith('流眄 · ')) { $p }
+        if ($p -and $p.MainWindowHandle -ne 0 -and ([string]$p.MainWindowTitle).StartsWith('流眄 · ',[StringComparison]::Ordinal)) { $p }
     }
 }
 function Get-LabControl($Frame,$Name) {

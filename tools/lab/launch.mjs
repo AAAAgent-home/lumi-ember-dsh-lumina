@@ -43,6 +43,33 @@ export async function launch({kind,name,port=35811,options={},source=root,timeou
      child.stderr?.on('data',b=>note(b.toString()));child.stdout?.on('data',b=>note(b.toString()));
      app.on('console',m=>note('[electron] '+m.text()+'\n'));
      page=await app.firstWindow({timeout});
+     if(options.models===false){
+       // A stock Desktop with no account opens an extra welcome window.
+       // Use only the official "later" option. Do not populate the key field.
+       const until=Date.now()+timeout;
+       let advanced=false;
+       while(Date.now()<until){
+         const current=app.windows().filter(p=>!p.isClosed());
+         const primary=current.find(p=>p.url().startsWith('dsh-app://app/'));
+         if(primary){page=primary;break;}
+         const welcome=current.find(p=>p.url().endsWith('/renderer/welcome.html'));
+         if(!advanced&&welcome){
+            const view=await app.browserWindow(welcome);
+            await view.evaluate(w=>{w.setFocusable(false);w.setSkipTaskbar(true);});await view.dispose();
+            await welcome.locator('button#api-key').click({timeout:18000});
+            await welcome.locator('button#skip-key').waitFor();
+            if(await welcome.locator('input#key-input').inputValue()!=='')throw Error('Isolated welcome unexpectedly prefilled');
+            const proof=join(root,'evidence','ASTRA','MAIN','welcome-'+name);
+            fs.mkdirSync(proof,{recursive:true});
+            await welcome.screenshot({path:join(proof,'offline.png'),scale:'css'});
+            await welcome.locator('button#skip-key').click({timeout:18000});
+            advanced=true;
+            note('Isolated welcome: skipped API key, no sign-in.\n');
+         }
+         await wait(180);
+       }
+       if(page.isClosed()||!page.url().startsWith('dsh-app://app/'))throw Error('No isolated workspace after welcome');
+     }
      if(!process.argv.includes('--native-focus')&&!process.argv.includes('--isolated-desktop')){
        // CDP drives the copied test app. Do not receive the user's keystrokes.
        const window=await app.browserWindow(page);

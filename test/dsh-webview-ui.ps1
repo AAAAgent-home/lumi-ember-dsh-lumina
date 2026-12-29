@@ -13,7 +13,7 @@ function Get-LuminaTestPowershell([string]$Filter) {
     foreach($row in $rows) {
         if($row.CommandLine -notmatch '(?i)(?:^|\s)-File\s+"?[^"\r\n]+[\\/]dsh-webview\.ps1"?\s*$'){continue}
         $process=Get-Process -Id $row.ProcessId -ErrorAction SilentlyContinue
-        if($process -and $process.MainWindowHandle -ne 0 -and $process.MainWindowTitle.StartsWith('流眄 · ')){$process}
+        if($process -and $process.MainWindowHandle -ne 0 -and ([string]$process.MainWindowTitle).StartsWith('流眄 · ',[StringComparison]::Ordinal)){$process}
     }
 }
 function Invoke-LuminaTest {

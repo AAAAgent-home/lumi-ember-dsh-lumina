@@ -2,6 +2,8 @@
 import { normalizeSession } from './model.js';
 import { isConversationEvent } from './copy.js';
 
+const leadingContext = 36;
+
 function* toolText(events) {
   for (const event of events) {
     const data = event?.data;
@@ -32,6 +34,21 @@ function messageText(data) {
   return text ?? '';
 }
 
+// 只证明一个字段中的唯一短消息。它必须能原样完整显示，且大小写折叠不改变文本。
+// 有另一条同角色消息、工具命中或多角色命中时，后续检索仍需完整事件。
+export function singleShortHit(events, fields) {
+  if (!fields || fields.tool || fields.user === fields.assistant || !events || events.length > 32) return;
+  const type = fields.user ? 'user/message' : 'assistant/message';
+  let only;
+  for (const event of events) {
+    if (event?.type !== type || !isConversationEvent(event)) continue;
+    if (only) return;
+    only = event;
+  }
+  const value = only && messageText(only.data);
+  if (value && value.length <= leadingContext && value.toLowerCase() === value) return value;
+}
+
 export function searchSessions(records, query, options = {}) {
   const fold = options.caseInsensitive === false ? value => value : value => value.toLowerCase();
   const needle = fold(typeof query === 'string' ? query.trim() : '');
@@ -49,7 +66,7 @@ export function searchSessions(records, query, options = {}) {
       if (start < 0) return;
       matchedFields[field] = true;
       if (snippet) return;
-      const from = Math.max(0, start - 36), to = Math.min(text.length, start + 112);
+      const from = Math.max(0, start - leadingContext), to = Math.min(text.length, start + 112);
       snippet = (from > 0 ? '…' : '') + text.slice(from, to).replace(/\s+/gu, ' ') + (to < text.length ? '…' : '');
     }
     if (needle) {

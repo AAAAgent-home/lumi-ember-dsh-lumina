@@ -1,8 +1,8 @@
 // DSH 0.4 Host 只读适配。只从注入的服务读取，不推断 DSH_HOME，也不打开或恢复 Agent。
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { setImmediate as yieldToHost } from 'node:timers/promises';
 import { isConversationEvent, buildCopyVariants } from './copy.js';
-import { searchSessions } from './search.js';
+import { searchSessions, singleShortHit } from './search.js';
 import { visibleMessages } from './model.js';
 
 const failure = (message, code = 'session/read-failed', status = 409) =>
@@ -181,9 +181,9 @@ function missingRow(row, reason) {
 
 // DSH 搜索索引可能缺字段、限长或仍在构建。只接受精确归属 ID 范围，绝不查询 thinking。
 // 原始日志补查决定最终字面命中，避免分词、短查询和长工具结果的尾部被截断。
-async function queryIndex(ctx, candidates, query, includeTools, signal) {
+async function queryIndex(ctx, candidates, query, includeTools, signal, search) {
   const requested = ['title','prompt','response', ...(includeTools ? ['tool-call','tool-result'] : [])];
-  const hits = new Set(), result = { hits, indexedFields: [], missingFields: requested, indexComplete: false };
+  const hits = new Set(), result = { hits, excerpts: new Map(), indexedFields: [], missingFields: requested, indexComplete: false };
   try {
     const service = ctx.get('sessionSearch'), caps = service?.capabilities();
     if (!caps?.enabled || !Array.isArray(caps.indexedFields)) return result;
@@ -192,14 +192,24 @@ async function queryIndex(ctx, candidates, query, includeTools, signal) {
     result.missingFields = requested.filter(f => !fields.includes(f));
     if (!fields.length || !query || !candidates.length) return result;
     const size = Number.isSafeInteger(caps.maxLimit) && caps.maxLimit > 0 ? Math.min(caps.maxLimit, 128) : 20;
+    const prior = search?.exact && search.previous.rows;
+    const sameScope = prior && prior.size === candidates.length && candidates.every(row => prior.has(row.id));
     let complete = true;
     for (let i = 0; i < candidates.length; i += size) {
       signal?.throwIfAborted();
       const ids = candidates.slice(i, i + size).map(row => row.id);
-      const batch = await service.search({query, fields, includeSessionIds: ids, limit: ids.length}, {signal});
+      const batch = await service.search({query, fields, includeSessionIds: ids, limit: ids.length},
+        {signal, continuation: !!sameScope || i > 0});
       if (batch.complete !== true || batch.hasMore !== false) complete = false;
       for (const hit of batch.items) {
-        if (ids.includes(hit.sessionId) && fields.includes(hit.match?.field)) hits.add(hit.sessionId);
+        if (!ids.includes(hit.sessionId) || !fields.includes(hit.match?.field)) continue;
+        hits.add(hit.sessionId);
+        // 片段只用于此次响应。必须与上次完整核查的原文逐字相同，缺失或截断一律重读。
+        const known = prior && prior.get(hit.sessionId), snippet = hit.match.snippet;
+        if (known?.short && hit.match.field === (known.fields.user ? 'prompt' : 'response') &&
+            typeof snippet === 'string' && snippet.length === known.short.length && search.seal(snippet) === known.short.mac) {
+          result.excerpts.set(hit.sessionId, snippet.replace(/\s+/gu,' '));
+        }
       }
     }
     result.indexComplete = complete && result.missingFields.length === 0;
@@ -233,9 +243,8 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     const id = optionalValue(() => ctx.get('sessionPersistence')?.identity);
     return typeof id === 'symbol' ? id : undefined;
   };
-  // One bounded, short-lived search. Only per-field booleans and revision
-  // identifiers survive a page change. Never retain the query, a snippet,
-  // approval content or a session log. Always re-evaluate current ownership.
+  // 单轮最多 8192 条、45 秒。仅字段标记、修订号和带随机密钥的短消息指纹。
+  // 不保存查询、片段或事件，始终按当前归属和活动情况复核。
   const fingerprint = value => createHash('sha256').update(value,'utf16le').digest('base64');
   let lastSearch=null, searchGeneration=0, expiration;
   const expireSearch=()=>{lastSearch=null;};
@@ -245,10 +254,13 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     const previous=!bypass && lastSearch && lastSearch.identity===identity &&
       lastSearch.until>now && lastSearch.includeTools===includeTools &&
       lastSearch.length<=needle.length && lastSearch.key===fingerprint(needle.slice(0,lastSearch.length)) ? lastSearch : null;
+    const secret = previous?.secret ?? randomBytes(32);
+    const seal = value => createHmac('sha256', secret).update(value,'utf16le').digest('base64');
     return {
+      seal, needleMac: previous ? seal(needle) : null,
       previous, identity, exact:previous?.length===needle.length,
       generation:++searchGeneration,
-      next:{key:fingerprint(needle), length:needle.length, includeTools, identity, rows:new Map()},
+      next:{key:fingerprint(needle), length:needle.length, includeTools, identity, secret, rows:new Map()},
     };
   }
   async function catalog() {
@@ -290,7 +302,12 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
       const labels=stable && row.tags.length ? fingerprint(JSON.stringify(row.tags)) : '';
       const prior=stable && summary ? search.previous?.rows.get(id) : undefined;
       const bodyHit=prior?.fields?.user || prior?.fields?.assistant || prior?.fields?.tool;
-      const reuse=prior && prior.revision===revision && prior.labels===labels && (search.exact || !bodyHit) ? prior : undefined;
+      // 延长的字面量仍包含先前的完整前缀，正文只可能在已证明的唯一消息内命中。
+      // 等长时只有全文相等才可能命中，更长时必定不匹配。其余情形重新读取。
+      const excluded=prior?.short && sessions?.get && !agent &&
+        search.next.length >= prior.short.length && search.needleMac !== prior.short.mac;
+      const reuse=prior && prior.revision===revision && prior.labels===labels &&
+        (search.exact || !bodyHit || excluded) ? prior : undefined;
       let events, direct=false, saveSummary=false;
       if (!summary || (full && !reuse)) {
         const values = full ? {} : projected(ctx, header, live);
@@ -406,7 +423,7 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     const rows = filterCandidates(view, filters), query = text(filters.query);
     const includeTools = filters.includeTools === true;
     const search=searchPlan(query,includeTools,bypass,identity);
-    const index = await queryIndex(ctx, rows, query, includeTools, signal);
+    const index = await queryIndex(ctx, rows, query, includeTools, signal, search);
     // 优先核查有索引命中的记录。覆盖不足时仍须补查其他候选，最终排序不随异步完成顺序变化。
     const queue = rows.map((row, i) => ({row, i}));
     if(index.hits.size)queue.sort((a,b) => +index.hits.has(b.row.id) - +index.hits.has(a.row.id));
@@ -429,7 +446,11 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
           const known = reuse && (search.exact || !reuse.fields);
           const hit = known ? null : searchSessions([{...result, events}], query, {includeTools})[0];
           const fields = known ? reuse.fields : hit?.matchedFields;
-          if (proof && search.next.rows.size<8192) search.next.rows.set(row.id,{...proof,fields:fields?{...fields}:null});
+          if (proof && search.next.rows.size<8192) {
+            const value=identity && result.live===false && singleShortHit(events,fields);
+            const short=value ? {length:value.length,mac:search.seal(value)} : known ? reuse.short : undefined;
+            search.next.rows.set(row.id,{...proof,fields:fields?{...fields}:null,short});
+          }
           if (!fields) continue;
           result.matchedFields = {...fields};
           if (hit) result.snippet = hit.snippet;
@@ -459,8 +480,11 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
         while(!changed && next<page.length){
           signal?.throwIfAborted();
           const row=page[next++], proof=deferred.get(row.id);
-          const read=await readRow(row,signal,{full:true,search:{identity,hydrate:true}});
+          const snippet=index.excerpts.get(row.id);
+          // 命中原生完整片段也要重新 stat、核对版本和活动，权限错误不得靠上次结果绕过。
+          const read=await readRow(row,signal,snippet ? {search} : {full:true,search:{identity,hydrate:true}});
           if (!read.proof || read.proof.revision!==proof.revision) { changed=true; break; }
+          if (snippet && read.reuse?.short && read.row.live===false) {row.snippet=snippet;continue;}
           const hit=searchSessions([{...row, events:read.events}],query,{includeTools})[0];
           if(!hit){changed=true; break;}
           row.snippet=hit.snippet;
@@ -472,9 +496,9 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     }
     signal?.throwIfAborted();
     if (search && searchGeneration===search.generation) {
-      lastSearch={...search.next,until:Date.now()+45000};
+      lastSearch={...search.next,until:search.previous?.until ?? Date.now()+45000};
       clearTimeout(expiration);
-      expiration=setTimeout(expireSearch,45000);
+      expiration=setTimeout(expireSearch,Math.max(0,lastSearch.until-Date.now()));
       expiration.unref?.();
     }
     return {
