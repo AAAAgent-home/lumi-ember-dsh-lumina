@@ -78,7 +78,7 @@ async function loadLog(ctx, id, signal) {
     try {
       signal?.throwIfAborted();
       if (lease.header.id !== id || !Array.isArray(lease.events)) throw failure('宿主返回的会话不匹配');
-      return {header: lease.header, events: lease.events, revision: lease.revision};
+      return {header: lease.header, events: lease.events, revision: lease.revision, source: lease.source};
     } finally { lease[Symbol.dispose](); }
   }
   const live = ctx.get('sessions')?.get(id);
@@ -92,6 +92,29 @@ async function loadLog(ctx, id, signal) {
     if (!Array.isArray(events) || (handle.header && handle.header.id !== id)) throw failure('记录不完整或与目标会话不符');
     return {header: handle.header, events};
   } finally { await handle.close(); }
+}
+
+// 与 DSH 0.4 observeSession 的冷读使用相同的带校验 SessionData 服务。
+// 列表已提供修订，免去为每个候选再次 stat 并解压文件头。不能改用原始存储跳过校验。
+async function readListedLog(provider, id, signal) {
+  signal?.throwIfAborted();
+  const data = await provider.open(id, {mode: 'read', signal});
+  try {
+    signal?.throwIfAborted();
+    if (data.header?.id !== id || data.writable === true) throw failure('只读会话快照与目标不符');
+    if (typeof data.readEvents !== 'function') return null;
+    const events = await data.readEvents();
+    signal?.throwIfAborted();
+    if (!Array.isArray(events) || (data.seq != null && data.seq !== events.length)) {
+      throw failure('只读会话快照不完整');
+    }
+    return {header: data.header, events, revision: data.revision};
+  } finally { await data.close(); }
+}
+
+function sameHeader(a, b) {
+  return ['id','createdAt','cwd','parentSession','isSeeded','origin','version','agentPreset']
+    .every(key => a[key] === b[key]) && (a.delegationDepth ?? 0) === (b.delegationDepth ?? 0);
 }
 
 function projected(ctx, header, live) {
@@ -205,20 +228,27 @@ function coverageReport(index, partial, failed, query, count) {
 export function createDshData(ctx, {getMeta = () => ({})} = {}) {
   // 只缓存有明确修订号的摘要，绝不保存原文、工具输出或附件。
   const summaries = new Map();
+  // DSH 的修订号在同一存储服务内有效。只保存 identity 符号，不持有服务对象。
+  const storeIdentity = () => {
+    const id = optionalValue(() => ctx.get('sessionPersistence')?.identity);
+    return typeof id === 'symbol' ? id : undefined;
+  };
   // One bounded, short-lived search. Only per-field booleans and revision
   // identifiers survive a page change. Never retain the query, a snippet,
   // approval content or a session log. Always re-evaluate current ownership.
   const fingerprint = value => createHash('sha256').update(value,'utf16le').digest('base64');
   let lastSearch=null, searchGeneration=0, expiration;
-  function searchPlan(query,includeTools,bypass) {
+  const expireSearch=()=>{lastSearch=null;};
+  function searchPlan(query,includeTools,bypass,identity) {
     if (!query) return null;
     const needle=query.toLowerCase(), now=Date.now();
-    const previous=!bypass && lastSearch && lastSearch.until>now && lastSearch.includeTools===includeTools &&
+    const previous=!bypass && lastSearch && lastSearch.identity===identity &&
+      lastSearch.until>now && lastSearch.includeTools===includeTools &&
       lastSearch.length<=needle.length && lastSearch.key===fingerprint(needle.slice(0,lastSearch.length)) ? lastSearch : null;
     return {
-      previous, exact:previous?.length===needle.length,
+      previous, identity, exact:previous?.length===needle.length,
       generation:++searchGeneration,
-      next:{key:fingerprint(needle), length:needle.length, includeTools, rows:new Map()},
+      next:{key:fingerprint(needle), length:needle.length, includeTools, identity, rows:new Map()},
     };
   }
   async function catalog() {
@@ -237,34 +267,63 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     try {
       const sessions = ctx.get('sessions');
       const live = sessions?.get(id), agent = optionalValue(() => ctx.get('agents')?.get(id));
-      const stored = live ? null : snapshot || await ctx.get('sessionPersistence').stat(id, {signal});
+      const identity = storeIdentity();
+      if (search && Object.hasOwn(search,'identity') && search.identity !== identity) {
+        return readRow(row, signal, {full:true});
+      }
+      // 翻页时仍逐条重新观察。prepared 租约已自行 stat，其修订与正文同源。
+      const pageLog = search?.hydrate && !live && ctx.get('sessionQuery')?.observeSession
+        ? await loadLog(ctx, id, signal) : null;
+      const observed = pageLog?.source === 'prepared' && pageLog.revision != null ? pageLog : null;
+      const stored = live ? null : observed || snapshot || await ctx.get('sessionPersistence').stat(id, {signal});
       signal?.throwIfAborted();
       const header = live?.header ?? stored?.header;
       if (!header) return {row: missingRow(row, 'missing')};
       if (header.id !== id) throw failure('记录不属于所选会话');
       const revision = stored?.revision;
       const cached = revision == null ? null : summaries.get(id);
-      let summary = cached && cached.revision === revision ? cached.summary : null;
+      let summary = cached && cached.identity === identity && cached.revision === revision ? cached.summary : null;
       // Reuse only a stable, non-live, unmodified result. A longer literal
       // can never match a record which did not contain its entire prefix.
       const stable=!!search && !live && (typeof revision==='string' && revision.length>0 ||
         Number.isSafeInteger(revision) && revision>=0);
       const labels=stable && row.tags.length ? fingerprint(JSON.stringify(row.tags)) : '';
       const prior=stable && summary ? search.previous?.rows.get(id) : undefined;
-      const reuse=prior && prior.revision===revision && prior.labels===labels && (search.exact || !prior.fields) ? prior : undefined;
-      let events;
+      const bodyHit=prior?.fields?.user || prior?.fields?.assistant || prior?.fields?.tool;
+      const reuse=prior && prior.revision===revision && prior.labels===labels && (search.exact || !bodyHit) ? prior : undefined;
+      let events, direct=false, saveSummary=false;
       if (!summary || (full && !reuse)) {
         const values = full ? {} : projected(ctx, header, live);
         if (full || !['title','workingDirectory','agentPreset','modelSelection','sessionListMetadata'].every(k => Object.hasOwn(values, k))) {
-          const log = inspectedLog || await loadLog(ctx, id, signal);
+          let log = inspectedLog || pageLog;
+          const provider = !log && stable && !agent && sessions?.get && snapshot?.formatStatus === 'current'
+            && !String(revision).startsWith('memory:') && optionalValue(() => ctx.get('sessionData'));
+          if (typeof provider?.open === 'function') {
+            try {
+              log = await readListedLog(provider, id, signal);
+            } catch (error) {
+              signal?.throwIfAborted();
+              if (sessions.get(id)) return readRow(row, signal, {full:true});
+              throw error;
+            }
+            signal?.throwIfAborted();
+            direct=!!log;
+            if (sessions.get(id) || (log && (!sameHeader(header, log.header) ||
+                (log.revision != null && log.revision !== revision)))) {
+              return readRow(row, signal, {full:true});
+            }
+          }
+          log ||= await loadLog(ctx, id, signal);
           if (log.header && log.header.id !== id) throw failure('记录与请求的 ID 不匹配');
+          if (stable && !direct && (log.source === 'live' ||
+              (log.revision != null && log.revision !== revision))) {
+            return readRow(row, signal, {full:true});
+          }
           events = log.events;
         }
         summary = summarize(header, values, events);
-        if (!live && !inspectedLog && revision != null && summary.title.length<=1024 && summary.workingDirectory.length<=2048) {
-          summaries.set(id, {revision, summary});
-          if (summaries.size > 8192) summaries.delete(summaries.keys().next().value);
-        }
+        saveSummary = !live && !inspectedLog && revision != null &&
+          summary.title.length<=1024 && summary.workingDirectory.length<=2048;
       }
       const current = {...row, ...summary, live: sessions ? !!live : null, missing: false, readFailed: false};
       if (live) {
@@ -282,10 +341,16 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
       if (!current.workingDirectory) current.workingDirectory = optionalValue(() => ctx.get('workingDirectory')?.defaultDirectory) ?? '';
       current.running = await activity(ctx, id, agent);
       signal?.throwIfAborted();
-      const proof=stable && current.running===false && !sessions?.get(id) ? {revision,labels} : undefined;
-      if (reuse && !proof) {
-        // A session became active while the Host was checking activity.
+      const switched = stable && identity !== storeIdentity();
+      const proof=stable && !switched &&
+        current.running===false && !sessions?.get(id) ? {revision,labels} : undefined;
+      if (switched || ((reuse || direct) && !proof)) {
+        // 读取过程中换源或启动会话，改用宿主的实时观察，不复用旧摘要或证明。
         return readRow(row,signal,{full:true});
+      }
+      if (saveSummary) {
+        summaries.set(id, {revision, identity, summary});
+        if (summaries.size > 8192) summaries.delete(summaries.keys().next().value);
       }
       return {row: current, events, proof, reuse};
     } catch (error) {
@@ -320,6 +385,7 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     signal?.throwIfAborted();
     const view = await catalog();
     const persisted = new Map();
+    const identity = storeIdentity();
     // 全部视图保留没有归属的独立会话。按项目查询时无需枚举其他项目。
     if (!text(filters.projectId) && !text(filters.sectionId) && !strings(filters.tags).length && filters.view !== 'archived') {
       const persistence = ctx.get('sessionPersistence');
@@ -339,7 +405,7 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     }
     const rows = filterCandidates(view, filters), query = text(filters.query);
     const includeTools = filters.includeTools === true;
-    const search=searchPlan(query,includeTools,bypass);
+    const search=searchPlan(query,includeTools,bypass,identity);
     const index = await queryIndex(ctx, rows, query, includeTools, signal);
     // 优先核查有索引命中的记录。覆盖不足时仍须补查其他候选，最终排序不随异步完成顺序变化。
     const queue = rows.map((row, i) => ({row, i}));
@@ -359,8 +425,10 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
         if (result.missing || result.readFailed) failed++;
         if (standalone && (result.missing || result.readFailed || ['side','subagent'].includes(result.origin))) continue;
         if (search) {
-          const hit = reuse ? null : searchSessions([{...result, events}], query, {includeTools})[0];
-          const fields = reuse ? reuse.fields : hit?.matchedFields;
+          // 前缀只命中标题或标签时，延长检索词仅需重查这两项，正文已证明不可能命中。
+          const known = reuse && (search.exact || !reuse.fields);
+          const hit = known ? null : searchSessions([{...result, events}], query, {includeTools})[0];
+          const fields = known ? reuse.fields : hit?.matchedFields;
           if (proof && search.next.rows.size<8192) search.next.rows.set(row.id,{...proof,fields:fields?{...fields}:null});
           if (!fields) continue;
           result.matchedFields = {...fields};
@@ -391,7 +459,7 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
         while(!changed && next<page.length){
           signal?.throwIfAborted();
           const row=page[next++], proof=deferred.get(row.id);
-          const read=await readRow(row,signal,{full:true,search:{}});
+          const read=await readRow(row,signal,{full:true,search:{identity,hydrate:true}});
           if (!read.proof || read.proof.revision!==proof.revision) { changed=true; break; }
           const hit=searchSessions([{...row, events:read.events}],query,{includeTools})[0];
           if(!hit){changed=true; break;}
@@ -406,7 +474,7 @@ export function createDshData(ctx, {getMeta = () => ({})} = {}) {
     if (search && searchGeneration===search.generation) {
       lastSearch={...search.next,until:Date.now()+45000};
       clearTimeout(expiration);
-      expiration=setTimeout(()=>{lastSearch=null;},45000);
+      expiration=setTimeout(expireSearch,45000);
       expiration.unref?.();
     }
     return {

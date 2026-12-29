@@ -1,5 +1,5 @@
 // 按会话归属确定候选后执行字面匹配。搜索和复制使用同一套用户输入来源判定。
-import { normalizeSession, visibleMessages } from './model.js';
+import { normalizeSession } from './model.js';
 import { isConversationEvent } from './copy.js';
 
 function* toolText(events) {
@@ -18,6 +18,18 @@ function* toolText(events) {
       yield data.error?.reason;
     }
   }
+}
+
+// 与 model.js 的可见正文一致，保留段落间换行。搜索无需构造整份消息和附件列表。
+function messageText(data) {
+  const parts = Array.isArray(data.message?.content) ? data.message.content : data.content;
+  if (!Array.isArray(parts)) return '';
+  let text;
+  for (const part of parts) {
+    if (part?.type !== 'text' || typeof part.text !== 'string') continue;
+    text = text === undefined ? part.text : text + '\n' + part.text;
+  }
+  return text ?? '';
 }
 
 export function searchSessions(records, query, options = {}) {
@@ -44,8 +56,16 @@ export function searchSessions(records, query, options = {}) {
       const events = Array.isArray(raw.events) ? raw.events : [];
       match('title', session.title);
       for (const tag of session.tags) match('tags', tag);
-      for (const msg of visibleMessages(events.filter(isConversationEvent))) match(msg.role, msg.text);
-      if (options.includeTools === true) for (const text of toolText(events)) match('tool', text);
+      for (const event of events) {
+        if (!isConversationEvent(event)) continue;
+        const role = event.type === 'user/message' ? 'user' : 'assistant';
+        if (!matchedFields[role]) match(role, messageText(event.data));
+        if (matchedFields.user && matchedFields.assistant) break;
+      }
+      if (options.includeTools === true) for (const text of toolText(events)) {
+        match('tool', text);
+        if (matchedFields.tool) break;
+      }
       if (!Object.values(matchedFields).some(Boolean)) continue;
     }
     results.push({session, matchedFields, snippet});
