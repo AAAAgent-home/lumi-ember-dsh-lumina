@@ -32,12 +32,20 @@ try{
  });
  assert.equal(report.first.origin,'startup');assert.equal(report.first.decoders,1);
  assert.equal(report.first.version,report.settings.version);assert.equal(report.first.outfit,report.settings.outfit);
+ if(process.argv.includes('--h3')){
+    assert.equal(report.first.version,'h3');
+    assert.equal(report.first.outfit,process.argv.includes('--field')?'field':'everyday');
+    if(process.argv.includes('--original-sample'))assert.deepEqual(report.first.resolution,report.first.outfit==='everyday'?[1536,864]:[1024,576]);
+    else assert.ok(report.first.resolution[0]>=1920&&report.first.resolution[1]>=1080);
+ }
  assert.ok(report.first.muted&&report.first.rate===1);
  await shot('01-start');
  await overlay.waitFor({state:'hidden',timeout:10500});
  await page.waitForFunction(()=>document.querySelector('#lumina-scene')?.dataset.wallpaperStatus==='loop');
  await wait(520);await shot('02-wall');console.log('PASS cold restart plays selected edition once then restores wall');
- await page.reload({waitUntil:'domcontentloaded'});await page.locator('[data-lm-launch]').waitFor({timeout:30000});await wait(2500);
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('[data-lm-launch]').waitFor({timeout:30000});const until=Date.now()+19000;
+ while(report.claims.length<2&&Date.now()<until)await wait(140);
+ await wait(750);
  await shot('03-reload');
  assert.equal(await overlay.count(),0);
  assert.deepEqual(report.claims.map(t=>t.play),[true,false]);

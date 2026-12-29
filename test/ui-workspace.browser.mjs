@@ -53,7 +53,7 @@ try {
   };
   await page.goto(origin+'/workspace.html');
   assert.deepEqual(await last('ready'),{type:'ready',version:'1'});
-  const appearance={type:'appearance',theme:'dark',wall:'wall-train',opacity:44,pet:true,outfit:'everyday',skin:true,motion:true,canOpen:true,manager:true};
+  const appearance={type:'appearance',sessionId:'s1',choice:{outfit:'inherit',sceneChoice:'inherit'},theme:'dark',wall:'wall-train',opacity:44,pet:true,outfit:'everyday',skin:true,motion:true,canOpen:true,manager:true};
   const first={type:'session',id:'s1',title:'走访提纲',model:'DeepSeek-V4.1-Flash',effort:'high',preset:'标准模式',projectId:'p',
     running:false,pending:0,earlier:0,canSend:true,history:false,seq:9,
     messages:[{role:'user',text:'青石桥附近有哪些聚落？',time:1700129632000,seq:1},
@@ -73,6 +73,17 @@ try {
   const draft=page.locator('#draft');
   await draft.fill('甲的草稿');
   assert.equal((await last('ui')).hasDraft,true);
+  await click('appearance');await shot('01-appearance');
+  await page.getByRole('button',{name:'星环归航'}).click();
+  await page.locator('#pickOutfit').selectOption('field');
+  await click('saveLook');
+  assert.deepEqual(await last('appearance'),{type:'appearance',id:'s1',previous:appearance.choice,choice:{outfit:'field',sceneChoice:'wall-orbit'}});
+  await post({type:'status',done:true,text:'已保存'});
+  await post({...appearance,choice:{outfit:'field',sceneChoice:'wall-orbit'},outfit:'field',wall:'wall-orbit'});
+  await click('appearance');assert.equal(await page.locator('#pickScene').inputValue(),'wall-orbit');
+  await click('inheritLook');assert.equal(await page.locator('#pickOutfit').inputValue(),'inherit');
+  await page.keyboard.press('Escape');await post(appearance);assert.equal(await draft.inputValue(),'甲的草稿');
+  check('session appearance scoped to current selection, inheritance and cancel preserve draft');
   assert.equal(await page.locator('.group .group .group').count(),1);
   await page.getByRole('button',{name:'项目 田野调查'}).click();
   assert.ok(!await page.getByRole('button',{name:'会话 第二周复盘'}).isVisible());
@@ -90,7 +101,16 @@ try {
   assert.equal(await draft.inputValue(),'甲的草稿');
   assert.ok(await page.getByRole('button',{name:'会话 第二周复盘'}).isVisible());
   check('ancestry and folds, live row update, section view, hidden unavailable transcript, drafts intact');
+  await post({...appearance,holo:true});
+  assert.equal(await page.locator('#figure [data-holo-panel]').count(),4);
+  await post({type:'visibility',visible:true,focused:false});
+  assert.equal(await page.locator('#figure .lm-holo').getAttribute('data-motion'),'still');
+  await post({type:'visibility',visible:true,focused:true});
+  assert.equal(await page.locator('#figure .lm-holo').getAttribute('data-motion'),'on');
+  await shot('01-hologram');
   await click('hideSide');await shot('02-compact');
+  assert.equal(await page.locator('#figure .lm-holo').count(),0);
+  check('single four-panel display detaches on collapse and pauses on background');
   await click('showSide');await page.getByRole('button',{name:'会话 整理访谈'}).click();
   assert.equal((await last('select')).id,'s2');
   await post(second);

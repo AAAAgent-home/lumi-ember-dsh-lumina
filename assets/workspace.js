@@ -45,8 +45,28 @@
     const label=JSON.stringify([title,hasDraft]);
     if(label!==lastForm && emit({type:'ui',title,hasDraft}))lastForm=label;
   }
+  const tooShort=matchMedia('(max-height:548px)');
+  const figure=$('figure');
+  function syncPet(){
+    const active=skin.holo && skin.pet && root.dataset.side==='open' && !tooShort.matches;
+    let panel=figure.firstElementChild;
+    if(!active){
+      if(panel){panel.remove();delete figure.dataset.lmHolo;}
+      return;
+    }
+    if(!panel){
+      panel=$('displayRig').content.firstElementChild.cloneNode(true);
+      figure.append(panel);
+      figure.dataset.lmHolo='on';
+    }
+    const motion=foreground&&visible&&online&&skin.motion&&!reduced.matches?'on':'still';
+    const compute=session?.running?(session.effort==='high'?'overclock':'working'):'idle';
+    if(panel.dataset.motion!==motion)panel.dataset.motion=motion;
+    if(panel.dataset.compute!==compute)panel.dataset.compute=compute;
+  }
+  tooShort.addEventListener('change',syncPet);
   function side(show,focus=false) {
-    root.dataset.side=show?'open':'closed';
+    root.dataset.side=show?'open':'closed';syncPet();
     sidebar.inert=!show;sidebar.setAttribute('aria-hidden',String(!show));
     $('showSide').hidden=$('quickNew').hidden=show;
     $('curtain').hidden=!show || !narrow.matches;
@@ -59,7 +79,7 @@
   $('curtain').onclick=()=>side(false,true);
   narrow.addEventListener('change',()=>side(!narrow.matches));
   function changeMotion(){
-    root.dataset.idle=String(!foreground||!visible);
+    root.dataset.idle=String(!foreground||!visible);syncPet();
     root.dataset.lmMotion=skin.motion && !reduced.matches?'auto':'off';
   }
   function appearance(v){
@@ -70,6 +90,9 @@
     root.dataset.outfit=v.outfit;
     root.style.setProperty('--scene-opacity',String(v.opacity/100));
     $('mascot').hidden=!v.pet;
+    $('quickLook').hidden=$('appearance').hidden=!v.skin;
+    $('quickLook').disabled=$('appearance').disabled=!online||!!hold||!session||v.sessionId!==session.id||!v.choice;
+    if(!v.skin&&lookDialog.open)lookDialog.close();
     $('another').hidden=!v.canOpen;
     $('manage').hidden=!v.manager;
     changeMotion();
@@ -100,6 +123,7 @@
     $('link').dataset.ok=String(online);
     $('link').title=online?'共用 DSH 主窗的授权连接':'请保持 DSH 主窗开启，等待重新连接';
     for(const id of ['main','manage','settings','appearance','another','approve','fullTask','confirmStop'])$(id).disabled=!available;
+    $('quickLook').disabled=$('appearance').disabled=!available||skin.sessionId!==session?.id||!skin.choice||!!session?.unavailable;
     $('sync').disabled=!available;
     $('create').disabled=$('quickNew').disabled=$('make').disabled=!available||!list?.projects?.length;
     $('prev').disabled=!available||listPending||!list?.offset;
@@ -116,6 +140,7 @@
     $('taskStatus').dataset.busy=String(!!session?.running);
     const status=session?.pending?'等待审批':session?.running?'执行中':session?.canSend||session?.history?'就绪':bound?'状态待确认':'';
     $('taskStatus').textContent=status;
+    syncPet();
     $('mood').textContent=session?.pending?'等你确认':session?.running?'专注陪伴 · 运算中':'随时待命';
     draft.disabled=!bound||!!hold;
     send.hidden=canStop;stop.hidden=!canStop;stop.disabled=!available;
@@ -298,7 +323,41 @@
   $('sync').onclick=()=>perform('refresh');
   $('another').onclick=()=>perform('open');
   $('main').onclick=$('approve').onclick=$('fullTask').onclick=()=>perform('main');
-  for(const [id,dest] of [['settings','settings'],['appearance','appearance'],['manage','manager']]){
+  const lookDialog=$('lookDialog'), pickScene=$('pickScene'), pickOutfit=$('pickOutfit');
+  let editLook;
+  function syncLook(){
+    for(const card of $('scenes').querySelectorAll('button')){
+      const selected=card.dataset.scene===pickScene.value;
+      card.setAttribute('aria-current',String(selected));
+      card.title=card.textContent+(selected?' · 已选择':'');
+    }
+  }
+  for(const card of $('scenes').querySelectorAll('button')){
+    card.onclick=()=>{pickScene.value=card.dataset.scene;syncLook();};
+  }
+  pickScene.onchange=syncLook;
+  function changeAppearance(){
+    if(!online||!session||hold||!skin.skin||!skin.choice||skin.sessionId!==session.id)return;
+    editLook={id:session.id,previous:skin.choice};
+    pickScene.value=skin.choice.sceneChoice;
+    pickOutfit.value=skin.choice.outfit;
+    $('lookName').textContent=session.title;
+    $('lookName').title=session.title;
+    syncLook();lookDialog.showModal();
+  }
+  $('appearance').onclick=$('quickLook').onclick=changeAppearance;
+  $('inheritLook').onclick=()=>{pickScene.value='inherit';pickOutfit.value='inherit';syncLook();};
+  $('cancelLook').onclick=()=>lookDialog.close();
+  $('saveLook').onclick=()=>{
+    const choice={outfit:pickOutfit.value,sceneChoice:pickScene.value};
+    lookDialog.close();
+    if(!online||!session||hold||!skin.skin||session.id!==editLook?.id||skin.sessionId!==session.id){
+      notify('窗口已切换或主窗连接暂不可用，请重新选择。');return;
+    }
+    perform('appearance',{previous:editLook.previous,choice});
+  };
+  lookDialog.onclose=()=>{editLook=null;};
+  for(const [id,dest] of [['settings','settings'],['manage','manager']]){
     $(id).onclick=()=>perform('focusMain',{target:dest});
   }
   $('dismiss').onclick=()=>notify('');
@@ -344,7 +403,7 @@
     e.preventDefault();if(!e.repeat)submit();
   };
   document.addEventListener('keydown',e=>{
-    if(e.isComposing||newDialog.open||stopDialog.open)return;
+    if(e.isComposing||newDialog.open||stopDialog.open||lookDialog.open)return;
     if(e.key==='Escape' && narrow.matches && root.dataset.side==='open'){e.preventDefault();side(false,true);}
     if(!e.ctrlKey||e.altKey||e.shiftKey||e.repeat)return;
     const key=e.key.toLowerCase();
@@ -386,7 +445,7 @@
       meta.append(node('span','who',who));
       if(m.time)meta.append(node('time','',clocks.format(new Date(m.time))));
       const action=node('button','icon small');tip(action,'复制'+who+'的消息');
-      action.append(icon('copy'));action.onclick=()=>copy(body);
+      action.setAttribute('data-lm-copy','');action.append(icon('copy'));action.onclick=e=>{if(e.isTrusted)copy(body);};
       meta.append(action);article.append(body,meta);fragment.append(article);
     }
     lastMessages=stamp;
@@ -412,6 +471,7 @@
     const navigation=['earlier','latest','select','refresh'].includes(hold?.kind);
     const created=hold?.kind==='create' && changed;
     const reset=changed || session?.unavailable || ['earlier','latest'].includes(hold?.kind);
+    if(changed&&lookDialog.open)lookDialog.close();
     if(stopDialog.open && (data.id!==target?.id || data.activeTurn!==target?.turn || data.pending || !data.running)){
       stopDialog.close();notify('刚才的任务已结束或改变，无需停止。');
     }
@@ -452,6 +512,7 @@
       case 'unavailable':
         if(data.id===session?.id){
           if(stopDialog.open)stopDialog.close();
+          if(lookDialog.open)lookDialog.close();
           session={...session,canSend:false,history:false,earlier:0,pending:0,running:false,
             seq:0,messages:[],activity:[],unavailable:true};
           renderTranscript(session,true);renderActivity(session);paintControls();

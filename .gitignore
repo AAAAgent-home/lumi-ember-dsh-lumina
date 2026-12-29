@@ -13,3 +13,4 @@ qa/browser-*/
 .astra/
 output/
 dist/
+/NuGet/

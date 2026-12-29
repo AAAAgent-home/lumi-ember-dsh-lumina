@@ -83,11 +83,20 @@ for(const item of targets){
         must(inside(dir,path),'boundary');
         const stat=fs.lstatSync(path);
         if(stat.isSymbolicLink()||child.isSymbolicLink()){
-          // pnpm v11 creates one local project junction. Never descend into it.
+          // Never follow a junction while traversing. The only recognized
+          // destinations are normal directories inside this very same lab.
           const link=relative(lab,path).replaceAll('\\','/');
-          must(/^pnpm\/store\/v11\/projects\/[a-f0-9]{32}$/.test(link),'unexpected link or junction: '+link);
-          const to=join(lab,'home','profiles','desktop');
-          must(real(path)===to&&real(to)===to,'unexpected project link');
+          const webCache='profile/AppData/Local/Microsoft/Windows/INetCache/';
+          const modules='home/profiles/desktop/node_modules/';
+          let to;
+          if(/^pnpm\/store\/v11\/projects\/[a-f0-9]{32}$/.test(link))to=join(lab,'home','profiles','desktop');
+          else if(owner==='MAIN'&&item.pointer&&link===webCache+'Content.IE5')to=join(lab,webCache,'IE');
+          else if(owner==='MAIN'&&item.pointer&&link===modules+'@local/lumina-synthetic-lab'){
+            to=real(path);
+            must(/^\.pnpm\/@local\+lumina-synthetic-lab_[a-f0-9]{32}\/node_modules\/@local\/lumina-synthetic-lab$/.test(
+              relative(join(lab,modules),to).replaceAll('\\','/')),'unexpected synthetic pnpm target');
+          }else throw Error('unexpected link or junction: '+link);
+          must(inside(lab,to)&&real(path)===to&&real(to)===to&&fs.lstatSync(to).isDirectory(),'unexpected link destination');
           junctions.push({path,to});continue;
         }
         if(child.isDirectory()){

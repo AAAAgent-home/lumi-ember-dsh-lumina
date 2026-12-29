@@ -85,8 +85,18 @@ function Confirm-LuminaIsolatedRoot($Entry) {
       if(-not $entryFile.FullName.StartsWith(($path+'\'),[StringComparison]::Ordinal)) {throw 'Escaped boundary'}
       if($entryFile.Attributes -band [IO.FileAttributes]::ReparsePoint){
         $rel=[IO.Path]::GetRelativePath($lab,$entryFile.FullName)
-        if($rel -cnotmatch '^pnpm\\store\\v11\\projects\\[a-f0-9]{32}$' -or $entryFile.LinkType -ne 'Junction' -or
-             $entryFile.LinkTarget -cne (Join-Path $lab 'home\profiles\desktop')) {throw "Unreviewed reparse point $rel"}
+        $to=$entryFile.LinkTarget
+        if($entryFile.LinkType -ne 'Junction' -or !$to -or !$to.StartsWith(($lab+'\'),[StringComparison]::Ordinal)) {throw 'Unrecognized or external link'}
+        $expectedLink=($rel -cmatch '^pnpm\\store\\v11\\projects\\[a-f0-9]{32}$' -and $to -ceq (Join-Path $lab 'home\profiles\desktop'))
+        if($Entry.owner -ceq 'MAIN' -and $Entry.PSObject.Properties['pointer']){
+          $cache='profile\AppData\Local\Microsoft\Windows\INetCache\'
+          if($rel -ceq ($cache+'Content.IE5') -and $to -ceq (Join-Path $lab ($cache+'IE'))){$expectedLink=$true}
+          $modules=Join-Path $lab 'home\profiles\desktop\node_modules'
+          if($rel -ceq 'home\profiles\desktop\node_modules\@local\lumina-synthetic-lab' -and
+             [IO.Path]::GetRelativePath($modules,$to) -cmatch '^\.pnpm\\@local\+lumina-synthetic-lab_[a-f0-9]{32}\\node_modules\\@local\\lumina-synthetic-lab$'){$expectedLink=$true}
+        }
+        if(!$expectedLink){throw "Unreviewed reparse point $rel"}
+        Assert-LuminaLocalDirectory $to
         $links=@($Entry.junctions | Where-Object {$_.path -ceq $entryFile.FullName -and $_.to -ceq $entryFile.LinkTarget})
         if ($links.Count -ne 1) {throw 'Unknown link'}
         $junctionCount++

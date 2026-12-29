@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
-import { checkWindowScript, createDshWindows, windowTranscript, windowAppearance, windowCatalog } from '../suite/dsh-window.js';
+import { checkWindowScript, createDshWindows, windowTranscript, windowAppearance, windowCatalog, windowChoices } from '../suite/dsh-window.js';
 
 const front=await readFile(new URL('../lib/suite-window.js',import.meta.url),'utf8');
 const message=text=>({type:'user/message',data:{role:'user',source:{kind:'user'},content:[{type:'text',text}]}});
@@ -186,4 +186,40 @@ test('独立工作区只传递最近注册祖先、分区和标签，过滤子�
   assert.equal(packet.items[1].sectionId,null);
   assert.equal(packet.items[1].tags[0].length,36);
   assert.deepEqual(packet.sections,[{id:'sample',name:'访谈'}]);
+});
+
+test('独立会话外观只写当前 ID，拒绝过期选择、额外键与路径', {timeout:4000},async()=>{
+  const {sandbox}=desktop(),events=[],acks=[];
+  const key='lumina:session-appearance:v2';
+  const seed={s1:{outfit:'field',tone:'day'},s2:{sceneChoice:'wide'}};
+  const db=new Map([[key,JSON.stringify(seed)]]);
+  sandbox.localStorage={getItem:k=>db.get(k)||null,setItem:(k,v)=>{assert.equal(k,key);db.set(k,v);}};
+  sandbox.CustomEvent=class {constructor(type,opts){this.type=type;this.detail=opts.detail;}};
+  sandbox.window.dispatchEvent=e=>events.push([e.type,e.detail.id]);
+  sandbox.document={body:{hasAttribute:()=>false}};sandbox.matchMedia=()=>({matches:false});
+  const create=vm.runInNewContext(front+'\ncreateLuminaWindows',sandbox);
+  const previous={outfit:'field',sceneChoice:'inherit'};
+  const choice={outfit:'everyday',sceneChoice:'wall-orbit'};
+  assert.equal(windowChoices({...choice,sceneChoice:'file:///x'}),null);
+  assert.deepEqual(windowChoices({...choice,src:'extra'}),choice);
+  const queue=[
+    {kind:'appearance',id:'s1',previous,choice:{...choice,tone:'night'},requestId:'a'},
+    {kind:'appearance',id:'s1',previous,choice:{...choice,sceneChoice:'circuit'},requestId:'b'},
+    {kind:'appearance',id:'s1',previous:choice,choice:{...choice,sceneChoice:'../path'},requestId:'c'},
+    {kind:'appearance',id:'s2',previous:choice,choice,requestId:'d'},
+  ];
+  const gate=Promise.withResolvers();
+  const client=create({},{enabled:()=>true,getSettings:()=>({modules:{appearance:true}}),call:async(op,args)=>{
+    if(op==='windowOpen')return {key:'fixture',sessionId:'s1'};
+    if(args.ack)acks.push(args.ack);
+    if(!queue.length){gate.resolve();return {closed:true};}
+    return {sessionId:'s1',command:queue.shift()};
+  }});
+  await client.open('s1');
+  await gate.promise;
+  assert.deepEqual(acks.map(a=>a.ok),[true,false,false,false]);
+  assert.equal(acks[1].reason,'windows/appearance-changed');
+  assert.deepEqual(events,[['lumina:window-appearance','s1']]);
+  assert.deepEqual(JSON.parse(db.get(key)),{...seed,s1:{...choice,tone:'day'}});
+  client.dispose();
 });

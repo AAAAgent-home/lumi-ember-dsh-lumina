@@ -77,14 +77,21 @@ export async function checkWindowScript(mode='compact') {
 }
 
 const WALLS = new Set(['none','everyday','field','wide','field-wide','circuit','wall-observatory','wall-train','wall-aurora','wall-orbit']);
+
+const OUTFITS=new Set(['inherit','field','everyday']);
+const SCENES=new Set(['inherit','auto','observatory','wide','circuit',...[...WALLS].filter(w=>w.startsWith('wall-'))]);
+export function windowChoices(info) {
+  if(!OUTFITS.has(info?.outfit) || !SCENES.has(info?.sceneChoice)) return null;
+  return {outfit:info.outfit,sceneChoice:info.sceneChoice};
+}
 export function windowAppearance(info) {
   const v = info && typeof info === 'object' ? info : {};
   return {
-    type:'appearance', theme:v.theme === 'light'?'light':'dark',
+    type:'appearance', choice:windowChoices(v.choice)||{outfit:'inherit',sceneChoice:'inherit'}, theme:v.theme === 'light'?'light':'dark',
     wall:v.skin === true && WALLS.has(v.wall) ? v.wall : 'none',
     motion:v.motion === true, skin:v.skin === true,
     opacity: Number.isFinite(v.opacity) ? Math.max(12,Math.min(78,Math.round(v.opacity))) : 42,
-    pet:v.pet === true, outfit:v.outfit === 'field'?'field':'everyday',
+    holo:v.holo===true && v.pet===true, pet:v.pet === true, outfit:v.outfit === 'field'?'field':'everyday',
     canOpen:v.canOpen === true, manager:v.manager === true,
   };
 }
@@ -276,7 +283,7 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
   }
   function appearance(view, info) {
     if (!view.workspace || !info) return;
-    const packet=windowAppearance(info);
+    const packet={...windowAppearance(info),sessionId:view.selected};
     const value=JSON.stringify(packet);
     if (view.skin!==value) { view.skin=value; write(view,packet); }
   }
@@ -361,6 +368,8 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
     if (!command || command.requestId !== ack.requestId) return;
     release(view);
     if (ack.ok !== true) {
+      if(command.kind==='appearance') return notice(view,
+        ack.reason==='windows/appearance-changed'?'另一窗口刚刚更改了会话外观，请重新选择。':'未能保存会话外观。请检查外观开关和本地存储。',true);
       const reason = typeof ack.reason === 'string' && /^[a-z0-9_/-]{1,70}$/i.test(ack.reason) ? '（'+ack.reason+'）' : '';
       notice(view, '操作未确认'+reason+'，请在主窗核对。草稿已保留。', true);
       return;
@@ -378,6 +387,8 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
     if (command.kind === 'send') {
       write(view,{ type:'accepted', id:command.id });
       enqueue(view, () => refresh(view,true));
+    } else if (command.kind === 'appearance') {
+      notice(view,'已为当前会话保存外观。',true);
     } else if (command.kind === 'stop') {
       notice(view,'已向 DSH 提交停止请求。',true);
       enqueue(view, () => refresh(view,true));
@@ -404,7 +415,7 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
       try { await refresh(view,true); } catch (error) { [view.before,view.pages]=previous; throw error; }
       return;
     }
-    if (!['send','create','main'].includes(event.type) && !(view.workspace && ['focusMain','open','stop'].includes(event.type))) {
+    if (!['send','create','main'].includes(event.type) && !(view.workspace && ['focusMain','open','stop','appearance'].includes(event.type))) {
       return notice(view,'不支持该窗口操作。', true);
     }
     if (Date.now() - view.pulled > 8000) return notice(view,'主窗暂时断开。请等待重新连接。',true);
@@ -420,8 +431,13 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
           !Number.isSafeInteger(event.turn) || event.turn !== view.turn) return notice(view,'请先核对正在执行的任务。',true);
       command.turn=event.turn;
       await checkActiveTurn(command,activity());
+    } else if (event.type === 'appearance') {
+      command.choice=windowChoices(event.choice);
+      command.previous=windowChoices(event.previous);
+      if(!command.choice||!command.previous)return notice(view,'会话外观选项不可用。',true);
+      await resolveSource(command.id,activity());
     } else if (event.type === 'focusMain') {
-      if (!['manager','settings','appearance'].includes(event.target)) return notice(view,'无效的主窗操作。',true);
+      if (!['manager','settings','globalAppearance'].includes(event.target)) return notice(view,'无效的主窗操作。',true);
       command.target=event.target;
     } else {
       if (event.type === 'send') {

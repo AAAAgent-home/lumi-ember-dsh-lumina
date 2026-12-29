@@ -65,13 +65,76 @@ public sealed class LuminaView : Form {
         "Cross-Origin-Resource-Policy: same-origin\r\nReferrer-Policy: no-referrer\r\n" +
         "Permissions-Policy: camera=(), microphone=(), display-capture=(), geolocation=(), clipboard-read=(), clipboard-write=(), usb=(), serial=(), payment=(), fullscreen=(), publickey-credentials-get=()\r\n" +
         "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; connect-src 'none'; object-src 'none'; worker-src 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'none'\r\n";
-    const string InputPolicy =
-        "(()=>{'use strict';for(const t of ['copy','cut','paste','dragstart','drop'])window.addEventListener(t,e=>{e.preventDefault();e.stopImmediatePropagation()},true);" +
-        "for(const k of ['RTCPeerConnection','webkitRTCPeerConnection','showOpenFilePicker','showSaveFilePicker','showDirectoryPicker','print'])Object.defineProperty(window,k,{value:undefined});" +
-        "window.addEventListener('click',e=>{if(e.target.closest?.('a,input[type=file]')){e.preventDefault();e.stopImmediatePropagation()}},true)})();";
+    // Never read clipboard contents or put them on stdio. Only the browser's
+    // default selection and plain-text editor actions can use this allowance.
+    const string InputPolicy = @"
+(()=>{
+ 'use strict';
+ const block=e=>{e.preventDefault();e.stopImmediatePropagation()};
+ const active=()=>document.visibilityState==='visible' && document.hasFocus();
+ const editor=n=>n===document.activeElement && !n?.disabled && !n?.readOnly &&
+   ((n instanceof HTMLTextAreaElement && n.id==='draft') ||
+    (n instanceof HTMLInputElement && n.id==='search' && ['text','search'].includes(n.type)));
+ let pending=null;
+ const clear=()=>{pending=null};
+ const arm=(kind,target,body)=>{
+   const action={kind,target,body};
+   pending=action;
+   setTimeout(()=>{if(pending===action)clear()},body?0:1000);
+ };
+ window.addEventListener('blur',clear,true);
+ document.addEventListener('visibilitychange',clear,true);
+ window.addEventListener('pointerdown',clear,true);
+ window.addEventListener('keydown',e=>{
+   clear();
+   if(!e.isTrusted || !active() || e.altKey || e.isComposing)return;
+   let kind;
+   if(e.ctrlKey || e.metaKey){
+     const key=e.key.toLowerCase();
+     if(!e.shiftKey && (key==='c' || key==='insert' || e.code==='KeyC'))kind='copy';
+     if(!e.shiftKey && (key==='x' || e.code==='KeyX'))kind='cut';
+     if(key==='v' || e.code==='KeyV')kind='paste';
+   }else if(e.shiftKey){
+     if(e.key==='Insert')kind='paste';
+     if(e.key==='Delete')kind='cut';
+   }
+   if(kind==='copy' || (kind && editor(e.target)))arm(kind,e.target,null);
+ },true);
+ window.addEventListener('click',e=>{
+   clear();
+   if(e.target.closest?.('a,input[type=file]')){block(e);return}
+   if(!e.isTrusted || !active())return;
+   const button=e.target.closest?.('#messages article .meta button[data-lm-copy]');
+   if(!button || button.disabled)return;
+   const body=button.closest('article')?.querySelector(':scope > .body');
+   if(body)arm('copy',button,body);
+ },true);
+ window.addEventListener('click',clear,false);
+ for(const kind of ['copy','cut','paste'])window.addEventListener(kind,e=>{
+   const action=pending;
+   clear();
+   if(!e.isTrusted || !active() || action?.kind!==kind){block(e);return}
+   if(kind==='copy'){
+     const s=window.getSelection();
+     const n=document.activeElement;
+     const selected=s && s.rangeCount===1 && !s.isCollapsed;
+     const field=(n instanceof HTMLTextAreaElement || n instanceof HTMLInputElement) && n.selectionEnd>n.selectionStart;
+     if(action.body){
+       if(!selected || !action.body.isConnected || !action.body.contains(s.anchorNode) ||
+          !action.body.contains(s.focusNode)){block(e);return}
+     }else if(!selected && !field){block(e);return}
+   }else if(e.target!==action.target || !editor(e.target)){block(e);return}
+   // Other listeners never receive ClipboardEvent data. No preventDefault
+   // here: Chromium performs the native copy, cut or plain-text paste.
+   e.stopImmediatePropagation();
+ },true);
+ for(const kind of ['dragstart','dragover','drop'])window.addEventListener(kind,block,true);
+ for(const k of ['RTCPeerConnection','webkitRTCPeerConnection','showOpenFilePicker','showSaveFilePicker','showDirectoryPicker','print'])
+   Object.defineProperty(window,k,{value:undefined});
+})();";
     static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
     static readonly HashSet<string> Allowed = new HashSet<string>(StringComparer.Ordinal) {
-        "catalog","select","send","create","main","refresh","earlier","latest","open","focusMain","copy","model","stop"
+        "catalog","select","send","create","main","refresh","earlier","latest","open","focusMain","copy","model","stop","appearance"
     };
     [DataContract]
     sealed class Packet {

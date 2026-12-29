@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-lm-motion="off" data-wall="none" data-skin="true" data-side="open">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; object-src 'none'; frame-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>流眄 · 会话工作区</title>
+<link rel="stylesheet" href="./suite-springs.css">
+<link rel="stylesheet" href="./workspace.css">
+<script defer src="./workspace.js"></script>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16"/></symbol>
+  <symbol id="i-dialog" viewBox="0 0 24 24"><path d="M6 18a8.4 8.4 0 1 1 4 2l-6 1zM12 8v7m-3.5-3.5h7"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 6h18M3 12h9M3 18h7m9-2 3 3"/><circle cx="16.5" cy="13.5" r="3.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.9"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="i-section" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M5 10h14"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M6 5a1.5 1.5 0 0 1 1.5-1.5h9A1.5 1.5 0 0 1 18 5v15l-6-4-6 4Z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2.8 3H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="m9 5 .7-2h4.6l.7 2 2 1 2.1-.2 2.2 3.8-1.6 1.6v2.2l1.6 1.6-2.2 3.8L17 18l-2 1-.7 2H9.7L9 19l-2-1-2.1.8L2.7 15l1.6-1.6v-2.2L2.7 9.6l2.2-3.8L7 6z"/><circle cx="12" cy="12" r="3.3"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 5v5h-5M4 19v-5h5M5 9a7.6 7.6 0 0 1 13.6-1l1.4 2M4 14l1.4 2A7.6 7.6 0 0 0 19 15"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7m-6-9h7v7M10 14 21 3"/></symbol>
+  <symbol id="i-new" viewBox="0 0 24 24"><rect x="7" y="3" width="14" height="14" rx="3"/><path d="M3 7v11a3 3 0 0 0 3 3h11m-3-8V7m-3 3h6"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="3"/><path d="M4 16V6a3 3 0 0 1 3-3h9"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-orbit" viewBox="0 0 32 32"><circle cx="16" cy="16" r="10.6"/><ellipse cx="16" cy="16" rx="16" ry="5" transform="rotate(-35 16 16)"/><circle cx="24" cy="9" r="2.2" stroke="none" fill="currentColor"/><path d="m14.5 11 .8 3 2.7.8-2.7.6-.8 3-.7-3-2.8-.6 2.8-.8z" stroke="none" fill="currentColor"/></symbol>
+</svg>
+<div id="desktop">
+  <button id="curtain" aria-label="收起浮动侧栏" hidden></button>
+  <aside id="sidebar" aria-label="工作区侧栏">
+    <div class="brand">
+      <svg aria-hidden="true"><use href="#i-orbit"/></svg><b>流眄</b><span>DSH</span>
+      <button id="hideSide" class="icon" aria-label="收起侧栏"><svg><use href="#i-side"/></svg></button>
+    </div>
+    <div id="mascot" hidden>
+      <div id="figure" class="figure" aria-hidden="true"></div>
+      <template id="displayRig"><svg viewBox="0 0 512 512" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false" class="lm-holo"><!-- lumina:hologram --></svg></template>
+      <div class="identity"><strong>LuminaEmber</strong><span id="mood">就绪</span><button id="appearance">会话外观</button></div>
+    </div>
+    <div class="mainActions">
+      <button id="create" class="outlined" aria-label="新会话" disabled><svg><use href="#i-dialog"/></svg>新会话</button>
+      <button id="manage" aria-label="在主窗管理会话" disabled><svg><use href="#i-list"/></svg>管理</button>
+    </div>
+    <div class="sideTop"><h2>工作区</h2><div role="group" aria-label="工作区分组"><button id="projectView" aria-pressed="true">项目树</button><button id="sectionView" aria-pressed="false">分区</button></div><button class="icon small" id="reloadList" aria-label="刷新工作区"><svg><use href="#i-sync"/></svg></button></div>
+    <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="搜索标题、正文或标签" aria-label="搜索会话" maxlength="120" autocomplete="off" spellcheck="false" disabled><kbd>Ctrl K</kbd></label>
+    <nav id="catalog" aria-label="按项目浏览会话"><p class="muted">正在读取工作区…</p></nav>
+    <div id="pages" hidden><button id="prev" class="icon small" aria-label="上一页会话"><svg><use href="#i-back"/></svg></button><span id="range"></span><button id="next" class="icon small" aria-label="下一页会话"><svg><use href="#i-right"/></svg></button></div>
+    <div class="sideBottom"><button id="settings" aria-label="在主窗打开设置"><svg><use href="#i-gear"/></svg>设置</button><span id="link" role="status">连接中</span></div>
+  </aside>
+  <main>
+    <header class="topline">
+      <button id="showSide" class="icon" aria-label="展开侧栏" hidden><svg><use href="#i-side"/></svg></button>
+      <button id="quickNew" class="icon" aria-label="新建会话" hidden disabled><svg><use href="#i-dialog"/></svg></button>
+      <h1 id="title" dir="auto">正在连接 DSH…</h1>
+      <span id="preset" hidden></span>
+      <div class="right">
+        <button id="quickLook" class="icon" aria-label="打开会话外观" hidden><svg><use href="#i-orbit"/></svg></button>
+        <button id="sync" class="icon" aria-label="刷新会话" disabled><svg><use href="#i-sync"/></svg></button>
+        <button id="another" class="icon" aria-label="在新窗口中打开" disabled><svg><use href="#i-new"/></svg></button>
+        <button id="main" class="icon" aria-label="在主窗中打开" disabled><svg><use href="#i-open"/></svg></button>
+      </div>
+    </header>
+    <div class="tabs">
+      <div role="tablist" aria-label="会话视图">
+        <button role="tab" id="chatTab" aria-controls="chat" aria-selected="true">对话</button>
+        <button role="tab" id="taskTab" aria-controls="tasks" aria-selected="false" tabindex="-1">轨迹</button>
+      </div>
+      <span id="taskStatus" role="status"></span>
+    </div>
+    <div id="surface">
+      <div id="wall" aria-hidden="true"></div>
+      <div id="chat" role="tabpanel" aria-labelledby="chatTab" tabindex="0">
+        <section class="paper" id="paper">
+          <div id="history" hidden><button id="earlier">更早消息</button><button id="later">较新消息</button><button id="latest">回到最新</button></div>
+          <div id="messages"></div>
+          <div id="working" hidden><span></span><span></span><span></span><em>任务执行中</em></div>
+        </section>
+      </div>
+      <div id="tasks" role="tabpanel" aria-labelledby="taskTab" tabindex="0" hidden>
+        <section class="paper"><h2>近期任务轨迹</h2><ol id="timeline"></ol><button id="fullTask" class="outlined">在主窗查看详情</button></section>
+      </div>
+      <div class="dock">
+        <button id="bottom" aria-label="跳到末尾" hidden><svg><use href="#i-down"/></svg></button>
+        <div id="notice" hidden><span role="status" id="noticeText"></span><button id="dismiss" class="icon small" aria-label="关闭提示"><svg><use href="#i-x"/></svg></button></div>
+        <div id="permission" hidden><b>等待 DSH 审批</b><button id="approve" class="outlined">去主窗处理</button></div>
+        <section id="composer">
+          <textarea id="draft" aria-label="输入消息" rows="1" placeholder="发送消息或创建任务" spellcheck="false" autocomplete="off" maxlength="12000" disabled></textarea>
+          <div class="composerRow">
+            <span id="project"><svg><use href="#i-folder"/></svg><span id="projectText"></span></span>
+            <span id="model"></span>
+            <button id="send" aria-label="发送消息" class="primary" disabled><svg><use href="#i-arrow"/></svg></button>
+            <button id="stop" aria-label="停止任务" hidden><svg><use href="#i-stop"/></svg></button>
+          </div>
+        </section>
+        <div class="hints"><span id="hintText">Enter 发送 · Shift + Enter 换行</span><span id="count"></span></div>
+      </div>
+    </div>
+  </main>
+</div>
+<dialog id="lookDialog" aria-labelledby="lookTitle">
+  <div class="lookTitle"><svg><use href="#i-orbit"/></svg><h2 id="lookTitle">会话外观</h2></div>
+  <p id="lookName" dir="auto"></p>
+  <div class="lookClothes"><label for="pickOutfit">衣装</label><select id="pickOutfit">
+    <option value="inherit">跟随全局</option><option value="everyday">常服</option><option value="field">外勤</option>
+  </select></div>
+  <label for="pickScene">背景</label>
+  <div id="scenes" role="group" aria-label="场景画廊">
+    <button data-scene="wall-observatory">琥珀天文台</button><button data-scene="wall-train">雨幕列车</button>
+    <button data-scene="wall-aurora">极光阵列</button><button data-scene="wall-orbit">星环归航</button>
+  </div>
+  <select id="pickScene" aria-label="选择背景">
+    <option value="inherit">跟随全局</option><option value="auto">自动</option>
+    <option value="observatory">原版观测室</option><option value="wide">全幅观测室</option>
+    <option value="circuit">琥珀回路</option>
+    <option value="wall-observatory">琥珀天文台</option><option value="wall-train">雨幕列车</option>
+    <option value="wall-aurora">极光阵列</option><option value="wall-orbit">星环归航</option>
+  </select>
+  <p id="lookNote">只影响这个会话。副窗使用静态壁纸，主窗按全局动效设置播放。</p>
+  <div class="confirm">
+    <button id="inheritLook">跟随全局</button><button id="cancelLook">取消</button>
+    <button class="primary" id="saveLook">保存外观</button>
+  </div>
+</dialog>
+<dialog id="newDialog" aria-labelledby="newTitle">
+  <h2 id="newTitle">新建会话</h2>
+  <label for="destination">选择工作区中的项目</label>
+  <select id="destination" aria-label="目标项目"></select>
+  <div class="confirm"><button id="cancelNew">取消</button><button class="primary" id="make">创建会话</button></div>
+</dialog>
+<dialog id="stopDialog" aria-labelledby="stopTitle">
+  <h2 id="stopTitle">停止当前任务？</h2>
+  <p id="stopName"></p><p>所有窗口中的这轮任务都会停止，已产生的改动会保留。</p>
+  <div class="confirm"><button id="cancelStop" autofocus>继续执行</button><button id="confirmStop" class="danger">确认停止</button></div>
+</dialog>
+</body>
+</html>

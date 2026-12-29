@@ -1,6 +1,7 @@
 import {scenario,assert,wait} from './scenario.mjs';
 import {luminaMedia} from '../../lib/media.js';
 const version=process.argv.includes('--h3')?'h3':'standard';
+const original=process.argv.includes('--original-sample');
 const dress=process.argv.includes('--field')?'field':'everyday';
 if(version==='h3')assert.ok(luminaMedia.intros.includes(dress),'Missing reviewed introduction');
 await scenario('intro',async({page,kind,open,manager,button,pass,shot,record})=>{
@@ -35,7 +36,11 @@ await scenario('intro',async({page,kind,open,manager,button,pass,shot,record})=>
    assert.ok(first.src.includes('/'+outfit+'-'));assert.equal(first.rate,1);
    assert.ok(first.playing&&first.muted&&first.width>=640);assert.equal(first.decoding,1);
    assert.ok(['paused','poster'].includes(first.wall));
-   if(edition==='h3')assert.ok(first.width>=1920&&first.height>=1080);
+   if(edition==='h3'){
+     if(original)assert.deepEqual([first.width,first.height],outfit==='everyday'?[1536,864]:[1024,576]);
+     else assert.ok(first.width>=1920&&first.height>=1080);
+     record('h3-dimensions',{tier:original?'source probe only':'delivery',width:first.width,height:first.height});
+   }
    await shot(tag);
    if(all){
      const progress=await video.evaluate(v=>new Promise(resolve=>{
@@ -96,7 +101,10 @@ await scenario('intro',async({page,kind,open,manager,button,pass,shot,record})=>
  page.on('response',async r=>{if(r.url().endsWith('/lumina-boot/claim'))reloads.push((await r.json().catch(()=>({}))).play);});
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('[data-lm-launch]').waitFor({timeout:38000});
- await wait(2500);
+ const until=Date.now()+19000;
+ while(!reloads.length&&Date.now()<until)await wait(140);
+ await wait(750);
+ record('claim-on-reload',{claims:reloads,focus:await page.evaluate(()=>document.hasFocus())});
  assert.equal(await movie.count(),0);
  assert.deepEqual(reloads,[false]);
  await shot('07-reload');
