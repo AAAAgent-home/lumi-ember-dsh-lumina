@@ -8,7 +8,10 @@ import assert from 'node:assert/strict';
 const [kind,name,phase]=process.argv.slice(2);
 const stages=['before','enabled','disabled','restored','removed'];
 assert.equal(kind,'desktop');assert.ok(stages.includes(phase));
-const out=join(root,'evidence/ASTRA/MAIN/coexist-'+name);
+const take=process.argv.find(arg=>arg.startsWith('--take='))?.slice(7);
+if(take!==undefined)assert.match(take,/^[a-z0-9-]{1,16}$/);
+const original=join(root,'evidence/ASTRA/MAIN/coexist-'+name);
+const out=take?original+'-'+take:original;
 function read(file){return JSON.parse(fs.readFileSync(file,'utf8'));}
 const r=await launch({kind,name,options:{preserveProfile:true,fixtures:false,ownedTemp:process.argv.includes('--owned-temp')}});
 const {box,page}=r, installed=!['before','removed'].includes(phase),active=['enabled','restored'].includes(phase);
@@ -25,18 +28,43 @@ const readNote=async()=>page.evaluate(async()=>{
  const res=await fetch('/api/dsh/lab-neighbor',{method:'POST',headers:{'content-type':'application/json','x-lab-neighbor':'1'},body:JSON.stringify({op:'read'})});
  const data=await res.json();if(!data.ok)throw Error(data.error);return data.result;
 });
+const catalog=async expected=>{
+ const row=page.getByText(expected,{exact:true}).first();
+ const problem=page.getByText('未能加载全部插件',{exact:true}).first();
+ const state=report.catalog={expected,retried:false,failedRequests:[]};
+ const logFailure=request=>state.failedRequests.push({method:request.method(),code:request.failure()?.errorText});
+ page.on('requestfailed',logFailure);
+ try{
+   await page.getByText('插件',{exact:true}).first().click();
+   await row.or(problem).first().waitFor({timeout:40000});
+   if(await problem.isVisible()){
+     // During a Desktop transport restart the native plugin list can show
+     // its own read error. Retry only that visible list once, never a switch.
+     await shot('list-error');
+     const retry=problem.locator('xpath=ancestor::*[.//button[normalize-space(.)="重试"]][1]');
+     await button('重试',retry).click();
+     state.retried=true;
+     await problem.waitFor({state:'hidden',timeout:15000});
+   }
+   await row.waitFor({timeout:25000});
+   assert.ok(!await problem.isVisible());
+   await shot('list-ready');
+   state.loaded=true;
+   return row;
+ }finally{page.off('requestfailed',logFailure);}
+};
 const toggle=async enabled=>{
- await page.getByText('插件',{exact:true}).first().click();
- await page.getByText(pkg.name,{exact:true}).first().click({timeout:40000});
+ await (await catalog(pkg.name)).click();
  const control=page.getByRole('switch',{name:'启用 '+pkg.name,exact:true}).first();
  await control.waitFor();await wait(550);
- if((await control.getAttribute('aria-checked'))!==String(enabled)){
+ report.toggle={was:await control.getAttribute('aria-checked'),requested:enabled};
+ if(report.toggle.was!==String(enabled)){
    await control.click();await wait(1300);
    const confirm=page.getByRole('button',{name:/^(确认|停用|禁用|启用|确认停用|确认禁用|继续|应用并重载)$/}).last();
    if(await confirm.isVisible())await confirm.click();
  }
  await waitUntil(async()=>(await control.getAttribute('aria-checked',{timeout:1200}))===String(enabled)&&(await on.count())===Number(enabled),48000);
- await wait(1100);await shot('switch');
+ await wait(1100);report.toggle.now=await control.getAttribute('aria-checked');await shot('switch');
  await page.getByText('新会话',{exact:true}).first().click();
  await wait(800);
 };
@@ -69,6 +97,12 @@ try{
  await page.locator('[contenteditable=true]:visible,textarea:visible').last().waitFor({timeout:42000});
  await wait(2300);
  if(phase==='disabled'||phase==='restored')await toggle(active);
+ if(phase==='removed'){
+   await catalog('@lab/dsh-neighbor');
+   assert.equal(await page.getByText(pkg.name,{exact:true}).count(),0);
+   await page.getByText('新会话',{exact:true}).first().click();
+   pass('native plugin list still shows neighbor after uninstall, no Lumina entry');
+ }
  if(active)await on.waitFor();
  const state=report.state=await page.evaluate(()=>({
    launch:document.querySelectorAll('[data-lm-launch]').length,other:document.querySelectorAll('[data-lab-neighbor=launch]').length,
@@ -128,7 +162,12 @@ try{
  assert.ok(names.some(s=>s.includes('归档')));
  assert.equal(names.filter(s=>s==='复制').length,Number(active));
  if(num){
-   const baseline=read(join(out,'before.json')).menu;
+   // A recheck can have its own screenshots without changing the reference
+   // captured before installation on this same isolated profile.
+   const ref=read(join(fs.existsSync(join(out,'before.json'))?out:original,'before.json'));
+   assert.equal(ref.phase,'before');assert.equal(ref.passed,true);
+   assert.equal(ref.version,pkg.version);
+   const baseline=ref.menu;
    assert.deepEqual(names.filter(n=>baseline.includes(n)),baseline);
    if(!active)assert.deepEqual(names,baseline);
  }
