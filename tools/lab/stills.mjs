@@ -10,13 +10,29 @@ await scenario(restart?'stills-restored':'stills',async({page,app,kind,record,pa
  const initial=(await page.evaluate(()=>performance.getEntriesByType('resource').map(e=>e.name))).map(media).filter(Boolean);
  const watch=request=>{const path=media(request.url());if(path)requests.push(path);};
  page.on('request',watch);
+ let openedRail=false;
  const openLook=async()=>{
    if(await gallery.isVisible())return;
    const settings=page.locator('.lm-settings:visible').first();
-   if(!await settings.isVisible()){await open();await button('套件设置',manager).click();}
-   await button('全局外观设置',settings).click();await gallery.waitFor();
+   const trigger=page.locator('.lumina-scene-control:visible,.lumina-compact-appearance-trigger:visible').first();
+   if(!await settings.isVisible()&&!await trigger.isVisible()){
+     const reveal=page.getByRole('button',{name:/展开侧边栏|显示侧边栏|打开侧边栏/}).first();
+     if(await reveal.isVisible()){await reveal.click();openedRail=true;await wait(440);}
+   }
+   if(await trigger.isVisible()&&!await settings.isVisible())await trigger.click();
+   else{
+     if(!await settings.isVisible()){await open();await button('套件设置',manager).click();}
+     await button('全局外观设置',settings).click();
+   }
+   await gallery.waitFor();
  };
- const exit=async()=>{await button('关闭',gallery).click();await gallery.waitFor({state:'hidden'});};
+ const exit=async()=>{
+   await button('关闭',gallery).click();await gallery.waitFor({state:'hidden'});
+   if(openedRail){
+     const fold=page.getByRole('button',{name:/收起侧边栏|折叠侧边栏|关闭侧边栏/}).first();
+     if(await fold.isVisible())await fold.click();openedRail=false;await wait(380);
+   }
+ };
  const set=(k,v)=>gallery.locator('[data-key="'+k+'"]').selectOption(v);
  const choose=async w=>{await gallery.locator('[data-lm-wall-choice="'+key(w)+'"]').click();};
  const prefs=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('lumina:standalone:v1')||'{}').values);
@@ -40,13 +56,17 @@ await scenario(restart?'stills-restored':'stills',async({page,app,kind,record,pa
    assert.deepEqual([s.width,s.height],q==='native'?[1672,941]:[1280,720]);
    state.push(s);return s;
  };
- const pickSession=async w=>{
+ const openSession=async()=>{
    const trigger=page.locator('.lumina-scene-control:visible,.lumina-compact-appearance-trigger:visible').first();
-   await trigger.click();const dialog=page.locator('.lumina-appearance-dialog:visible');
+   await trigger.click();await button('当前会话外观',gallery).click();
+   return page.locator('#lm-ap-session:visible');
+ };
+ const pickSession=async w=>{
+   const dialog=await openSession();
    const select=dialog.locator('[data-appearance-key=sceneChoice]');
    assert.equal(await select.locator('optgroup[label="静景集 01"] option').count(),8);
    await select.selectOption(w?key(w):'inherit');
-   await dialog.getByRole('button',{name:'关闭',exact:true}).click();
+   await exit();
  };
  const openChat=async()=>{
    const setting=page.locator('.lm-settings:visible').first();
@@ -139,10 +159,9 @@ await scenario(restart?'stills-restored':'stills',async({page,app,kind,record,pa
    await page.getByRole('button',{name:/展开侧边栏|显示侧边栏|打开侧边栏/}).first().click();await wait(700);
    const modes={};
    for(const mode of ['solid','open','gradient']){
-     await page.locator('.lumina-scene-control:visible,.lumina-compact-appearance-trigger:visible').first().click();
-     const panel=page.locator('.lumina-appearance-dialog:visible');
+     const panel=await openSession();
      await panel.locator('[data-appearance-key=readingVeil]').selectOption(mode);
-     await panel.getByRole('button',{name:'关闭',exact:true}).click();
+     await exit();
      await wait(250);
      modes[mode]=await page.locator('[data-chat-flow]').first().evaluate(n=>({bg:getComputedStyle(n).background,filter:getComputedStyle(n).backdropFilter}));
      assert.equal(modes[mode].filter,'none');

@@ -26,6 +26,9 @@ const rows = [
  [19,0,'关联子代理 · 主任务','关联删除核验','含子代理。'],
  [20,0,'关联子代理 · 子任务','关联删除核验','子代理。',{origin:'subagent',parent:19}],
 ];
+if(process.env.LUMINA_LAB_FAMILY==='1')rows.push(
+ [21,0,'三级关系 · 侧对话','第三层复测','已完成。',{origin:'side',parent:20}]
+);
 const many=Number(process.env.LUMINA_LAB_ROWS||0);
 if(!Number.isSafeInteger(many)||many<0||many>500)throw Error('Invalid isolated performance sample');
 for(let i=0;i<many;i++){

@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
 import { lstat, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { windowLayout } from './window-layout.js';
 import { luminaMedia } from '../lib/media.js';
 import { visibleMessages } from './model.js';
@@ -20,7 +20,7 @@ const DLLS = {
   'Microsoft.Web.WebView2.WinForms.dll':'8427511721a4cb7ada8d0e4466a46ef34106a20f9dfdf51f3ff0b12d969ec494',
   'WebView2Loader.dll':'aab9cedc175f7c4173a864e4d8b5708ccde7a2bd5fd07ea7365e85944e6aaff3',
 };
-const REPAIR = '请关闭副窗后重新安装同一版本的完整流眄插件，或在设置中关闭多窗口。';
+const REPAIR = '请保存草稿、退出 DSH，重新安装同一版本的完整流眄插件后重试。';
 const failure = (code, message) => Object.assign(new Error(message), { status: 409, code: 'windows/' + code });
 const validId = s => typeof s === 'string' && /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,159}$/.test(s);
 const clean = (s, len=150) => typeof s === 'string' ? s.replace(/[\0-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,' ').slice(0,len) : '';
@@ -37,7 +37,7 @@ function requireDesktop() {
   // headers, an Origin string, URL parameters or any request body.
   if (process.connected !== true || typeof process.send !== 'function'
       || !/[\\/]@deepseek-ai[\\/]dsh-desktop-host[\\/]lib[\\/]index\.js$/i.test(process.argv[1] || '')) {
-    throw failure('desktop', '请在本机 Windows 版 DSH Desktop 中打开独立窗口。');
+    throw failure('desktop', '无法确认本机 DSH Desktop 宿主连接。请从 Windows 版 DSH Desktop 重新打开，网页不支持独立窗口。');
   }
 }
 
@@ -46,12 +46,12 @@ export async function checkWindowScript(mode='compact') {
   const script = workspace ? WEBVIEW : SCRIPT;
   const stat = await lstat(script).catch(() => null);
   if (!stat?.isFile() || stat.isSymbolicLink() || stat.size > 128 * 1024) {
-    throw failure('missing', '独立窗口组件缺失或路径异常。' + REPAIR);
+    throw failure('missing', '窗口脚本缺失或路径异常（'+basename(script)+'）。' + REPAIR);
   }
-  const source = await readFile(script, 'utf8');
+  const source = await readFile(script, 'utf8').catch(()=>{throw failure('missing','窗口脚本无法读取（'+basename(script)+'）。'+REPAIR);});
   const magic = workspace ? 'WebView' : 'Native';
   if (source.split(/\r?\n/,1)[0] !== '\ufeff# Lumina ' + magic + ' Window/' + VERSION) {
-    throw failure('version', '独立窗口组件版本不匹配。' + REPAIR);
+    throw failure('version', '窗口脚本版本或编码不匹配（'+basename(script)+'）。' + REPAIR);
   }
   if (workspace) {
     if (process.arch !== 'x64') throw failure('runtime','工作区窗口需要 Windows x64。请使用轻量窗口。');
@@ -61,7 +61,7 @@ export async function checkWindowScript(mode='compact') {
     const sdk = join(dir,'webview2');
     for (const path of [sdk,assets]) {
       const info = await lstat(path).catch(()=>null);
-      if (!info?.isDirectory() || info.isSymbolicLink()) throw failure('missing','工作区组件路径异常。'+REPAIR);
+      if (!info?.isDirectory() || info.isSymbolicLink()) throw failure('missing','工作区组件路径异常（'+basename(path)+'）。'+REPAIR);
     }
     for (const [path, digest] of [
       ...Object.entries(DLLS).map(([name,hash]) => [join(sdk,name),hash]),
@@ -69,10 +69,13 @@ export async function checkWindowScript(mode='compact') {
     ]) {
       const info = await lstat(path).catch(()=>null);
       if (!info?.isFile() || info.isSymbolicLink() || !info.size || info.size > 1024*1024) {
-        throw failure('missing','工作区组件缺失或路径异常。'+REPAIR);
+        throw failure('missing','工作区组件缺失或路径异常（'+basename(path)+'）。'+REPAIR);
       }
-      if (digest && createHash('sha256').update(await readFile(path)).digest('hex') !== digest) {
-        throw failure('version','工作区组件校验失败。'+REPAIR);
+      if (digest) {
+        const bytes=await readFile(path).catch(()=>{throw failure('missing','工作区组件无法读取（'+basename(path)+'）。'+REPAIR);});
+        if (createHash('sha256').update(bytes).digest('hex') !== digest) {
+          throw failure('version','工作区组件校验失败（'+basename(path)+'）。'+REPAIR);
+        }
       }
     }
   }
@@ -90,6 +93,10 @@ export function windowChoices(info) {
 export function windowAppearance(info) {
   const v = info && typeof info === 'object' ? info : {};
   return {
+    defaults:{
+      outfit:v.defaults?.outfit==='field'?'field':'everyday',
+      sceneChoice:SCENES.has(v.defaults?.sceneChoice)&&v.defaults.sceneChoice!=='inherit'?v.defaults.sceneChoice:'auto',
+    },
     type:'appearance', choice:windowChoices(v.choice)||{outfit:'inherit',sceneChoice:'inherit'}, theme:v.theme === 'light'?'light':'dark',
     wall:v.skin === true && WALLS.has(v.wall) ? v.wall : 'none',
     stillQuality:v.stillQuality==='native'?'native':'lite',
@@ -135,19 +142,140 @@ export function windowCatalog(result) {
   return {projects,sections,items,partial:result.coverage?.partial===true};
 }
 
-function launchView(script, group) {
+// Slot numbers are reserved by this Host, independent of the public layout
+// and child ids. Never move an existing window when another one opens.
+export function nextWorkspaceSlot(views) {
+  const occupied=new Set([...views].filter(v=>v.workspace&&!v.closed).map(v=>v.slot));
+  for(let slot=0;slot<6;slot++)if(!occupied.has(slot))return slot;
+  throw failure('limit','已有六个工作区或正在打开，请先关闭一个。');
+}
+// The native renderer keeps its profile lease until WebView2 releases it.
+// Do not attach a new window to a group whose last visible member is retiring.
+export function workspaceGroup(views) {
+  for(const view of views){
+    if(view.workspace&&!view.closed&&!view.retiring&&view.group)return view.group;
+  }
+  return randomUUID();
+}
+function launchView(script, group, slot, theme) {
   const env = Object.create(null);
   // The GUI does not inherit API keys, Host configuration, module search paths,
   // model settings or any caller-supplied command line arguments.
   for (const [key, value] of Object.entries(process.env)) {
     if (/^(systemroot|windir|temp|tmp|localappdata|appdata|programfiles|programdata|userprofile|systemdrive|public|os)$/i.test(key)) env[key] = value;
   }
+  if(!system)throw failure('launch','找不到 Windows 系统目录。请检查系统环境后重新打开 DSH Desktop。');
   const shell = join(system, 'System32', 'WindowsPowerShell', 'v1.0');
   env.PATH = join(system,'System32') + ';' + shell;
   env.PSModulePath = join(shell,'Modules');
-  if (script===WEBVIEW && group) env.LUMINA_VIEW_GROUP=group;
+  if (script===WEBVIEW && group) {
+    env.LUMINA_VIEW_GROUP=group;
+    env.LUMINA_VIEW_SLOT=String(slot);
+    env.LUMINA_VIEW_THEME=theme==='light'?'light':'dark';
+  }
   return spawn(join(shell,'powershell.exe'), ['-NoLogo','-NoProfile','-NonInteractive','-STA','-WindowStyle','Hidden','-File', script], {
     stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, cwd: dirname(script), env,
+  });
+}
+
+const START_ERRORS={
+  architecture:'请使用 x64 Windows 上的 Windows PowerShell 5.1。',
+  profile:'工作区无法访问本机配置目录。请检查本地应用数据目录的写入权限和剩余空间后重试。',
+  group:'工作区的临时配置正在使用或无法验证。请稍候再开，仍失败时保存草稿并重启 DSH。',
+  dependency:'窗口依赖无法加载。'+REPAIR,
+  resource:'无法读取工作区页面资源。'+REPAIR,
+  compile:'无法准备工作区组件。请核对 Windows PowerShell、.NET 和临时目录的写入权限。',
+  runtime:'无法启动 WebView2。请检查 Microsoft Edge WebView2 运行时，或从会话菜单打开轻量窗口。',
+  controller:'无法创建独立 WebView2 视图。请检查运行时和本地应用数据目录，或从会话菜单打开轻量窗口。',
+  navigation:'无法打开工作区内置页面。'+REPAIR,
+  renderer:'工作区页面进程已退出。请检查 WebView2 运行时后重试。',
+  handshake:'窗口未能确认显示。请重新打开，启动完成前保持可见。',
+  initialization:'无法初始化窗口。请核对 Windows PowerShell、.NET 和临时目录后重试。',
+  event:'窗口创建时出错。请稍后重试，仍失败时保存草稿并重启 DSH。',
+};
+function spawnFailure(code) {
+  if(code==='ENOENT')return failure('launch','未找到 Windows PowerShell 或窗口组件目录，请核对 Windows PowerShell 5.1 及插件安装。');
+  if(code==='EACCES'||code==='EPERM')return failure('launch','系统拒绝启动 Windows PowerShell。请联系管理员核对应用运行权限，无需更改安全策略。');
+  return failure('launch','未能启动 Windows PowerShell 窗口组件。请检查系统和插件安装后重试。');
+}
+
+// Consumes only the streams of an already launched renderer. This parser
+// cannot start a process, authorize an operation or supply an IPC identity.
+export function connectWindowPipe(child,workspace,{stop,receive,retire,signal}) {
+  return new Promise((resolve,reject)=>{
+    let ready=false,ended=false,earlyClose=false,retiring=false,buffer='',tail='',stage='',hresult='',policy=false;
+    const canceled=()=>fail(failure('closed','已取消打开独立窗口。需要时请重新点击。'));
+    const deadline=setTimeout(()=>fail(diagnose(true)),workspace?18000:14000);
+    function detach(){
+      clearTimeout(deadline);
+      signal?.removeEventListener('abort',canceled);
+      tail='';
+    }
+    function fail(error){
+      if(ended)return;
+      ended=true;detach();
+      if(!ready)reject(error);
+      stop();
+    }
+    function diagnose(timeout=false){
+      if(policy)return failure('policy','Windows PowerShell 的安全策略阻止了窗口脚本。请保留现有策略，联系管理员核对受信任的插件包。');
+      if(stage==='timeout')return failure('timeout','工作区页面初始化超时。请保持窗口可见，稍后重试或从会话菜单打开轻量窗口。');
+      if(stage){
+        const hint=stage==='profile'&&hresult===' 0x800700B7'
+          ?'本地应用数据目录中有同名文件，无法建立工作区缓存。请检查 LuminaDSH 和 WebView2 目录后重试。'
+          :START_ERRORS[stage];
+        return failure('runtime',hint+'（'+stage+hresult+'）');
+      }
+      if(earlyClose)return failure('closed','窗口在启动完成前已关闭。请重新打开，等待窗口显示后再操作。');
+      if(timeout)return failure('timeout',workspace
+        ?'工作区启动超时，未收到可见窗口确认。请稍候重试，或从会话菜单打开轻量窗口。'
+        :'轻量窗口启动超时。请检查 Windows PowerShell 是否可用，再重新打开。');
+      return failure('launch','窗口脚本在确认显示前退出。请检查 Windows PowerShell 和插件文件，再重新打开。');
+    }
+    child.on('error',e=>fail(spawnFailure(e?.code)));
+    for(const stream of [child.stdin,child.stdout,child.stderr])stream?.on('error',()=>fail(diagnose()));
+    // 'exit' can precede the final stderr bytes. FormClosed can likewise write
+    // "closed" before ready on cancellation or an initialization exception.
+    child.once('close',()=>fail(diagnose()));
+    child.stderr?.on('data',data=>{
+      if(ready||ended)return;
+      // PowerShell diagnostics may use UTF-16, an OEM code page or UTF-8.
+      // Retain only a short split-token tail. Never expose the raw diagnostic.
+      const text=tail+data.toString().replaceAll('\0','');
+      tail=text.slice(-180);
+      if(/PSSecurityException|ExecutionPolicy|running scripts is disabled|ConstrainedLanguage|CannotDefineNewType|禁止运行脚本|数字签名/i.test(text))policy=true;
+      const match=text.match(workspace?/LUMINA_WEBVIEW ([a-z]+)(?:-([0-9a-f]{8}))?(?=\s|$)/i:/LUMINA_NATIVE ([a-z]+)(?:-([0-9a-f]{8}))?(?=\s|$)/i);
+      if(match && (Object.hasOwn(START_ERRORS,match[1])||match[1]==='timeout')){
+        stage=match[1];hresult=match[2]?' 0x'+match[2].toUpperCase():'';
+      }
+    });
+    child.stdout?.setEncoding('utf8');
+    child.stdout?.on('data',data=>{
+      if(ended||earlyClose)return;
+      buffer+=data;
+      let n;
+      while((n=buffer.indexOf('\n'))>=0&&!ended){
+        const raw=buffer.slice(0,n).trim();
+        buffer=buffer.slice(n+1);
+        if(!raw)continue;
+        if(raw.length>90000)return fail(diagnose());
+        let event;
+        try{event=JSON.parse(raw);}catch{return fail(diagnose());}
+        if(!ready){
+          if(event?.type==='closed'){earlyClose=true;return;}
+          if(event?.type!=='ready'||event.version!==VERSION)return fail(failure('version','窗口握手版本不匹配。'+REPAIR));
+          if(event.visible!==true||!Number.isSafeInteger(event.handle)||event.handle<=0)return fail(failure('launch',START_ERRORS.handshake));
+          ready=true;detach();resolve();
+        }else if(event?.type==='closed')return fail();
+        else if(!retiring&&workspace&&event?.type==='retiring'){
+          retiring=true;
+          retire?.();
+        }else if(!retiring&&event?.type!=='retiring')receive(event);
+      }
+      if(buffer.length>90000)fail(diagnose());
+    });
+    signal?.addEventListener('abort',canceled,{once:true});
+    if(signal?.aborted)canceled();
   });
 }
 
@@ -282,7 +410,8 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
     release(view);
     clearInterval(view.timer);
     view.life.abort();
-    if (!view.child.stdin.destroyed) view.child.stdin.end('{"type":"quit"}\n');
+    if (view.child.exitCode!==null || view.child.signalCode) return;
+    if (view.child.stdin && !view.child.stdin.destroyed && !view.child.stdin.writableEnded) view.child.stdin.end('{"type":"quit"}\n');
     const kill = setTimeout(() => {
       if (view.child.exitCode === null && !view.child.signalCode) view.child.kill();
     }, view.workspace ? 7200 : 2200);
@@ -578,55 +707,22 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
       if (blocked()) throw failure('busy','主窗正在更新会话，请稍后打开。');
       // A fresh, unguessable group belongs to this live Desktop Host. Join
       // only concurrent peers. Each view still owns an InPrivate profile.
-      const group=workspace ? [...views.values()].find(v=>v.workspace&&!v.closed)?.group||randomUUID() : null;
-      const child = launchView(script,group);
-      view = { child, group, workspace,pages:[],back:[],forward:[], selected:id, key:randomUUID(), life:new AbortController(), work:Promise.resolve(),
+      const group=workspace?workspaceGroup(views.values()):null;
+      const slot=workspace?nextWorkspaceSlot(views.values()):null;
+      let child;
+      try { child=launchView(script,group,slot,options.appearance?.theme); }
+      catch(e) { throw e?.code==='windows/launch'?e:spawnFailure(e?.code); }
+      view = { child, group, slot, workspace,pages:[],back:[],forward:[], selected:id, key:randomUUID(), life:new AbortController(), work:Promise.resolve(),
         queueSize:0, allowed:new Set(), projects:new Set(), offset:0, query:'', pulled:Date.now(), online:false };
       views.set(view.key,view);reserved=false;starting--;
-      await new Promise((resolve, reject) => {
-        let buffer = '', policy = false, ready = false, reason = '';
-        function fail(code='launch', text='独立窗口组件启动失败。') {
-          clearTimeout(deadline);
-          if (!ready) reject(failure(code, text + REPAIR));
-          stop(view);
-        }
-        const deadline = setTimeout(() => fail('timeout','独立窗口启动超时。'), 14000);
-        child.on('error', () => fail());
-        child.stdin.on('error', () => fail());
-        child.stderr.on('data', data => {
-          if (workspace) {
-            // Forward a known component stage and numeric HRESULT only.
-            const hint=data.toString().match(/LUMINA_WEBVIEW (initialization|runtime|navigation|renderer|resource|dependency|timeout|event|handshake)(?:-([0-9a-f]{8}))?\b/i);
-            if(hint)reason=hint[1]+(hint[2]?' 0x'+hint[2].toUpperCase():'');
-          }
-          if (/PSSecurityException|UnauthorizedAccess|ExecutionPolicy|running scripts|数字签名|禁止运行脚本/i.test(data.toString())) policy = true;
-        });
-        child.once('exit', () => {
-          if(policy)fail('policy','系统执行策略不允许运行窗口组件。请保留安全策略。');
-          else if(reason)fail('runtime','工作区组件启动失败（'+reason+'）。');
-          else fail();
-        });
-        child.stdout.setEncoding('utf8');
-        child.stdout.on('data', data => {
-          buffer += data;
-          let n;
-          while ((n=buffer.indexOf('\n')) >= 0 && !view.closed) {
-            const raw = buffer.slice(0,n).trim();
-            buffer = buffer.slice(n+1);
-            if (!raw) continue;
-            if (raw.length > 90000) return fail();
-            let event;
-            try { event = JSON.parse(raw); } catch { return fail(); }
-            if (!ready) {
-              if (event?.type !== 'ready' || event.version !== VERSION) return fail('version','独立窗口组件版本不匹配。');
-              if (event.visible !== true || !Number.isSafeInteger(event.handle) || event.handle <= 0) return fail('launch','系统未显示独立窗口。');
-              ready = true; clearTimeout(deadline); resolve();
-            } else if (event?.type === 'closed') stop(view);
-            else if(event?.type==='windowState')layout.state(view,event);
-            else enqueue(view, () => handle(view,event));
-          }
-          if (buffer.length > 90000) fail();
-        });
+      await connectWindowPipe(child,workspace,{
+        signal,stop:()=>stop(view),
+        retire:()=>{view.retiring=true;},
+        receive:event=>{
+          if(view.closed)return;
+          if(event?.type==='windowState')layout.state(view,event);
+          else enqueue(view,()=>handle(view,event));
+        },
       });
       appearance(view,options.appearance);
       // Do not hold a large transcript during normal idle time. Resolve again
@@ -634,7 +730,7 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
       await refresh(view,true,Date.now()-view.pulled < 400 ? initial : null);
       if (workspace) enqueue(view,()=>catalog(view,id||undefined));
       signal?.throwIfAborted();
-      if (view.closed || disposed) throw failure('closed','副窗已关闭。');
+      if (view.closed || view.retiring || disposed) throw failure('closed','副窗已关闭。');
       view.pulled = Date.now();
       layout.attach(view);
       view.timer = setInterval(() => tick(view), 1200);

@@ -1,7 +1,7 @@
 import fs from 'node:fs';import assert from 'node:assert/strict';
 const LF = String.fromCharCode(10);
 const css = ['base-skin.css', 'dynamic.css', 'refinements.css']
-  .map(f => fs.readFileSync(new URL('./assets/' + f, import.meta.url), 'utf8')).join(LF);
+  .map(f => fs.readFileSync(new URL('../../assets/' + f, import.meta.url), 'utf8')).join(LF);
 
 const rootZ = Number((css.match(/body\[data-dsh-lumina-amber\] #root\{[^}]*z-index:(\d+)/) || [])[1]);
 assert.equal(rootZ, 1, 'the content layer anchor is #root at z-index 1');

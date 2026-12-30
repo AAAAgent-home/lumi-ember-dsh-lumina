@@ -1,5 +1,5 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
-const w={};vm.runInNewContext(fs.readFileSync(new URL('./lib/state.js',import.meta.url),'utf8'),{window:w});
+const w={};vm.runInNewContext(fs.readFileSync(new URL('../../lib/state.js',import.meta.url),'utf8'),{window:w});
 const {evaluate,SessionClock,Presentation}=w.LuminaState;const checks=[];const check=(name,fn)=>{fn();checks.push(name);};
 check('clock boundaries',()=>{for(const [hour,mood,tone]of [[6,'tired','night'],[7,'energetic','day'],[11,'normal','day'],[17,'normal','dusk'],[20,'normal','night'],[22,'tired','night']]){const r=evaluate({hour});assert.equal(r.mood,mood);assert.equal(r.tone,tone);}});
 check('fatigue independent of scene progression',()=>{const r=evaluate({hour:8,minutes:60,fatigueMinutes:0,values:{progression:true}});assert.equal(r.scene,'circuit');assert.equal(r.mood,'energetic');assert.equal(evaluate({hour:8,minutes:0,fatigueMinutes:50}).mood,'normal');});

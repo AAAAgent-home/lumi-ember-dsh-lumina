@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 const [mode='version',name='distribution1',folder]=process.argv.slice(2);
-assert.ok(['seed','version','install','remove','reinstall','deny','wrong-version','list','legacy-deny'].includes(mode));
+assert.ok(['seed','version','install','remove','reinstall','deny','wrong-version','list','legacy-deny','manual'].includes(mode));
 const opts=process.argv,synthetic=opts.includes('--data');
 const ownedTemp=opts.includes('--owned-temp');
 const seed=mode==='seed',peer=opts.includes('--neighbor');
@@ -23,12 +23,35 @@ const hash=file=>createHash('sha256').update(fs.readFileSync(file)).digest('hex'
 const out=join(root,'evidence/ASTRA/MAIN/bundle-'+name);
 fs.mkdirSync(out,{recursive:true});
 const helpers=mode==='version'||mode==='list'||seed?null:fs.realpathSync.native(resolve(folder));
-if(helpers)assert.ok(helpers.startsWith(join(project,'.astra')+'\\'));
-const command=mode==='version'||mode==='list'||seed?cli:join(helpers,mode==='remove'?'Uninstall.cmd':'Install.cmd');
+const staging=helpers&&dirname(dirname(helpers));
+const release=staging===join(project,'.astra','pack-final')?'final':staging&&basename(staging);
+if(helpers){
+ assert.match(release,/^[a-z0-9-]{1,30}$/);
+ assert.equal(staging,join(project,'.astra',release==='final'?'pack-final':join('packs',release)));
+ assert.equal(dirname(helpers),join(staging,'解压安装 测试'));
+}
+const rollback=opts.includes('--verify-rollback');
+const packageVersion=rollback?'0.0.1-alpha':pkg.version;
+const record=rollback?'rollback-'+mode:mode;
+if(rollback){
+ assert.ok(['manual','list','remove'].includes(mode));
+ if(mode==='manual'){
+   assert.equal(release,'final');
+   const pre=JSON.parse(fs.readFileSync(join(box.profile,'package.json')));
+   assert.ok(!pre.dependencies?.[pkg.name]&&!pre.dsh.profile.bundles.includes(pkg.name));
+   const from=JSON.parse(fs.readFileSync(join(out,'remove.json')));
+   assert.equal(from.version,pkg.version);assert.equal(from.added,false);
+ }
+}
+let command=mode==='version'||mode==='list'||mode==='manual'||seed?cli:join(helpers,mode==='remove'?'Uninstall.cmd':'Install.cmd');
 assert.ok(!/["%!\r\n]/.test(command+cli));
 const env={...box.env,npm_config_offline:'true',npm_config_fetch_retries:'0',npm_config_store_dir:join(box.lab,'store'),
  npm_config_cache:join(box.lab,'npm'),PNPM_HOME:join(box.lab,'pnpm'),CI:'true',LM_NO_PAUSE:'1'};
 
+// Never let the standalone CLI rely on a renderer/development override.
+for(const key of Object.keys(env)){
+ if(/^(DSH_DESKTOP_|LUMINA_|DEEPSEEK_API_KEY|NODE_OPTIONS|ELECTRON_)/i.test(key))delete env[key];
+}
 if(seed){
   const pack=(src,expected)=>{
     const npm=join(dirname(process.execPath),'node_modules','npm','bin','npm-cli.js');
@@ -80,6 +103,38 @@ if(seed){
   process.exit(0);
 }
 let args=mode==='version'?'--version':mode==='list'?'plugin --profile desktop list':'"'+cli+'"';
+if(mode==='manual'){
+ const archive='lumi-ember-dsh-lumina-'+packageVersion+'.tgz';
+ const labCache=join(box.local,'LuminaDSH','manual');
+ const original=join(helpers,archive);
+ assert.match(release,/^[a-z0-9-]{1,30}$/);
+ const audit=JSON.parse(fs.readFileSync(join(root,'evidence/ASTRA/MAIN/release-'+release,'manifest.json')));
+ assert.equal(audit.version,packageVersion);
+ if(rollback)assert.equal(audit.packageSha256,'8f12ad6eb9b1a85ec2ca7455913a60424cc57646dd3c21a8bb3fe6cc519f8636');
+ assert.equal(hash(original),audit.packageSha256);
+ fs.mkdirSync(labCache,{recursive:true});assert.equal(fs.realpathSync.native(labCache),labCache);
+ const copy=join(labCache,archive);assert.ok(!/["%!\r\n]/.test(copy));
+ if(!fs.existsSync(copy))fs.copyFileSync(original,copy,fs.constants.COPYFILE_EXCL);
+ assert.equal(fs.realpathSync.native(copy),copy);
+ assert.equal(hash(copy),audit.packageSha256);
+ args='plugin --profile desktop add "'+copy+'" --offline --ignore-scripts';
+}
+if(mode==='deny'){
+ // Do not corrupt a verified candidate. A test-only copy of the real helper
+ // sits next to an invalid, synthetic payload with the expected package name.
+ const audit=JSON.parse(fs.readFileSync(join(root,'evidence/ASTRA/MAIN/release-'+release,'manifest.json')));
+ const broken=join(box.lab,'checksum-test');
+ fs.mkdirSync(broken);assert.equal(fs.realpathSync.native(broken),broken);
+ assert.equal(hash(command),audit.entries['Install.cmd']);
+ const helper=join(broken,'Install.cmd');
+ fs.copyFileSync(command,helper,fs.constants.COPYFILE_EXCL);
+ assert.equal(hash(helper),audit.entries['Install.cmd']);
+ assert.equal(audit.package,'lumi-ember-dsh-lumina-'+pkg.version+'.tgz');
+ const damaged=join(broken,audit.package);
+ fs.writeFileSync(damaged,'synthetic checksum rejection',{flag:'wx'});
+ assert.notEqual(hash(damaged),audit.packageSha256);
+ command=helper;
+}
 if(mode==='wrong-version'){
  const stub=join(box.lab,'dsh.cmd');
  fs.writeFileSync(stub,'@echo off\r\nif "%~1"=="--version" echo 0.3.0\r\nexit /b 0\r\n');args='"'+stub+'"';
@@ -89,7 +144,7 @@ const run=spawnSync(join(process.env.SystemRoot,'System32/cmd.exe'),['/d','/s','
 const log=(String(run.stdout)+'\n'+String(run.stderr)+'\n'+String(run.error||'')).replace(/\x1b\[[\d;]*m/g,'')
  .replaceAll(box.lab,'<lab>').replaceAll(project,'<project>').replace(/https?:\/\/\S+/g,'<url>').replace(/([A-Z]:\\Users\\)[^\\]+/ig,'$1<user>');
 console.log(mode,run.status,log.slice(-780));
-fs.writeFileSync(join(out,mode+'.log'),log);
+fs.writeFileSync(join(out,record+'.log'),log);
 const manifest=JSON.parse(fs.readFileSync(join(box.profile,'package.json')));
 if(['deny','wrong-version','legacy-deny'].includes(mode)){
    if(mode==='wrong-version')assert.match(log,/Expected Desktop 0\.4\.0-rc\.1\. Detected 0\.3\.0/);
@@ -102,21 +157,20 @@ if(['deny','wrong-version','legacy-deny'].includes(mode)){
    }
    assert.ok(run.status!==0&&run.status!==null);assert.ok(!manifest.dependencies?.[pkg.name]);
 }else assert.equal(run.status,0);
-if(['install','reinstall','remove'].includes(mode)){
+if(['install','reinstall','manual','remove'].includes(mode)){
  const added=mode!=='remove',dest=join(box.profile,'node_modules',pkg.name);
  assert.equal(manifest.dsh.profile.bundles.includes(pkg.name),added);
  assert.equal(!!manifest.dependencies?.[pkg.name],added);
  assert.equal(fs.existsSync(dest),added);
- const data={version:pkg.version,mode,added,synthetic,code:run.status};
+ const data={version:packageVersion,mode,added,synthetic,code:run.status};
  if(added){
    const physical=fs.realpathSync.native(dest);
    const allowedVirtualStore=relative(join(box.profile,'node_modules','.pnpm'),physical).replaceAll('\\','/');
    assert.ok(physical===dest||/^@lumi-ember\+dsh-lumina@file_[\da-f]{32}\/node_modules\/@lumi-ember\/dsh-lumina$/.test(allowedVirtualStore));
    data.layout=physical===dest?'hoisted':'pnpm-local-virtual-store';
-   const release=basename(dirname(dirname(helpers))).match(/^pack-([a-z0-9-]+)$/)?.[1];
    assert.ok(release,'Unrecognized staging path');
    const audit=JSON.parse(fs.readFileSync(join(root,'evidence/ASTRA/MAIN/release-'+release,'manifest.json')));
-   assert.equal(audit.version,pkg.version);
+   assert.equal(audit.version,packageVersion);
    assert.equal(audit.fileCount,Object.keys(audit.contents).length);
    for(const [file,{bytes,sha256}]of Object.entries(audit.contents)){
      assert.ok(file&&!isAbsolute(file)&&!file.split(/[\\/]/).includes('..'));
@@ -153,6 +207,6 @@ if(['install','reinstall','remove'].includes(mode)){
      assert.ok(fs.existsSync(join(box.profile,'node_modules',id,'package.json')));
    }
  }
- fs.writeFileSync(join(out,mode+'.json'),JSON.stringify(data,null,2));
+ fs.writeFileSync(join(out,record+'.json'),JSON.stringify(data,null,2));
 }
 console.log('PASS bundled '+mode);

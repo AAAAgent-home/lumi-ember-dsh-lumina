@@ -115,6 +115,8 @@ p.muted{font-size:13px;line-height:1.75;margin:12px}
 #pages{color:var(--muted);font-size:11px;justify-content:space-between;font-variant-numeric:tabular-nums;padding-block:5px}
 #pages #next{margin:0}
 .sideBottom{flex:none;border-top:1px solid var(--line);padding-block:9px}
+.sideBottom #appearance{padding-inline:6px;color:var(--gold)}
+.sideBottom #link{white-space:nowrap}
 #link,#taskStatus{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);padding-right:6px}
 #link::before,#taskStatus[data-busy=true]::before{content:"";border-radius:50%;height:6px;width:6px;background:var(--gold)}
 #link[data-ok=true]::before{background:var(--good)}
@@ -201,14 +203,24 @@ dialog #stopName{font-weight:600;color:var(--ink);margin-bottom:9px}
 select{width:100%;min-width:0;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:var(--tint);padding:9px}
 .confirm{justify-content:flex-end;margin-top:22px}
 .confirm button{padding-inline:16px}
-#lookDialog{width:min(556px,93vw);max-height:91dvh;overflow:auto;padding:22px 25px}
+#lookDialog{width:min(556px,93vw);max-height:93dvh;overflow:hidden;padding:16px 20px}
+#lookDialog[open]{display:flex;flex-direction:column}
+#lookScroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px;scrollbar-width:thin}
+#lookScroll:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .lookTitle,.lookClothes{display:flex;gap:10px;align-items:center}
 .lookTitle svg{color:var(--gold);height:26px;width:26px;stroke-width:1.3}
 .lookTitle h2{margin:0}
-#lookName{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:4px 0 14px 36px}
-.lookClothes{border-block:1px solid var(--line);justify-content:space-between;padding-block:11px;margin-bottom:14px}
+#openDefaults{margin-inline-start:auto;color:var(--gold);background:var(--active)}
+#lookName{flex:none;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 0 8px 36px}
+.lookClothes{background:var(--tint);padding:6px 12px;border-radius:10px;gap:12px}
+#lookOutfitPreview{flex:none;width:64px;aspect-ratio:1;background:center/contain no-repeat}
+#lookDialog[open] #lookOutfitPreview[data-dress=everyday]{background-image:url("./everyday-mascot-normal.webp")}
+#lookDialog[open] #lookOutfitPreview[data-dress=field]{background-image:url("./field-mascot-normal.webp")}
+#lookEffective{font-weight:600;color:var(--ink);margin-top:2px}
+#lookRig{margin:8px 0;font-size:12px}
+#lookState{color:var(--muted);font-size:12px}
 #lookDialog select{background:var(--tint);border:1px solid var(--line);border-radius:7px;padding:5px 10px;font-size:13px}
-#pickOutfit{width:auto;margin:0;min-width:129px}
+#pickOutfit{width:auto;margin:0 0 0 auto;min-width:116px}
 #pickScene{width:100%;margin:0}
 #scenes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 0 10px}
 #scenes b{grid-column:1/-1;font-weight:600;font-size:13px;display:flex;align-items:center;justify-content:space-between;margin-top:3px}
@@ -226,18 +238,30 @@ select{width:100%;min-width:0;margin-top:6px;border:1px solid var(--line);border
 #lookDialog[open] [data-scene=wall-train]::before{background-image:url("./walls/thumbs/train.webp")}
 #lookDialog[open] [data-scene=wall-aurora]::before{background-image:url("./walls/thumbs/aurora.webp")}
 #lookDialog[open] [data-scene=wall-orbit]::before{background-image:url("./walls/thumbs/orbit.webp")}
-#lookNote{font-size:12px;margin-top:9px;line-height:1.7}
-#inheritLook{margin-right:auto;padding-inline:3px;color:var(--muted)}
+#lookNote{font-size:12px;margin-top:6px;line-height:1.5}
+#inheritLook{margin-right:auto;padding-inline:8px;color:var(--gold);background:var(--active)}
 @media (max-width:480px){
   #lookDialog{padding:14px}
+  #lookOutfitPreview{width:48px}
+  .lookClothes{padding:8px;gap:8px}
+  #pickOutfit{min-width:92px}
+  #lookDialog .confirm{gap:4px;flex-wrap:wrap}
+  #lookDialog #lookState{font-size:11px}
   #lookDialog .confirm button{padding-inline:7px}
   #scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
   #scenes button::before{aspect-ratio:2.4}
 }
+@media(max-width:370px){
+  #lookDialog #lookState{order:-1;flex-basis:100%}
+  #lookDialog .lookTitle{gap:6px}
+  #lookDialog .lookTitle svg{display:none}
+  #lookName{margin-left:0}
+}
 @media (max-height:490px){#scenes{display:none}#pickScene{margin-top:5px}}
 @media (min-height:549px){
-  :root[data-side=open] #desktop:has(#mascot:not([hidden])) #quickLook{display:none}
+  :root[data-side=open] #desktop:has(#mascot:not([hidden])) #quickGlobal{display:none}
 }
+:root[data-side=open] #quickLook{display:none}
 @media (max-width:950px){
   :root{--side:235px;--edge:14px}
   .paper{padding:17px}
@@ -340,9 +364,13 @@ select{width:100%;min-width:0;margin-top:6px;border:1px solid var(--line);border
   #draft{max-height:22dvh}
 }
 
-#lookDialog .confirm{position:sticky;bottom:-1px;margin-top:4px;padding:12px 0 3px;z-index:2;background:var(--paper);border-top:1px solid var(--line)}
-#lookDialog button{scroll-margin-block:15px 62px}
+#lookDialog .confirm{flex:none;margin-top:8px;padding:10px 0 0;background:var(--paper);border-top:1px solid var(--line)}
+#lookDialog button{scroll-margin-block:8px}
 #lookDialog{scrollbar-width:thin}
+@media(max-height:850px) and (min-width:481px){
+  #scenes button::before{aspect-ratio:2.2;margin-bottom:4px}
+  #scenes{padding-block:4px 8px}
+}
 
 /* Leave the portrait's focal area clear on wide home screens. */
 :root[data-home=true] #chat{container-type:inline-size}

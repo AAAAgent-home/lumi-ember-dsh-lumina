@@ -1,6 +1,6 @@
 {
   "name": "@lumi-ember/dsh-lumina",
-  "version": "0.0.1-alpha",
+  "version": "0.0.1-beta",
   "description": "流眄 · DSH 会话管理、项目与分区、搜索、分叉和琥珀回路外观",
   "type": "module",
   "main": "./lib/index.js",

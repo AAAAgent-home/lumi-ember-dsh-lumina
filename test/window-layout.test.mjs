@@ -121,3 +121,39 @@ test('纯静态会立即解除正在等待的解码，迟到的 play 回调不�
   assert.equal(scene.dataset.wallpaperStatus,'low');assert.equal(src[1],'/walls/train-low.mp4');
   desk.dispose();
 });
+
+test('两次明确的开窗手势无需等待第一次 WebView2 就绪，失活后不再接受新请求',async()=>{
+  const window={dshDesktop:{protocolVersion:1,fileActions:{}}};window.top=window;
+  const env={window,location:{protocol:'dsh-app:',hostname:'app'},navigator:{userActivation:{isActive:true}},
+    AbortSignal,AbortController,setTimeout,clearTimeout,luminaMedia};
+  const front=await readFile(new URL('../lib/suite-window.js',import.meta.url),'utf8');
+  const create=vm.runInNewContext(front+'\ncreateLuminaWindows',env),opens=[],replies=[];
+  let enabled=true,selection={};
+  const client=create({get:()=>({list:{getSnapshot:()=>({byId:selection})}})}, {
+    enabled:()=>enabled,call:async(op,args)=>{
+      if(op!=='windowOpen')return {closed:true};
+      opens.push(args);return new Promise(resolve=>replies.push(resolve));
+    }
+  });
+  const first=client.newWindow(),second=client.newWindow();
+  assert.equal(opens.length,2);
+  assert.ok(opens.every(a=>a.mode==='workspace'&&a.id===null&&a.home===true));
+  env.navigator.userActivation.isActive=false;
+  await assert.rejects(client.newWindow(),/点击/);
+  replies[1]({key:'second',sessionId:null});replies[0]({key:'first',sessionId:null});
+  await Promise.all([first,second]);
+  env.navigator.userActivation.isActive=true;
+  enabled=false;
+  await assert.rejects(client.newWindow(),/启用/);
+  enabled=true;
+  await assert.rejects(client.compactWindow(),/打开一条会话/);
+  selection={a:{id:'first',retainedBy:{mainView:1}},b:{id:'else',retainedBy:{mainView:1}}};
+  await assert.rejects(client.compactWindow(),/打开一条会话/);
+  delete selection.b;
+  const light=client.compactWindow();
+  assert.equal(opens.length,3);
+  assert.equal(opens[2].id,'first');assert.equal(opens[2].mode,'compact');
+  assert.equal(opens[2].appearance,undefined);assert.equal(opens[2].home,undefined);
+  replies[2]({key:'third',sessionId:'first'});await light;
+  client.dispose();
+});

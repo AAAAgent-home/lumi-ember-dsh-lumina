@@ -11,6 +11,12 @@
 }
 .lm-desk-launch:is(:hover,:focus-visible){background:var(--dsw-alias-interactive-bg-hover,color-mix(in srgb,currentColor 10%,transparent));color:var(--lumina-ink,CanvasText)}
 .lm-desk-launch:focus-visible{outline:2px solid var(--lumina-accent,Highlight);outline-offset:1px}
+[data-lm-window-repair] .lm-window-code{display:inline-block;font:12px/1.5 Consolas,monospace;opacity:.8;overflow-wrap:anywhere;user-select:text}
+.lm-desk-launch.lm-desk-new{color:var(--lumina-accent,var(--dsw-alias-label-primary,CanvasText))}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-lm-motion=auto] .lm-desk-launch{transition:background-color 130ms,color 130ms,transform var(--lm-control-duration,125ms) var(--lm-control-ease,ease)}
+  :root[data-lm-motion=auto] .lm-desk-launch:active{transform:scale(.95)}
+}
 /* DSH's Windows caption keeps only native controls when the left track is zero.
    A separate icon rail stays interactive on hosts without native captions. */
 :is(html[data-windows-titlebar],html[data-platform=darwin]) [data-sidebar-collapsed=true] :is(.lm-launch,.lm-desk-launch){display:none}
@@ -22,6 +28,22 @@
 [data-slot=sidebar] [class*="_newSessionRow"]:has(.lm-launch,.lm-desk-launch):not([data-sidebar-collapsed=true] *){
  container:lm-session-actions / inline-size;
  flex-wrap:wrap;
+}
+/* Share this row with DSH and adjacent plugins. Keep the native shortcut
+   unobstructed, then recover the full spacing as soon as the column allows. */
+[data-slot=sidebar] [class*="_newSessionRow"]:has(.lm-desk-new):not([data-sidebar-collapsed=true] *){
+ column-gap:clamp(2px,calc(25% - 70px),6px);
+}
+@container lm-session-actions (max-width:252px){
+ [data-slot="sidebar.session.action"]:has(.lm-desk-new) :is(.lm-desk-launch,.lm-launch:has(.lm-launch-label)){
+   inline-size:24px;
+   padding-inline:2px;
+ }
+}
+@container lm-session-actions (min-width:273px) and (max-width:304px){
+ [data-slot="sidebar.session.action"]:has(.lm-desk-new) .lm-launch:has(.lm-launch-label){
+   padding-inline:clamp(1px,calc(50cqi - 140px),8px);
+ }
 }
 @container lm-session-actions (min-width:0px){
  [data-slot="sidebar.session.action"] button[class$="_newSession"]{min-inline-size:min(130px,100%)}

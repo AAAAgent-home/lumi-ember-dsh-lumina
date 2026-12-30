@@ -1,8 +1,8 @@
 import fs from 'node:fs';import assert from 'node:assert/strict';
 const LF = String.fromCharCode(10);
 const css = ['base-skin.css', 'dynamic.css', 'refinements.css']
-  .map(f => fs.readFileSync(new URL('./assets/' + f, import.meta.url), 'utf8')).join(LF);
-const runtime = fs.readFileSync(new URL('./lib/runtime.js', import.meta.url), 'utf8');
+  .map(f => fs.readFileSync(new URL('../../assets/' + f, import.meta.url), 'utf8')).join(LF);
+const runtime = fs.readFileSync(new URL('../../lib/runtime.js', import.meta.url), 'utf8');
 const line = (frag) => css.split(LF).find(l => l.includes(frag));
 
 // Reading column: hold, fade, or open — and 'gradient' must actually be a gradient.
@@ -17,7 +17,7 @@ assert.ok(runtime.includes("select('readingVeil'"), 'the appearance panel expose
 assert.ok(runtime.includes("setAttr(doc.body,'data-lumina-reading',oneOf(merged.readingVeil,['solid','gradient','open'],'gradient'))") &&
   runtime.includes('if(node.getAttribute(key)!==value)node.setAttribute(key,value)'),
   'reading hook changes via the idempotent attribute writer');
-const wallpaper=fs.readFileSync(new URL('./assets/wallpaper.css',import.meta.url),'utf8');
+const wallpaper=fs.readFileSync(new URL('../../assets/wallpaper.css',import.meta.url),'utf8');
 for(const mode of ['solid','gradient','open']){
   assert.ok(wallpaper.includes('[data-lumina-reading='+mode+']:has(#lumina-scene[data-lm-wall])'),
     'reading mode on an illustrated scene '+mode);

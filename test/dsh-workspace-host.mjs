@@ -34,7 +34,7 @@ async function until(action,label,timeout=15000) {
   }
   throw Error('等待超时 '+label+' '+reason);
 }
-function testWorkspace(owner,proof,env){
+export function testWorkspace(owner,proof,env){
   const shell=join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
   const proc=spawn(shell,['-NoLogo','-NoProfile','-NonInteractive','-STA','-WindowStyle','Hidden','-File',
     join(here,'dsh-webview-ui.ps1'),'-LabParent',String(owner),'-Action','stream','-Path',proof],
@@ -134,7 +134,12 @@ async function exercise() {
     }
     if(await page.getByText('开始使用',{exact:true}).isVisible())await page.getByRole('button',{name:'关闭',exact:true}).last().click();
     assert.deepEqual(await windows(),[]);
-    note('cold',{nativeWorkspaceCount:0});
+    const privatePool=join(box.local,'LuminaDSH/WebView2');
+    const groupCount=()=>fs.existsSync(privatePool)?fs.readdirSync(privatePool).length:0;
+    note('cold',{nativeWorkspaceCount:0,privateProfiles:groupCount()});
+    if(process.argv.includes('--smoke')||process.argv.includes('--fork-window')){
+      assert.equal(groupCount(),0,'A prior private profile remains. Use a new isolated input for this run.');
+    }
     const side=n=>page.locator('[data-lm-session-id="'+id(n)+'"]:visible').first();
     const clickMenu=async n=>{
       await wait(600);
@@ -440,7 +445,8 @@ async function exercise() {
       assert.ok((await preview(info.sessionId)).some(v=>v.text==='W1 分叉后独立继续'));
       await child.shot('fork-04-continue');
       await child.call('close');await until(async()=>!(await windows()).length,'关闭新窗口');
-      await until(()=>!fs.readdirSync(join(box.local,'LuminaDSH/WebView2')).length,'释放窗口');
+      await until(()=>groupCount()===0,'释放窗口');
+      note('after-release',{privateProfiles:groupCount()});
       note('fork-in-window',{oneFork:true,sessionId:info.sessionId,cutoff:info.cutoffSeq,messages:4,agentPreset:info.agentPreset,model:info.model,sourceUnchanged:true,continuedInNewWindow:true});
       return;
     }
@@ -451,15 +457,20 @@ async function exercise() {
     await a.fill('工作区甲 · 我的草稿');
     await a.shot('01-A');
     const activeCheck=await invoke('deletePlan',{ids:[id(7)]});
-    assert.equal(activeCheck.code,'windows/in-use',JSON.stringify(activeCheck).slice(0,350));
+    assert.ok(activeCheck.ok,JSON.stringify(activeCheck).slice(0,350));
+    assert.equal(activeCheck.result.canDelete,false);
+    assert.equal(activeCheck.result.token,undefined);
+    assert.ok(activeCheck.result.windowIds.includes(id(7)));
+    assert.ok(['paused','blocked'].includes(activeCheck.result.status));
     assert.equal(beforeOpen.result?.canDelete,true);
     assert.deepEqual(beforeOpen.result.targets.map(t=>t.id),[id(7)]);
     const afterOpen=await invoke('deleteExecute',{confirmed:true,token:beforeOpen.result.token,targetIds:[id(7)]});
     assert.equal(afterOpen.code,'windows/in-use');
+    assert.ok(afterOpen.windowIds.includes(id(7)));
     const preserved=await invoke('source',{id:id(7)});
     assert.equal(preserved.result.id,id(7));
     assert.equal(preserved.result.title,title(7));
-    note('deletion-guard',{beforeOpen:'ready',activeCheck:activeCheck.code,afterOpen:afterOpen.code,preserved:true});
+    note('deletion-guard',{beforeOpen:'ready',activeCheck:activeCheck.result.blockedReason,afterOpen:afterOpen.code,preserved:true});
     await a.click('分区');
     const extra=await invoke('classify',{op:'create',name:'实地走访'});
     assert.ok(extra.ok);
@@ -491,6 +502,10 @@ async function exercise() {
     if(process.argv.includes('--smoke')){
       await a.call('close');await wait(350);await a.click('丢弃并关闭');
       await until(async()=>!(await windows()).length,'关闭工作区');
+      // The HWND disappears before the WebView2 process has released its
+      // profile. Keep the owner alive for the normal bounded release.
+      await until(()=>groupCount()===0,'关闭工作区后等待释放');
+      note('after-release',{privateProfiles:groupCount()});
       note('smoke','success');return;
     }
     const b=await open(7,a);

@@ -88,12 +88,12 @@ try{
   });
   await page.addScriptTag({content:neighbor});
   await page.addScriptTag({content:'(function(React,api,windows){'+src+
-    ';window.luminaLayers=[{id:"manager",order:60,component:Launcher},{id:"windows",order:61,component:WindowLauncher}];})(liteReact,{openManager:()=>actions.push("manager")},{showHub:()=>actions.push("windows")});'});
+    ';window.luminaLayers=[{id:"manager",order:60,component:Launcher},{id:"windows",order:61,component:WindowLauncher}];})(liteReact,{openManager:()=>actions.push("manager"),newWindow:async()=>{actions.push("new")}},{showHub:()=>actions.push("windows")});'});
   await page.evaluate(({prefix,keys})=>{
     const h=liteReact.createElement,el=id=>document.getElementById(id);
     const classes=name=>prefix+name;
     const k=name=>keys+name;
-    const title={manager:'会话管理器',windows:'窗口管理',neighbor:'打开邻插件笔记',native:'新建会话'};
+    const title={new:'新建工作区窗口',manager:'会话管理器',windows:'窗口管理',neighbor:'打开邻插件笔记',native:'新建会话'};
     const owner='@deepseek-ai/dsh-client-ui-sidebar';
     const suite='@lumi-ember/dsh-lumina';
     const slot='sidebar.session.action';
@@ -191,10 +191,10 @@ try{
       managerLabel:!!text&&!!rect(text).width,focus:document.activeElement.dataset.key||document.activeElement.id,
       rowWidth:Math.round(rect(row).width),visible:all.length};
   });
-  const allVisible=info=>!info.overlap&&!info.overflow&&info.visible===4&&new Set(info.order).size===4&&
-    info.order.length===4&&Object.values(info.controls).every(b=>b.hit&&b.focusable&&b.w>=24&&b.h>=24);
+  const allVisible=info=>!info.overlap&&!info.overflow&&info.visible===5&&new Set(info.order).size===5&&
+    info.order.length===5&&Object.values(info.controls).every(b=>b.hit&&b.focusable&&b.w>=24&&b.h>=24);
   const grid=[];
-  for(const width of [264,265,272,280,300,320,360,420,240,220,200,180]){
+  for(const width of [264,265,272,277,278,280,297,298,299,300,306,316,320,329,330,360,420,240,220,200,180]){
     for(const skin of [true,false])for(const enhanced of [true,false]){
       const config={width,skin,enhanced};
       await render(config);
@@ -212,13 +212,13 @@ try{
   }
   const normal=grid.filter(s=>s.config.width>=264);
   const rowPass=s=>allVisible(s.idle)&&allVisible(s.focused)&&s.idle.hasLabel&&s.focused.hasLabel&&s.idle.labelClipped===0&&s.focused.hintVisible;
-  check('All four actions fit and show native text at normal 264–420 px', normal.every(rowPass),
+  check('All five actions fit and show native text at normal 264–420 px', normal.every(rowPass),
     {missed:normal.filter(s=>!rowPass(s)).map(s=>s.config)});
   const clipped=normal.filter(s=>s.focused.labelClipped>1);
   check('No native label clipping when normal-width keyboard shortcut appears',clipped.length===0,
     {worst:Math.max(...normal.map(s=>s.focused.labelClipped)),widths:[...new Set(clipped.map(s=>s.config.width))]});
   const stress=grid.filter(s=>s.config.width<264);
-  check('Narrow stress widths retain four separate hit targets',stress.every(s=>allVisible(s.idle)&&allVisible(s.focused)));
+  check('Narrow stress widths retain five separate hit targets',stress.every(s=>allVisible(s.idle)&&allVisible(s.focused)));
   check('180–240 px stress widths preserve the complete native label during focus',stress.every(s=>rowPass(s)&&s.focused.labelClipped<=1));
   check('All normal widths use one action row',normal.every(s=>{
     const centers=Object.values(s.idle.controls).map(b=>b.y+b.h/2);
@@ -228,7 +228,7 @@ try{
   await render({width:264,neighbor:false,windows:false});
   check('Manager retains its label if it is the only plugin control',(await metrics()).managerLabel);
   await render({width:420});
-  for(let i=0;i<3;i++)await page.keyboard.press('Tab');
+  for(let i=0;i<4;i++)await page.keyboard.press('Tab');
   const active=await page.evaluateHandle(()=>document.activeElement);
   const resizing=[];
   for(const width of [420,320,300,297,296,280,264,280,420]){
@@ -251,14 +251,14 @@ try{
     const hovered=await metrics();
     await capture('hover-'+config.width+'-'+(config.skin?'skin':'plain'));
     await page.mouse.move(1000,240);
-    const expected=['native','neighbor','windows','manager'];
+    const expected=['native','neighbor','new','windows','manager'];
     const seen=[];
     for(const key of expected){
       await page.keyboard.press('Tab');
       const now=await metrics();
       seen.push(now.focus);
       await page.keyboard.press('Enter');
-      if((key==='manager'||key==='windows')&&now.focus===key){
+      if((key==='manager'||key==='windows'||key==='new')&&now.focus===key){
         assert.notEqual(now.controls[key].outline,'none');
         if(key==='windows'&&config.width===264)await capture(config.skin?'window-focus':'window-focus-plain');
       }
@@ -294,9 +294,9 @@ try{
   report.collapsed=collapsed;
   check('Windows zero-width collapse has no invisible Lumina focus stops',collapsed.filter(s=>s.config.caption)
     .every(s=>s.initial.controls.native.hit&&s.tabs.join(',')==='native,after'));
-  check('Icon rail retains all four controls without overflow in both themes',collapsed.filter(s=>!s.config.caption)
-    .every(s=>allVisible(s.initial)&&!s.initial.managerLabel&&s.tabs.join(',')==='native,neighbor,windows,manager,after'));
-  check('Expand after collapse restores all four controls',collapsed.every(s=>allVisible(s.restored)));
+  check('Icon rail retains all five controls without overflow in both themes',collapsed.filter(s=>!s.config.caption)
+    .every(s=>allVisible(s.initial)&&!s.initial.managerLabel&&s.tabs.join(',')==='native,neighbor,new,windows,manager,after'));
+  check('Expand after collapse restores all five controls',collapsed.every(s=>allVisible(s.restored)));
   // A third-party plugin may ignore wide=false. Keep its behavior separate from our own controls.
   const separate=[];
   for(const enabled of [false,true]){
@@ -328,16 +328,16 @@ try{
     for(const [manager,windows,neighbor] of [[false,false,true],[false,true,true],[true,false,true],[true,true,false],[true,true,true]]){
       await render({width:i%2?264:280,manager,windows,neighbor,skin:!!(i%3),enhanced:!!(i%2)});
       const sample=await metrics();
-      const expected=1+Number(manager)+Number(windows)+Number(neighbor);
+      const expected=1+Number(manager)+2*Number(windows)+Number(neighbor);
       assert.equal(sample.visible,expected);assert.equal(sample.order.length,expected);assert.equal(new Set(sample.order).size,expected);
       assert.equal(sample.overlap||sample.overflow,false);
       cycles++;
     }
   }
   check('Simulated hot enable/disable permutations never duplicate actions',cycles===50,{cycles});
-  for(const key of ['native','neighbor','windows','manager'])await page.locator('button[data-key='+key+']').click();
+  for(const key of ['native','neighbor','new','windows','manager'])await page.locator('button[data-key='+key+']').click();
   const restarted=await page.evaluate(()=>window.actions.slice());
-  check('Each remounted button fires exactly once',restarted.join(',')==='native,neighbor,windows,manager',{restarted});
+  check('Each remounted button fires exactly once',restarted.join(',')==='native,neighbor,new,windows,manager',{restarted});
   await render({width:264});
   await capture('minimum');
   await render({width:420});

@@ -4,17 +4,27 @@
 # owns all session state and authorizes every operation sent to its stdin peer.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+$stage = 'architecture'
+$compiled = $false
 try {
     if (-not [Environment]::Is64BitProcess -or [Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') { throw 'architecture' }
+    $stage = 'profile'
     if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA) -or $env:LOCALAPPDATA -notmatch '^[A-Za-z]:[\\/]') { throw 'profile' }
     if ((Get-ChildItem Env: | Where-Object { $_.Name -like 'WEBVIEW2_*' }).Count) { throw 'override' }
+    $stage = 'group'
     $groupId = [Environment]::GetEnvironmentVariable('LUMINA_VIEW_GROUP')
+    $slot = [Environment]::GetEnvironmentVariable('LUMINA_VIEW_SLOT')
+    if ($null -eq $slot) { $slot = '0' } else {
+        [Environment]::SetEnvironmentVariable('LUMINA_VIEW_SLOT',$null,'Process')
+        if ($slot -cnotmatch '\A[0-5]\z' -or $null -eq $groupId) { throw 'slot' }
+    }
     $groupKey = ''
     if ($null -ne $groupId) {
         [Environment]::SetEnvironmentVariable('LUMINA_VIEW_GROUP',$null,'Process')
         if ($groupId -cnotmatch '\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z') { throw 'group-id' }
         $groupKey = $groupId.Replace('-','')
     }
+    $stage = 'dependency'
     $bin = [IO.Path]::Combine($PSScriptRoot, 'webview2')
     $assets = [IO.Path]::Combine([IO.Path]::GetDirectoryName($PSScriptRoot), 'assets')
     foreach ($folder in @($PSScriptRoot,$bin,$assets)) {
@@ -40,6 +50,7 @@ try {
     [void][Reflection.Assembly]::LoadFrom($core)
     [void][Reflection.Assembly]::LoadFrom($forms)
     [Microsoft.Web.WebView2.Core.CoreWebView2Environment]::SetLoaderDllFolderPath($bin)
+    $stage = 'compile'
     $refs = @('System.dll','System.Core.dll','System.Xml.dll','System.Runtime.Serialization.dll','System.Windows.Forms.dll','System.Drawing.dll',$core,$forms)
     Add-Type -ReferencedAssemblies $refs -TypeDefinition @'
 using System;
@@ -57,6 +68,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 public sealed class LuminaView : Form {
+    public static string StartupStage = "initialization";
     const string Origin = "https://lumina-window.example.invalid/";
     const string Page = Origin + "workspace.html";
     const string Caption = "流眄 · ";
@@ -142,6 +154,7 @@ public sealed class LuminaView : Form {
         [DataMember] public string version {get;set;}
         [DataMember] public string title {get;set;}
         [DataMember] public bool? hasDraft {get;set;}
+        [DataMember] public string theme {get;set;}
     }
     // Parsed only on the private Host pipe. The page cannot send placements.
     [DataContract]
@@ -171,6 +184,7 @@ public sealed class LuminaView : Form {
         public string Mime;
         public CoreWebView2WebResourceContext Context;
     }
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr handle,int key,ref int value,int size);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr handle);
     [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr mode);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr handle);
@@ -181,6 +195,10 @@ public sealed class LuminaView : Form {
     [StructLayout(LayoutKind.Sequential)]
     struct OwnProcess { public IntPtr reserved,peb,reserved1,reserved2,self,parent; }
     [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr handle,int kind,out OwnProcess info,int length,out int returned);
+    // A wait-only handle is bound while this environment still identifies
+    // its browser. No process enumeration, PID lookup at shutdown or control.
+    [DllImport("kernel32.dll")] static extern Microsoft.Win32.SafeHandles.SafeWaitHandle OpenProcess(uint access,bool inherit,uint pid);
+    [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(Microsoft.Win32.SafeHandles.SafeWaitHandle handle,uint milliseconds);
     static string OwnerKey(string id) {
         if(!System.Text.RegularExpressions.Regex.IsMatch(id,@"\A[0-9a-f]{32}\z")) throw new IOException("group-key");
         using(var current=Process.GetCurrentProcess()) {
@@ -199,6 +217,7 @@ public sealed class LuminaView : Form {
     readonly StreamReader input = new StreamReader(Console.OpenStandardInput(),Utf8,false);
     readonly Timer timer = new Timer {Interval=50};
     readonly Stopwatch started = Stopwatch.StartNew();
+    readonly Stopwatch releasing = new Stopwatch();
     readonly WebView2 browser = new WebView2();
     readonly string profile;
     readonly string groupRoot, marker, groupKey;
@@ -208,7 +227,10 @@ public sealed class LuminaView : Form {
     CoreWebView2 core;
     readonly TaskCompletionSource<bool> ready = new TaskCompletionSource<bool>();
     Form confirmation;
-    bool exited, shuttingDown, announced, pageLoaded, pageReady, navigated, hasDraft;
+    bool shuttingDown, announced, pageLoaded, pageReady, navigated, hasDraft;
+    bool formClosed, freshGroup, creatingEnvironment, controllerRequested;
+    uint browserId, exitedBrowserId;
+    Microsoft.Win32.SafeHandles.SafeWaitHandle browserWait;
     bool? lastVisible, lastFocused;
     bool placing,lastDraft;
     string lastScreen;
@@ -257,6 +279,7 @@ public sealed class LuminaView : Form {
         return root.Exists && (root.Attributes&FileAttributes.ReparsePoint)==0 &&
             (root.Parent.Attributes&FileAttributes.ReparsePoint)==0 &&
             (root.Parent.Parent.Attributes&FileAttributes.ReparsePoint)==0 &&
+            (root.Parent.Parent.Parent.Attributes&FileAttributes.ReparsePoint)==0 &&
             stamp.Exists && (stamp.Attributes&FileAttributes.ReparsePoint)==0 &&
             stamp.Length==groupKey.Length && File.ReadAllText(marker,Encoding.ASCII)==groupKey;
     }
@@ -274,6 +297,7 @@ public sealed class LuminaView : Form {
                     var data=Encoding.ASCII.GetBytes(groupKey);
                     file.Write(data,0,data.Length);
                 }
+                freshGroup=true;
             }
             DirectoryPath(profile);
             // The OS closes this handle on an unexpected process exit too.
@@ -281,7 +305,8 @@ public sealed class LuminaView : Form {
             membership=new FileStream(path,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.Read,1,FileOptions.DeleteOnClose);
         });
     }
-    LuminaView(string assets,string local,string key) {
+    LuminaView(string assets,string local,string key,int slot) {
+        StartupStage="resource";
         Map(assets,"workspace.html","text/html; charset=utf-8",CoreWebView2WebResourceContext.Document,true);
         Map(assets,"window-hub.js","text/javascript; charset=utf-8",CoreWebView2WebResourceContext.Script,true);
         Map(assets,"workspace.js","text/javascript; charset=utf-8",CoreWebView2WebResourceContext.Script,true);
@@ -298,6 +323,7 @@ public sealed class LuminaView : Form {
             "lm-still-harbor","lm-still-lanterns","lm-still-airmail","lm-still-mirror"})
             foreach(string size in new string[]{"lite","native","thumbs"})
                 Map(assets,"stills/"+size+"/"+name+".webp","image/webp",CoreWebView2WebResourceContext.Image,false);
+        StartupStage="profile";
         string home=DirectoryPath(Path.Combine(DirectoryPath(local),"LuminaDSH"));
         string baseDir=DirectoryPath(Path.Combine(home,"WebView2"));
         if(String.IsNullOrEmpty(key)) {
@@ -305,6 +331,7 @@ public sealed class LuminaView : Form {
             if (Directory.Exists(unique)) throw new IOException("profile");
             profile=DirectoryPath(unique);
         } else {
+            StartupStage="group";
             groupKey=OwnerKey(key);
             groupRoot=Path.Combine(baseDir,"g-"+groupKey.Substring(0,groupKey.LastIndexOf('-')));
             marker=Path.Combine(groupRoot,".lumina-group");
@@ -313,6 +340,7 @@ public sealed class LuminaView : Form {
             JoinGroup();
         }
 
+        StartupStage="initialization";
         Text=Caption+"独立工作区";
         ShowIcon=false;
         ShowInTaskbar=true;
@@ -328,10 +356,19 @@ public sealed class LuminaView : Form {
         int h=Math.Min((int)(800*scale),(int)(area.Height*.94));
         MinimumSize=new Size(Math.Min(w,(int)(490*scale)),Math.Min(h,(int)(410*scale)));
         StartPosition=FormStartPosition.Manual;
-        Bounds=new Rectangle(area.Left+(area.Width-w)/2,area.Top+(area.Height-h)/2,w,h);
+        // Keep the first window centred. Stagger subsequent windows within
+        // this monitor, leaving already moved or tiled windows untouched.
+        int offset=((slot+1)/2)*(slot%2==0?-1:1);
+        int step=(int)Math.Round(32*scale);
+        int x=area.Left+(area.Width-w)/2+offset*Math.Min(step,(area.Width-w)/6);
+        int y=area.Top+(area.Height-h)/2+offset*Math.Min(step,(area.Height-h)/6);
+        Bounds=new Rectangle(x,y,w,h);
         browser.Dock=DockStyle.Fill;
         AllowDrop=false;
-        browser.DefaultBackgroundColor=Color.FromArgb(251,250,248);
+        string theme=Environment.GetEnvironmentVariable("LUMINA_VIEW_THEME");
+        Environment.SetEnvironmentVariable("LUMINA_VIEW_THEME",null);
+        ApplyTheme(theme=="light");
+        SystemColorsChanged+=delegate { ApplyTheme(lightTheme); };
         Controls.Add(browser);
         Shown+=OnShown;
         Activated+=delegate { PublishVisibility(); };
@@ -343,7 +380,10 @@ public sealed class LuminaView : Form {
         FormClosed+=delegate {
             shuttingDown=true;
             timer.Stop();
-            try {output.WriteLine("{\"type\":\"closed\"}");} catch(IOException) {}
+            formClosed=true;
+            // Exclude this view from new group selection immediately. Only
+            // acknowledge "closed" once the bounded release has completed.
+            if(announced) SendRetirement("{\"type\":\"retiring\"}");
         };
         timer.Tick+=CheckWindow;
     }
@@ -360,12 +400,35 @@ public sealed class LuminaView : Form {
             }
         } catch { Stop("resource"); }
     }
+    // Only this window. The OS keeps caption buttons, resizing and snap.
+    // Older versions may decline the Win11 caption attributes.
+    bool lightTheme;
+    bool? lastContrast;
+    void ApplyTheme(bool light) {
+        if(shuttingDown || IsDisposed || !IsHandleCreated) return;
+        bool contrast=SystemInformation.HighContrast;
+        if(lastContrast==contrast && lightTheme==light && !contrast) return;
+        lightTheme=light;
+        lastContrast=contrast;
+        Color paper=light?Color.FromArgb(250,253,255):Color.FromArgb(17,18,31);
+        Color ink=light?Color.FromArgb(34,36,53):Color.FromArgb(246,251,253);
+        BackColor=contrast?SystemColors.Window:paper;
+        browser.DefaultBackgroundColor=BackColor;
+        int dark=light||contrast?0:1;
+        int caption=contrast?-1:ColorTranslator.ToWin32(paper);
+        int text=contrast?-1:ColorTranslator.ToWin32(ink);
+        try {
+            DwmSetWindowAttribute(Handle,20,ref dark,sizeof(int));
+            DwmSetWindowAttribute(Handle,35,ref caption,sizeof(int));
+            DwmSetWindowAttribute(Handle,36,ref text,sizeof(int));
+        } catch(DllNotFoundException) {} catch(EntryPointNotFoundException) {}
+    }
     async void OnShown(object sender,EventArgs e) {
         try {
             // The Desktop deliberately starts PowerShell with a hidden console.
             if(!IsWindowVisible(Handle)) { Hide(); Show(); }
             timer.Start();
-            ReadHost();
+            StartupStage="runtime";
             var options=new CoreWebView2EnvironmentOptions {
                 AllowSingleSignOnUsingOSPrimaryAccount=false,
                 AreBrowserExtensionsEnabled=false,
@@ -375,16 +438,24 @@ public sealed class LuminaView : Form {
                 IsCustomCrashReportingEnabled=true,
                 AdditionalBrowserArguments="--disable-background-networking --disable-component-update --disable-sync --no-first-run --host-resolver-rules=\"MAP * ~NOTFOUND\" --force-webrtc-ip-handling-policy=disable_non_proxied_udp"
             };
-            environment=await CoreWebView2Environment.CreateAsync(null,profile,options);
+            creatingEnvironment=true;
+            try { environment=await CoreWebView2Environment.CreateAsync(null,profile,options); }
+            finally { creatingEnvironment=false; }
+            environment.BrowserProcessExited+=(o,a)=>{exitedBrowserId=a.BrowserProcessId;};
             if (shuttingDown) return;
+            StartupStage="controller";
             if (!String.Equals(Path.GetFullPath(environment.UserDataFolder).TrimEnd('\\'),profile,StringComparison.OrdinalIgnoreCase))
                 throw new IOException("override");
-            environment.BrowserProcessExited+=delegate {exited=true;};
             var controller=environment.CreateCoreWebView2ControllerOptions();
             string profileName=gate==null?"LuminaWindow":"L"+Process.GetCurrentProcess().Id.ToString("x")+"-"+Guid.NewGuid().ToString("N").Substring(0,12);
             controller.ProfileName=profileName;
             controller.IsInPrivateModeEnabled=true;
+            controllerRequested=true;
             await browser.EnsureCoreWebView2Async(environment,controller);
+            BindBrowser();
+            // A queued quit/EOF must not dispose the form halfway through
+            // controller creation, before the runtime can report its exit.
+            ReadHost();
             if (shuttingDown) return;
             browser.AllowExternalDrop=false;
             core=browser.CoreWebView2;
@@ -436,9 +507,10 @@ public sealed class LuminaView : Form {
             core.ProcessFailed+=delegate { Stop("renderer"); };
             core.WindowCloseRequested+=delegate { BeginInvoke(new Action(Close)); };
             core.WebMessageReceived+=Receive;
+            StartupStage="navigation";
             await core.AddScriptToExecuteOnDocumentCreatedAsync(InputPolicy);
             if(!shuttingDown) core.Navigate(Page);
-        } catch(Exception ex) { Stop("runtime-"+ex.HResult.ToString("X8")); }
+        } catch(Exception ex) { Stop(StartupStage+"-"+ex.GetBaseException().HResult.ToString("X8")); }
     }
     static Packet Parse(string line) {
         if (String.IsNullOrEmpty(line) || line[0]!='{' || line.IndexOfAny(new char[]{'\r','\n','\0'})>=0) return null;
@@ -480,8 +552,8 @@ public sealed class LuminaView : Form {
     void Announce() {
         if(shuttingDown || announced || !pageReady || !pageLoaded || !VisibleWindow()) return;
         try {
-            announced=true;
             output.WriteLine("{\"type\":\"ready\",\"version\":\"1\",\"visible\":true,\"handle\":"+Handle.ToInt64()+"}");
+            announced=true;
             PublishVisibility();
             ready.TrySetResult(true);
         } catch {Stop("handshake");}
@@ -611,6 +683,8 @@ public sealed class LuminaView : Form {
                 if(packet!=null && packet.type=="quit") { Stop(null); return; }
                 if(!announced) await ready.Task;
                 if(shuttingDown) return;
+                if(packet!=null && packet.type=="appearance" && (packet.theme=="light" || packet.theme=="dark"))
+                    ApplyTheme(packet.theme=="light");
                 if(packet!=null && packet.type=="placement")ApplyPlacement(ReadPlacement(line));
                 else if(packet!=null && core.Source==Page) core.PostWebMessageAsJson(line);
                 if(++batch==16) {batch=0;await Task.Yield();}
@@ -620,8 +694,15 @@ public sealed class LuminaView : Form {
     void Stop(string reason) {
         if(shuttingDown) return;
         shuttingDown=true;
-        if(reason!=null) { result=1; Console.Error.WriteLine("LUMINA_WEBVIEW "+reason); }
+        if(reason!=null) { result=1; Diagnostic(reason); }
         if(IsHandleCreated) BeginInvoke(new Action(Close));
+    }
+
+    void SendRetirement(string packet) {
+        try {output.WriteLine(packet);} catch(IOException) {} catch(ObjectDisposedException) {}
+    }
+    static void Diagnostic(string reason) {
+        try {Console.Error.WriteLine("LUMINA_WEBVIEW "+reason);} catch(IOException) {} catch(ObjectDisposedException) {}
     }
 
     void BeforeClose(object sender,FormClosingEventArgs e) {
@@ -656,16 +737,86 @@ public sealed class LuminaView : Form {
         }
         return true;
     }
+    void BindBrowser() {
+        try {
+            browserId=browser.CoreWebView2.BrowserProcessId;
+            if(browserId==0 || gate==null) return;
+            var handle=OpenProcess(0x00100000,false,browserId); // SYNCHRONIZE only
+            try {
+                if(!handle.IsInvalid && WaitForSingleObject(handle,0)==258 &&
+                    browser.CoreWebView2.BrowserProcessId==browserId) {
+                    foreach(var process in environment.GetProcessInfos()) {
+                        if(process.Kind==CoreWebView2ProcessKind.Browser && process.ProcessId==browserId) {
+                            browserWait=handle;
+                            return;
+                        }
+                    }
+                }
+            } finally {if(browserWait==null) handle.Dispose();}
+        } catch(Exception) { /* Optional corroboration. The SDK event remains authoritative. */ }
+    }
+    bool BrowserGone() {
+        try {
+            return browserWait!=null && WaitForSingleObject(browserWait,0)==0 &&
+                environment.GetProcessInfos().Count==0;
+        } catch(Exception) {return false;}
+    }
     bool RuntimeReleased() {
+        // No controller request and no pending environment creation. Only
+        // this member's own freshly created, empty profile is eligible.
+        if(!controllerRequested && !creatingEnvironment && environment==null && freshGroup) {
+            var empty=new DirectoryInfo(profile);
+            if(empty.Exists && (empty.Attributes&FileAttributes.ReparsePoint)==0 &&
+               empty.GetFileSystemInfos().Length==0) return true;
+        }
         var wait=Stopwatch.StartNew();
-        while(environment!=null && !exited && wait.ElapsedMilliseconds<(gate==null?1400:4800)) {
+        int confirmed=0;
+        while(environment!=null && wait.ElapsedMilliseconds<(gate==null?1400:4800) && releasing.ElapsedMilliseconds<6300) {
             Application.DoEvents();
+            if(exitedBrowserId!=0 && (browserId==0 || exitedBrowserId==browserId)) return true;
+            // If the callback did not arrive, require both the exact process
+            // handle to be signalled and this SDK environment to be empty.
+            if(wait.ElapsedMilliseconds>=600 && BrowserGone()) {
+                if(++confirmed>=3) return true;
+            } else confirmed=0;
             System.Threading.Thread.Sleep(20);
         }
-        if(!exited) Console.Error.WriteLine("LUMINA_WEBVIEW shutdown-timeout");
-        return exited;
+        Diagnostic("shutdown-timeout");
+        return false;
+    }
+    void RetireGroup() {
+        var wait=Stopwatch.StartNew();
+        int pause=40;
+        bool stampRemoved=false;
+        while(true) {
+            try {
+                if(!IsCurrentGroup() || HasPeers()) return;
+                var root=new DirectoryInfo(groupRoot);
+                foreach(var entry in root.GetFileSystemInfos()) {
+                    if((entry.Attributes&FileAttributes.ReparsePoint)!=0 ||
+                       (entry.FullName!=marker && (entry.FullName!=profile || !(entry is DirectoryInfo)))) return;
+                }
+                if(!PlainDirectory(root) || !IsCurrentGroup() || HasPeers()) return;
+                // Delete only the known runtime subtree first. A sharing
+                // violation must not erase the ownership stamp on failure.
+                var data=new DirectoryInfo(profile);
+                if(data.Exists && (data.Attributes&FileAttributes.ReparsePoint)!=0) return;
+                if(data.Exists) data.Delete(true);
+                if(!IsCurrentGroup() || HasPeers() || root.GetFileSystemInfos().Length!=1) return;
+                File.Delete(marker);
+                stampRemoved=true;
+                root.Delete(false);
+                return;
+            } catch(IOException) {if(stampRemoved || wait.ElapsedMilliseconds>=1700 || releasing.ElapsedMilliseconds>=6300) throw;}
+              catch(UnauthorizedAccessException) {if(stampRemoved || wait.ElapsedMilliseconds>=1700 || releasing.ElapsedMilliseconds>=6300) throw;}
+            System.Threading.Thread.Sleep(pause);
+            pause=Math.Min(180,pause*2);
+        }
     }
     void Release() {
+        // Bound our waits (including lock contention) below the Host's 7.2s
+        // grace period. Never extend it to force cleanup of a busy profile.
+        releasing.Start();
         timer.Dispose();
         browser.Dispose();
         // Never stop another WebView process. A non-final member must not wait
@@ -675,11 +826,10 @@ public sealed class LuminaView : Form {
                 Locked(delegate {
                     membership.Dispose();
                     if(!IsCurrentGroup() || HasPeers() || !RuntimeReleased()) return;
-                    var root=new DirectoryInfo(groupRoot);
-                    if(IsCurrentGroup() && !HasPeers() && PlainDirectory(root)) root.Delete(true);
+                    RetireGroup();
                 });
-            } catch(IOException ex) {Console.Error.WriteLine("LUMINA_WEBVIEW cleanup-"+ex.HResult.ToString("X8"));}
-              catch(UnauthorizedAccessException) {Console.Error.WriteLine("LUMINA_WEBVIEW cleanup-access");}
+            } catch(IOException ex) {Diagnostic("cleanup-"+ex.HResult.ToString("X8"));}
+              catch(UnauthorizedAccessException) {Diagnostic("cleanup-access");}
             finally {if(membership!=null) membership.Dispose();gate.Dispose();}
             return;
         }
@@ -690,21 +840,30 @@ public sealed class LuminaView : Form {
                (dir.Parent.Attributes&FileAttributes.ReparsePoint)==0 && PlainDirectory(dir)) dir.Delete(true);
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
     }
-    public static int Run(string assets,string local,string key) {
+    public static int Run(string assets,string local,string key,int slot) {
         try {SetProcessDpiAwarenessContext(new IntPtr(-4));} catch(EntryPointNotFoundException) {}
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        using(var app=new LuminaView(assets,local,key)) {
+        using(var app=new LuminaView(assets,local,key,slot)) {
             Application.ThreadException+=delegate {app.Stop("event");};
-            try {Application.Run(app);} finally {app.Release();}
+            try {Application.Run(app);}
+            finally {
+                try {app.Release();}
+                finally {
+                    if(app.browserWait!=null) app.browserWait.Dispose();
+                    if(app.formClosed) app.SendRetirement("{\"type\":\"closed\"}");
+                }
+            }
             return app.result;
         }
     }
 }
 '@
-    exit [LuminaView]::Run($assets, $env:LOCALAPPDATA, $groupKey)
+    $compiled = $true
+    exit [LuminaView]::Run($assets, $env:LOCALAPPDATA, $groupKey, [int]$slot)
 } catch {
-    [Console]::Error.WriteLine('LUMINA_WEBVIEW initialization-' + $_.Exception.HResult.ToString('X8'))
+    if ($compiled) { $stage = [LuminaView]::StartupStage }
+    [Console]::Error.WriteLine('LUMINA_WEBVIEW ' + $stage + '-' + $_.Exception.GetBaseException().HResult.ToString('X8'))
     exit 1
 }
 

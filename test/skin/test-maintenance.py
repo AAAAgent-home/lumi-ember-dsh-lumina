@@ -1,6 +1,6 @@
 import importlib.util,tempfile,json,hashlib,sys
 from pathlib import Path
-module=importlib.util.spec_from_file_location('maintenance',str(Path(sys.argv[1] if len(sys.argv)>1 else Path(__file__).parent)/'tools/archive-maintenance.py'));m=importlib.util.module_from_spec(module);module.loader.exec_module(m)
+module=importlib.util.spec_from_file_location('maintenance',str(Path(sys.argv[1] if len(sys.argv)>1 else Path(__file__).resolve().parents[2])/'tools/archive-maintenance.py'));m=importlib.util.module_from_spec(module);module.loader.exec_module(m)
 tempfile.tempdir=str(Path(__file__).parent)
 sid='session-00000000-0000-0000-0000-000000000001';jobid='00000000-0000-0000-0000-000000000002'
 def fixture(root):

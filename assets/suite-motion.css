@@ -50,3 +50,11 @@
   :root[data-lm-motion] :is(.lm-manager,.lm-dialog,.lm-side,.lm-settings,.lm-toast-status,.lm-launch,#lumina-settings,#lumina-sidebar-mascot),
   :root[data-lm-motion] :is(.lm-manager,.lm-dialog,.lm-side,.lm-settings,.lm-launch,#lumina-settings,#lumina-sidebar-mascot) *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+/* Switch colors together while preserving the springs on our controls. */
+body[data-dsh-lumina-amber][data-lumina-palette-swap] :is(
+  #lumina-settings button,#lumina-archive-trigger,.lumina-scene-control,.lumina-archive-panel button,
+  .lm-button,.lm-launch,.lm-desk-launch,.lm-control,.lm-side-button,.lm-set-button,.lm-set-toggle,
+  .lm-row,.lm-side-line,.lm-check,.lm-search,.lm-side-tools input,.lm-set-track,.lm-set-segments span,
+  .lm-dialog select,.lm-dialog input,.lm-set-input,.lm-org-chip,.lm-window-hub button
+){transition-property:scale,transform,opacity!important}

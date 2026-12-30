@@ -28,6 +28,9 @@ def helper(mode, sha):
     for key,value in fields.items():
         text=text.replace('@'+key+'@',value)
     require(not re.search('@[A-Z]+@',text),'unresolved template')
+    # Batch files must parse even when cmd.exe has no console or uses a DBCS code page.
+    require(text.isascii() and 'chcp' not in text.lower(),'unsafe locale-dependent Windows helper')
+    require(max(map(len,text.splitlines()))<4096,'Windows helper line too long')
     return crlf(text)
 def inspect(package):
     require(HOST==PKG['peerDependencies']['@deepseek-ai/dsh']=='0.4.0-rc.1','host range drift')
@@ -69,10 +72,12 @@ def build():
     parser=argparse.ArgumentParser()
     parser.add_argument('--trial',type=str,help='private staging label; defaults to frozen dist output')
     opt=parser.parse_args()
-    label=opt.trial or 'final'
+    label=opt.trial or 'final-'+re.sub('[^a-z0-9-]','-',VERSION.lower())
     require(re.fullmatch('[a-z0-9-]{1,30}',label),'invalid label')
-    work=TEMP/('pack-'+label)
-    require(not work.exists() or work.resolve()==work,'redirected staging')
+    require(not opt.trial or not re.fullmatch('final(?:-.*)?',label),'reserved release label')
+    work=TEMP/'packs'/label
+    proof=ROOT/'evidence'/'ASTRA'/'MAIN'/('release-'+label)
+    require(work.resolve()==work and not work.exists() and not proof.exists(),'use a fresh staging label or reproduce the frozen release')
     work.mkdir(parents=True,exist_ok=True)
     out=work if opt.trial else ROOT/'dist'
     out.mkdir(exist_ok=True)
@@ -122,8 +127,7 @@ def build():
             member.parent.mkdir(parents=True,exist_ok=True)
             require(member.resolve()==member,'redirected test member')
             member.write_bytes(value)
-    proof=ROOT/'evidence'/'ASTRA'/'MAIN'/('release-'+label)
-    proof.mkdir(parents=True,exist_ok=True)
+    proof.mkdir(parents=True)
     summary={'name':NAME,'version':VERSION,'desktop':HOST,'file':target.name,'sha256':archiveHash,'bytes':target.stat().st_size,
              'package':ARCHIVE,'packageSha256':sha,'installedBytes':sum(r['bytes'] for r in files.values()),'fileCount':len(files),
              'entries':{k:digest(v) for k,v in components.items()}}

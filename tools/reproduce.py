@@ -21,14 +21,18 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('label',help='unique, empty reproduction directory')
     parser.add_argument('--commit',default='HEAD')
-    parser.add_argument('--reference',default='final')
+    parser.add_argument('--reference',help='defaults to the frozen manifest for this package version')
     args=parser.parse_args()
+    if args.reference is None:
+        version=read(BASE/'package.json')['version']
+        args.reference='final' if version=='0.0.1-alpha' else 'final-'+re.sub('[^a-z0-9-]','-',version.lower())
     for label in [args.label,args.reference]:
         require(re.fullmatch('[a-z0-9-]{1,30}',label),'invalid label')
     require(re.fullmatch('HEAD|[0-9a-f]{7,40}',args.commit),'use a commit hash')
     ref=read(PROOF/('release-'+args.reference)/'manifest.json')
-    original=BASE/'dist' if args.reference=='final' else AREA/('pack-'+args.reference)
-    require(re.fullmatch(r'Lumina-DSH-[\d.]+-Windows[.]zip',ref['file']),'unexpected archive')
+    original=BASE/'dist' if args.reference=='final' or args.reference.startswith('final-') else AREA/'packs'/args.reference
+    require(re.fullmatch(r'\d+\.\d+\.\d+(?:-[a-z0-9]+(?:\.[a-z0-9]+)*)?',ref['version'])
+            and ref['file']=='Lumina-DSH-'+ref['version']+'-Windows.zip','unexpected archive')
     original=original/ref['file']
     require(original.resolve()==original and digest(original)==ref['sha256'],'missing or wrong reference')
     rev=run('git','rev-parse','--verify',args.commit+'^{commit}')
@@ -82,7 +86,8 @@ def main():
     run(sys.executable,'tools/release.py','--trial','copy',cwd=tree)
     result=read(tree/'evidence/ASTRA/MAIN/release-copy/manifest.json')
     require(result==ref,'package manifest changed')
-    candidate=tree/'.astra/pack-copy'/result['file']
+    candidate=tree/'.astra/packs/copy'/result['file']
+    if not candidate.exists():candidate=tree/'.astra/pack-copy'/result['file']  # earlier build scripts
     require(digest(candidate)==ref['sha256'],'rebuilt Windows ZIP differs')
     proof=dict(commit=rev,version=ref['version'],node=run(node,'--version'),npm=run(npm,'--version'),
         python=sys.version.split()[0],buildTools=using,trackedBuildFiles=count,generated=before,manifestFiles=ref['fileCount'],

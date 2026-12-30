@@ -21,7 +21,7 @@ dialog.lm-window-hub[open]{display:flex;flex-direction:column}
 .lm-window-hub *{box-sizing:border-box}
 .lm-window-hub :is(.lm-wh-top,.lm-wh-tool,.lm-wh-item){display:flex;align-items:center;flex:none;gap:8px}
 .lm-window-hub .lm-wh-top{padding:16px 18px 8px 20px}
-.lm-window-hub .lm-wh-tool{padding:4px 18px 14px 20px;gap:3px}
+.lm-window-hub .lm-wh-tool{padding:4px 18px 14px 20px;gap:3px;flex-wrap:wrap}
 .lm-window-hub h2{outline:none;font:inherit;font-weight:600;font-size:18px;line-height:28px;color:inherit;margin:0}
 .lm-window-hub svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
 .lm-window-hub .lm-wh-top>svg{color:var(--wh-accent);width:22px;height:22px}
@@ -35,6 +35,8 @@ dialog.lm-window-hub button:disabled{opacity:.42;cursor:default}
 dialog.lm-window-hub button:not(:disabled):hover{background:var(--wh-tint);color:var(--wh-accent)}
 dialog.lm-window-hub button:focus-visible{outline:2px solid var(--wh-accent);outline-offset:1px}
 dialog.lm-window-hub button[data-window-action=create]{margin-right:auto;color:var(--wh-accent);background:var(--wh-tint);padding:5px 12px}
+dialog.lm-window-hub:has([data-window-action=compact]) [data-window-action=create]{margin-right:2px}
+dialog.lm-window-hub [data-window-action=compact]{margin-right:auto}
 dialog.lm-window-hub .lm-wh-item button[data-window-action=close]:hover{background:#da405018;color:var(--danger,#df5262)}
 .lm-window-hub .lm-wh-body{overflow:auto;min-height:0;overscroll-behavior:contain;padding:6px 10px;border-block:1px solid var(--wh-line);scrollbar-width:thin}
 .lm-window-hub .lm-wh-blank{padding:32px 16px 24px;text-align:center}
@@ -54,6 +56,7 @@ dialog.lm-window-hub .lm-wh-item button[data-window-action=close]:hover{backgrou
 .lm-window-hub p{padding:12px 20px;margin:0;flex:none;text-wrap:pretty}
 @media(max-width:415px){
   .lm-window-hub .lm-wh-tool{padding-inline:10px}
+  dialog.lm-window-hub .lm-wh-tool :is([data-window-action=tile],[data-window-action=cascade]) svg{display:none}
   .lm-window-hub .lm-wh-item{padding-inline:2px;gap:1px}
   .lm-window-hub .lm-wh-no{width:23px;height:24px;font-size:11px;border-radius:6px}
   dialog.lm-window-hub button{min-width:28px;padding-inline:5px;gap:3px}

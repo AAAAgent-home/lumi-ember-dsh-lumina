@@ -18,6 +18,7 @@ function run(cmd, args, opts = {}) {
   });
 }
 
+const portable = process.argv.includes('--portable');
 const results = [];
 function record(name, code, tail) {
   results.push({ name, code, tail });
@@ -30,17 +31,24 @@ function record(name, code, tail) {
   record('build.py --check', r.code, r.out.split('\n').pop() || '');
 }
 
-// 2) 原皮肤回归（根目录 test-*.mjs）
-const rootTests = readdirSync(ROOT).filter(f => /^test-.*\.mjs$/.test(f)).sort();
-for (const t of rootTests) {
-  const r = await run('node', [t]);
-  record(t, r.code, r.out.split('\n').pop() || '');
+// 2) 保留旧皮肤的独立回归，移动测试文件时不能静默漏测。
+const skinDir = join(ROOT, 'test', 'skin');
+const skinTests = readdirSync(skinDir).filter(f => /^test-.*\.mjs$/.test(f)).sort();
+const expected = ["archive-images", "archive-read", "boot", "compact", "dynamics", "layers", "reading", "reorder", "settings", "signals", "skin", "state"];
+for (const name of expected) {
+  if (!skinTests.includes('test-' + name + '.mjs')) throw new Error('Missing regression file: ' + name);
+}
+for (const t of skinTests) {
+  const r = await run('node', [join(skinDir, t)]);
+  record(t, r.code, r.code===0 ? r.out.split('\n').pop() || '' : r.out.slice(-1100));
 }
 
 // 3) 套件测试（test/*.test.mjs，用 node --test）
 const testDir = join(ROOT, 'test');
 if (existsSync(testDir)) {
-  const suiteTests = readdirSync(testDir).filter(f => f.endsWith('.test.mjs')).sort();
+  const native = new Set(['dsh-trees.test.mjs','git-transfer.test.mjs']);
+  if (portable) console.log('PORTABLE ONLY. Excludes native Git and filesystem link tests: ' + [...native].join(', '));
+  const suiteTests = readdirSync(testDir).filter(f => f.endsWith('.test.mjs') && (!portable || !native.has(f))).sort();
   if (suiteTests.length) {
     // Optional cap for machines that are also rendering visual assets.
     const limit = process.env.LUMINA_TEST_CONCURRENCY;
@@ -48,7 +56,7 @@ if (existsSync(testDir)) {
     const opts = limit ? ['--test-concurrency=' + limit] : [];
     const r = await run('node', ['--test', ...opts, ...suiteTests.map(f => join('test', f))]);
     const totals=r.out.split('\n').filter(line=>/(?:^|\s)(?:tests|pass|fail|cancelled|skipped|todo|duration_ms) \d+/.test(line)).slice(-7);
-    record(`suite (${suiteTests.length} files)`,r.code,(totals.length?totals:r.out.split('\n').slice(-4)).join(' | '));
+    record(`suite (${suiteTests.length} files${portable ? ', portable' : ''})`,r.code,(totals.length?totals:r.out.split('\n').slice(-4)).join(' | '));
     if(r.code!==0)console.log(r.out);
   } else {
     console.log('NOTE  no suite tests yet');
@@ -57,7 +65,7 @@ if (existsSync(testDir)) {
 
 // 4) 维护工具离线回归
 {
-  const r = await run('python', ['test-maintenance.py']);
+  const r = await run('python', [join(skinDir,'test-maintenance.py')]);
   record('test-maintenance.py', r.code, r.out.split('\n').pop() || '');
 }
 
