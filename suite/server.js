@@ -165,7 +165,21 @@ export function createOwnerHandler(ctx){
       return Response.json({ok:false,code:e.code||'suite/error',message:String(e.message||e).slice(0,1600),...detail},{headers,status});
     }
   };
-  return Object.assign(fetch,{dispose:async()=>{windows.dispose();guard.dispose();await Promise.allSettled([updater.dispose(),prefs.close()]);}});
+  // Cordis awaits the owner cleanup for a limited time at Desktop exit.
+  // Revoke confirmations immediately, then drain window handles and storage
+  // in parallel. One failed cleanup must not leave the other unobserved.
+  let shutdown;
+  function dispose(){
+    if(!shutdown){
+      guard.dispose();
+      shutdown=Promise.allSettled([windows.dispose(),updater.dispose(),prefs.close()]).then(outcomes=>{
+        const failed=outcomes.find(value=>value.status==='rejected');
+        if(failed)throw failed.reason;
+      });
+    }
+    return shutdown;
+  }
+  return Object.assign(fetch,{dispose});
 }
 export function registerSuite(ctx){
   ctx.inject(['connection','workspaceRegistry','sessionPersistence','sessionQuery','sessionSearch','agents','sessions','pluginPackages','storageDomain'],owner=>{
