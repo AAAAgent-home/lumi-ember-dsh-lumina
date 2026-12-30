@@ -1,4 +1,5 @@
 import {scenario,wait,assert} from './scenario.mjs';
+const redirected=process.argv.includes('--junction');
 const restart=process.argv.includes('--restart');
 await scenario(restart?'organize-restored':'organize',async({page,button,modal,row,manager,side,open,close,call,id,input,fixture,pass,shot,record,kind})=>{
  const focus=async n=>{
@@ -66,6 +67,7 @@ await scenario(restart?'organize-restored':'organize',async({page,button,modal,r
    if(sync)await check.check();
    const plan=await change(()=>button('检查移动条件',modal).click(),'movePlan');
    assert.equal(plan.canMove,true,plan.message);
+   if(redirected&&sync)assert.equal(plan.resolvedSource,paths[0]);
    await button('确认移动',modal).waitFor();
    await shot(sync?'06-directory':'05-ownership');
    const result=await change(()=>button('确认移动',modal).click(),'moveExecute');
@@ -79,4 +81,4 @@ await scenario(restart?'organize-restored':'organize',async({page,button,modal,r
  pass('project search follows membership despite unchanged execution directory');
  record('catalog',{after:(await catalog()).sessions.filter(r=>[id(2),id(4),id(8)].includes(r.id)).map(r=>({id:r.id,tags:r.tags,project:r.projectId,workingDirectoryIndex:paths.indexOf(r.workingDirectory)}))});
  await close();
-},{port:35814});
+},{port:35814,redirected});

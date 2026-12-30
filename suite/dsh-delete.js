@@ -53,8 +53,53 @@ function detect(ctx) {
   return {p,w,sessions,agents,search};
 }
 
-// AgentRegistry.get 只给出只读引用，拿不到所有者的释放句柄。DSH 0.4 的会话一旦
-// 进入 SessionStore，forgetDeletedSessions 也会将它算作存在。不可替其调用 dispose / stop。
+// RC1/RC2 Desktop's controller keeps only (await create/resume(...)).agent.
+// Preserve the matching owner handle on this controller alone. Never acquire
+// handles from the global registry, subagent factory or background jobs.
+export function watchDesktopHandles(controller, handles) {
+  const owner=controller?.agents, original=owner?.ctx;
+  if (!original || !methods(original.agents,['create','resume'])) return;
+  let watching=true;
+  const scoped=new Proxy(original,{
+    get(target,key) {
+      if (key!=='agents') return Reflect.get(target,key,target);
+      const service=target.agents;
+      return new Proxy(service,{
+        get(registry,method) {
+          const fn=Reflect.get(registry,method,registry);
+          if (method!=='create' && method!=='resume') return typeof fn==='function'?fn.bind(registry):fn;
+          return async (...args)=>{
+            const handle=await fn.apply(registry,args);
+            if (watching && handle?.agent && typeof handle.dispose==='function') handles.set(handle.agent,handle);
+            return handle;
+          };
+        }
+      });
+    }
+  });
+  owner.ctx=scoped;
+  return ()=>{
+    watching=false;
+    if (owner.ctx===scoped) owner.ctx=original;
+  };
+}
+
+function idleHandles(svc,plan,handles) {
+  if (plan.blockedReason!=='idle-attached'||plan.issues?.length||!plan.attachedIds?.length) return;
+  const found=[];
+  for (const t of plan.targets) {
+    const state=runtimeState(svc,t.id);
+    if (state.running!==false || state.queued || state.attached!==t.attached || state.registered!==t.registered) return;
+    if (!state.attached) continue;
+    const agent=svc.agents.get(t.id), handle=handles.get(agent);
+    if (!handle || handle.agent!==agent || agent.session!==svc.sessions.get(t.id) ||
+        agent.session.header.origin==='subagent' || agent.phase?.kind!=='idle' ||
+        agent.lifetimeSignal?.aborted!==false || agent.inbox.hasPending!==false) return;
+    found.push(handle);
+  }
+  if (found.length===plan.attachedIds.length) return found;
+}
+
 // 仅有登记、无活会话且空闲的子代理保留展示，最终仍须在写入前获得全组独占锁。
 function runtimeState({sessions,agents}, id) {
   try {
@@ -282,7 +327,8 @@ async function reconcile(svc, attempted) {
 }
 
 // 每个服务实例只接受由自己生成、未修改且未消费的计划。HTTP 的显式确认与令牌由入口验证。
-export function createDshDelete(ctx, {sourceFor, inspection}) {
+export function createDshDelete(ctx, {sourceFor, inspection}, handles=new WeakMap()) {
+  const releasable=new WeakMap();
   let initial, busy = false;
   // 启动时工作区清单可能尚未生成。只锚定已有存储身份，每次手动预检重新核实服务能力。
   try {
@@ -376,6 +422,8 @@ export function createDshDelete(ctx, {sourceFor, inspection}) {
         candidate.canDelete = false;
         candidate.status = 'paused';
         candidate.message = candidate.error = explanation(candidate);
+        const group=idleHandles(svc,candidate,handles);
+        if (group) releasable.set(candidate,{group,key:deleteScopeKey(candidate.targets),ids:[...candidate.selectedIds]});
       } else {
         reviewed.set(candidate, structuredClone(candidate));
       }
@@ -482,5 +530,26 @@ export function createDshDelete(ctx, {sourceFor, inspection}) {
     if (outcome.status !== 'deleted') outcome.message = explanation(outcome);
     return outcome;
   }
-  return {plan,execute};
+  async function releaseIdle(candidate,signal) {
+    const saved=releasable.get(candidate);
+    releasable.delete(candidate);
+    const changed=()=>reason('scope-changed','占用或会话范围已变化，请重新检查。没有删除会话。');
+    if (!saved || busy) throw changed();
+    busy=true;
+    try {
+      const svc=services();
+      const latest=await reviewSettling(svc,operation(svc),saved.ids,signal);
+      check(signal);
+      if (deleteScopeKey(latest.targets)!==saved.key) throw changed();
+      const group=idleHandles(svc,latest,handles);
+      if (!group || group.length!==saved.group.length || group.some((h,i)=>h!==saved.group[i])) throw changed();
+      // RC1/RC2 invalidate the lifetime signal synchronously on disposal.
+      // No await between the final idle/queue checks and starting teardown.
+      const results=await Promise.allSettled(group.map(async h=>h.dispose()));
+      if (results.some(r=>r.status==='rejected') || group.some(h=>svc.sessions.get(h.agent.id)||svc.agents.get(h.agent.id)))
+        throw reason('release-failed','空闲占用未完全释放，请重新检查。没有删除会话。');
+      return {released:group.length,deleteCalls:0};
+    } finally {busy=false;}
+  }
+  return {plan,execute,canRelease:plan=>releasable.has(plan),releaseIdle};
 }

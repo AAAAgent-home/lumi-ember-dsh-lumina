@@ -8,7 +8,7 @@
 // 由主代理维护；A/B/C 子代理只读不改。
 
 export const DSH_HOSTS = Object.freeze(['0.4.0-rc.1','0.4.0-rc.2']);
-export const SUITE_VERSION = '0.0.1-beta.3';
+export const SUITE_VERSION = '0.0.1-beta.4';
 
 // 模块开关标识（任务书「统一安装，独立启停」）。
 export const MODULES = Object.freeze({

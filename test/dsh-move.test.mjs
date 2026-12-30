@@ -11,8 +11,9 @@ const ID='case-01', move={projectId:'dst'}, sync={...move,switchDirectory:true};
 const before=['a',ID,'c'];
 
 function fixture(flags={}) {
-  const history=[{seq:0,type:'session/title',data:{title:'保持历史'}}], header={id:ID,cwd:srcPath};
-  const trace=[], paths={src:srcPath,dst:dstPath,third:srcPath};
+  const original=flags.source||srcPath;
+  const history=[{seq:0,type:'session/title',data:{title:'保持历史'}}], header={id:ID,cwd:original};
+  const trace=[], paths={src:original,dst:dstPath,third:srcPath};
   const workspace=(id,sessionIds=[])=>({
     id,defaultEnvironmentId:id,sessionIds,
     accounts(key){return sessionIds.includes(key);},
@@ -43,7 +44,7 @@ function fixture(flags={}) {
   };
   const owner=()=>registry.list().find(ws=>ws.accounts(ID))?.id;
   const session={id:ID,header};
-  let active=false,held=false,cwd=srcPath;
+  let active=false,held=false,cwd=original;
   const agent={
     id:ID,session,status:'idle',
     async runMaintenance(job){trace.push('maintenance');return job(new AbortController().signal);},
@@ -287,4 +288,28 @@ test('移动 · 句柄释放异常和 Agent 不可用拒绝报告成功',async()
   assert.equal(result.status,'partial');assert.equal(result.ok,false);
   assert.equal(result.projectId,'dst');
   assert.equal((await g.run(sync)).ok,false);assert.equal(g.owner(),'src');
+});
+
+test('移动 · 旧目录联接可同步、回退，确认后改向须重新核对',async t=>{
+  const {mkdtemp,symlink,unlink,rmdir,realpath}=await import('node:fs/promises');
+  const dir=await mkdtemp(join((await import('node:os')).tmpdir(),'lumina-move-'));
+  const source=join(dir,'old');
+  t.after(async()=>{await unlink(source).catch(e=>{if(e.code!=='ENOENT')throw e;});await rmdir(dir);});
+  await symlink(srcPath,source,'junction');
+  const f=fixture({source}), plan=await f.plan(ID,sync);
+  assert.equal(plan.resolvedSource,await realpath(srcPath));
+  assert.equal((await f.execute(plan)).status,'done');
+  assert.equal(f.current(),dstPath);
+  const failed=fixture({source,attach:id=>{if(id==='dst')throw Error('test');}});
+  assert.equal((await failed.run(sync)).status,'restored');
+  assert.equal(failed.current(),await realpath(srcPath));
+  const moved=fixture({source}), old=await moved.plan(ID,sync);
+  await unlink(source);
+  await symlink(dstPath,source,'junction');
+  assert.equal((await moved.execute(old)).status,'reconfirm');
+  assert.equal(moved.owner(),'src');
+  const same=fixture({source});
+  assert.equal((await same.run(sync)).status,'done');
+  assert.equal(same.current(),source);
+  assert.equal(same.owner(),'dst');
 });
