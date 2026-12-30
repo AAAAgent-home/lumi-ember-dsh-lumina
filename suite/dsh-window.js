@@ -366,7 +366,9 @@ export function windowRetirement(){
       finish=()=>{clearTimeout(timer);finish=null;resolve(true);};
     });
   }
-  return {track,wait};
+  // A view can leave the manager before the native process releases its
+  // WebView2 DLLs. Keep updates fenced until the child's 'close' event.
+  return {track,wait,active:()=>children.size>0};
 }
 
 export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating=()=>false }) {
@@ -840,6 +842,6 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
     notices.dispose();
     return retirement.wait();
   }
-  return { open, sync, manage, watch, dispose, isSubmitting, invalidate, includes, hasOpen:()=>views.size+starting>0 };
+  return { open, sync, manage, watch, dispose, isSubmitting, invalidate, includes, hasOpen:()=>views.size+starting>0||retirement.active() };
 }
 

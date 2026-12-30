@@ -36,7 +36,7 @@ export function createOwnerHandler(ctx){
   const reviews=createReviewSelection(ctx);
   const data=createDshData(ctx,prefs);
   const classification=createDshClassification(ctx,{...prefs,sourceFor:data.sourceFor});
-  let writing=false;
+  let writing=false,opening=0;
   const trees=createDshTrees(ctx,data);
   const archive=createDshArchive(ctx,data);
   const windows=createDshWindows(ctx,{sourceFor:data.sourceFor,snapshotFor:data.windowSnapshot,list:data.windowList,isMutating:()=>writing});
@@ -61,7 +61,7 @@ export function createOwnerHandler(ctx){
     return {sessions,sections,workspaces,collapsed,coverage};
   }
   const updater=updateService(ctx,()=>writing?'其他会话操作正在进行，请稍后再试。':
-    windows.hasOpen()?'请先保存所有副窗的草稿并关闭副窗。':'');
+    opening||windows.hasOpen()?'请保存草稿并关闭所有副窗，等窗口进程退出后再试。':'');
   updater.start();
   const ops=new Map([
     ['updates',args=>updater.call(args)],
@@ -93,8 +93,13 @@ export function createOwnerHandler(ctx){
     ['archive',({ids},signal)=>archive.archive(ids,signal)],
     ['restore',({ids},signal)=>archive.restore(ids,signal)],
     ['windowOpen',async({id,mode,appearance,home},signal)=>{
-      await ensure('multiWindow');
-      return windows.open(id,{mode,appearance,home},signal);
+      // The settings domain can be opening asynchronously. Reserve this
+      // gap as well, before open() takes its own native slot.
+      opening++;
+      try{
+        await ensure('multiWindow');
+        return await windows.open(id,{mode,appearance,home},signal);
+      }finally{opening--;}
     }],
     ['windowManage',(args,signal)=>windows.manage(args,signal)],
     ['windowWatch',(args,signal)=>windows.watch(args,signal)],

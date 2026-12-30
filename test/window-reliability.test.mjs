@@ -8,7 +8,9 @@ import {connectWindowPipe,createDshWindows,windowRetirement} from '../suite/dsh-
 
 test('卸载并行等待仍在退役的窗口，同一关闭通知只结算一次',async()=>{
   const owner=windowRetirement(),children=Array.from({length:6},()=>new EventEmitter());
+  assert.equal(owner.active(),false);
   for(const child of children)owner.track(child);
+  assert.equal(owner.active(),true);
   children[1].emit('close',0);
   const done=owner.wait();
   assert.equal(owner.wait(),done);
@@ -19,7 +21,9 @@ test('卸载并行等待仍在退役的窗口，同一关闭通知只结算一�
   children[0].emit('exit',0);
   await Promise.resolve();
   assert.equal(settled,false);
+  assert.equal(owner.active(),true);
   children[0].emit('close',0);
+  assert.equal(owner.active(),false);
   assert.equal(await done,true);
   for(const child of children)assert.equal(child.listenerCount('close'),0);
 });
@@ -36,8 +40,10 @@ test('所有窗口共享 2800 毫秒卸载预算，超时不尝试杀进程',asy
   children[0].emit('close',0);
   t.mock.timers.tick(1);
   assert.equal(await result,false);
+  assert.equal(owner.active(),true);
   children.slice(1).forEach(child=>child.emit('close',0));
   assert.equal(await owner.wait(),false);
+  assert.equal(owner.active(),false);
 });
 
 test('未启窗口的宿主卸载立即完成，重复卸载共用结果，普通请求仍被拒绝',async()=>{
