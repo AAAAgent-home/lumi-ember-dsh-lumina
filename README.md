@@ -1,6 +1,24 @@
 # 流眄 · DSH Desktop 综合增强套件
 
-**0.0.1-beta 测试版**，面向 Windows 版 DeepSeek Harness Desktop 0.4.0-rc.1。作者为 Lumi-Ember / Codex。独立包名为 `@lumi-ember/dsh-lumina`。本包使用本机 DSH 已授权的 Host，收件人无需开发仓库、Node、Python、NAS 或额外皮肤管理器。
+**0.0.1-beta.1 测试版**，面向 Windows 版 DeepSeek Harness Desktop 0.4.0-rc.1。作者为 Lumi-Ember / Codex。独立包名为 `@lumi-ember/dsh-lumina`。本包使用本机 DSH 已授权的 Host，收件人无需开发仓库、Node、Python、NAS 或额外皮肤管理器。
+
+## 从 GitHub 安装与接收更新
+
+从[官方预发布页](https://github.com/AAAAgent-home/lumi-ember-dsh-lumina/releases/tag/v0.0.1-beta.1)下载 Windows ZIP 和同名校验文件。请用完整的发行 ZIP。GitHub 自动附带的源码压缩包供开发使用。
+
+1. 首次打开 DSH 完成初始化。保存主副窗口的草稿，等待任务结束，完全退出 DSH。升级前保留原安装包和个人配置备份。使用过 Alpha 的用户可以直接切到 0.0.1-beta.1，无需安装中间版本。
+2. **联网安装请运行 `Install-Online.cmd`**。它从 GitHub 获取本次发布的固定提交号，交给 Desktop 附带的 CLI 安装。电脑应能访问 GitHub 及其下载服务，部分环境还需要 Git。此方式不依赖开发目录。自定义安装位置可把官方 `resources\runtime\cli\bin\dsh.cmd` 拖到助手上。旧的独立皮肤应先在插件页停用。
+3. 重开 DSH，进入 **设置 → 流眄 → 版本与更新**。确认来源显示「GitHub 固定提交」，点击「检查更新」。可用版本按正式版、Beta 和 RC 的版本号排序，跳过草稿和 Alpha。正式版用户始终只接收正式版。
+
+| 更新方式 | 行为 |
+| --- | --- |
+| 手动 | 点击「检查更新」才会连接 GitHub。检查后需再次确认目标才会安装。 |
+| 仅检查（默认） | 启动约一分钟后检查，此后每 12 小时检查。可在设置中查看可用版本和最近一次成功检查时间。 |
+| 自动安装 | 需要单独确认。检查到兼容版本后，在无副窗、没有运行中任务和占用操作时调用 DSH 插件管理器。忙碌时暂缓，稍后复检。 |
+
+更新只查询固定仓库的公开发布、标签和包清单，不发送会话、草稿和项目路径。安装期间请保持 DSH 开启，插件可能重新加载。成功后保存草稿并按提示重启。网络失效、目标变化或安装失败时，请在插件页核对版本，再决定是否重试。若 DSH 提示恢复失败，完全退出后从保留的包恢复。
+
+0.0.1-beta.1 可读取 Alpha、Alpha.1 和 Beta 既有的预设、开关、分区与标签。在下一次主动保存时才写入新版本标记。旧版本可能无法读取新版保存的设置，回退时请使用升级前的配套备份。未识别的配置会阻止写入，请勿重置。
 
 ## 这版先试什么
 
@@ -8,9 +26,9 @@
 - 在隔离样本中选一个有侧对话或子代理的父会话，先查看清单再取消。再次操作时，只有完整、空闲且没有占用的关联组才能确认删除。若提示挂接，先保存草稿、切换会话或关掉对应副窗，再点「重新检查」。
 - 左侧角色卡片直接打开「全局外观」。试着为当前会话单独换一张壁纸，再恢复「跟随全局」。
 
-## 安装
+## 离线安装
 
-从 Alpha 升级时，先保留旧版完整 ZIP。保存草稿，等任务结束并完全退出 DSH，用旧包的 Uninstall.cmd 卸载插件，再用 Beta 包安装。现有配置和会话保留。升级后可在文末查看回退步骤。
+`Install.cmd` 从 ZIP 中的 TGZ 离线安装。离线包和手动链接的开发目录只提供手动版本查询，不会自动替换来源。需要联网更新时，按上面的步骤运行 `Install-Online.cmd`。
 
 1. 从可信来源取得完整发行 ZIP，对照发布者提供的 SHA-256，解压到本地。只把最终 ZIP 分享给其他人。源码目录的开发记录和测试程序无需发送。
 2. 新安装的 DSH 请先完成首次设置，确认能进入主界面。在 DSH 插件页停用旧版流眄 `@local/dsh-client-ui-skin-lumina-amber` 及可能争用全局界面的旧主题。保存草稿，等待任务结束，完全退出 DSH。自定义路径安装的 DSH 可把官方 `resources\runtime\cli\bin\dsh.cmd` 拖到安装助手上。
@@ -23,7 +41,7 @@
 ```powershell
 $cli = Join-Path $env:LOCALAPPDATA 'Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd'
 & $cli --version
-& $cli plugin --profile desktop add (Resolve-Path '.\lumi-ember-dsh-lumina-0.0.1-beta.tgz').Path --offline --ignore-scripts
+& $cli plugin --profile desktop add (Resolve-Path '.\lumi-ember-dsh-lumina-0.0.1-beta.1.tgz').Path --offline --ignore-scripts
 ```
 
 仅在版本返回 `0.4.0-rc.1` 时执行添加。遇到依赖缺失、组织策略或用户目录权限错误时停止安装，保存终端输出。不要改执行策略、放宽目录权限、替换 DSH 文件或重复提交操作。启动后若插件无法加载，请退出 DSH 后按下方卸载。

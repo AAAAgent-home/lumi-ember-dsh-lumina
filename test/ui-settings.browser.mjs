@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {mkdir,readFile} from 'node:fs/promises';
 import {createRegistry} from '../suite/registry.js';
 import {applyPreset,copyCustom,currentPresetState,deleteCustom,listPresets,renameCustom,saveCustomPreset,updateCustom} from '../suite/presets.js';
-import {MODULE_IDS} from '../suite/model.js';
+import {MODULE_IDS,SUITE_VERSION} from '../suite/model.js';
 
 const modules = process.env.LM_DSH_MODULES;
 if (!modules) throw new Error('Set LM_DSH_MODULES to the isolated DSH @deepseek-ai directory.');
@@ -285,5 +285,35 @@ try {
   await page.evaluate(()=>unmount());assert.equal(await page.evaluate(()=>subs.size),0);
   assert.deepEqual(errors,[]);
   pass('15 remount cycles, external draft unchanged, zero listeners at disposal and zero page errors');
+  await page.evaluate(version=>{
+    window.luminaSuiteVersion=version;
+    const st={current:version,source:'github',mode:'check',revision:0};
+    window.updateCalls=[];
+    window.api.updates=async args=>{
+      window.updateCalls.push(args);
+      if(args.action==='check')Object.assign(st,{candidate:{version:'0.0.2-beta',commit:'b'.repeat(40)},checkedAt:Date.now(),message:'有可用的兼容版本。'});
+      if(args.action==='set')Object.assign(st,{mode:args.mode,revision:1});
+      if(args.action==='install')Object.assign(st,{candidate:null,restart:true,message:'已安装，请重启 DSH。'});
+      return structuredClone(st);
+    };
+    mount();
+  },SUITE_VERSION);
+  await button('仅检查').waitFor();
+  await click(button('检查更新'));
+  await button('安装更新').waitFor();
+  await click(button('自动安装'));
+  await click(button('取消'));
+  assert.deepEqual(await page.evaluate(()=>updateCalls.map(a=>a.action)),['status','check']);
+  await click(button('自动安装'));
+  await click(button('允许自动安装'));
+  await page.locator('.lm-release button[aria-pressed=true]').filter({hasText:'自动安装'}).waitFor();
+  await click(button('安装更新'));
+  await shot('update-approval');
+  await click(button('确认更新'));
+  await page.locator('.lm-release').getByText('已安装，请重启 DSH。').waitFor();
+  assert.deepEqual(await page.evaluate(()=>updateCalls.at(-1)),{action:'install',version:'0.0.2-beta',commit:'b'.repeat(40),confirmed:true});
+  assert.ok(await button('检查更新').isDisabled());
+  assert.deepEqual(errors,[]);
+  pass('update panel checks, opt-in, cancel, exact confirmation and restart message');
   console.log(JSON.stringify({checks:checks.length,changes:changes.length,errors,scope:'DSH React + settings/theme CSS + suite registry, synthetic shell, transport and storage'}));
 } finally { await browser.close(); }

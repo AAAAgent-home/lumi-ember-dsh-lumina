@@ -867,6 +867,10 @@ dialog.lm-dialog.lm-fork-dialog { width:610px }
 @media(pointer:coarse) {
   .lm-dialog .lm-fork-find .lm-control, .lm-dialog .lm-fork-link, .lm-dialog .lm-fork-files summary { min-height:38px }
 }
+.lm-settings .lm-release .lm-set-segments {flex-wrap:wrap;max-width:100%}
+.lm-settings .lm-release button[aria-pressed] {background:transparent;box-shadow:none;border:1px solid transparent;padding:5px 10px}
+.lm-settings .lm-release button[aria-pressed="true"] {background:var(--lm-set-paper);border-color:var(--lm-set-border);color:var(--lm-set-accent);font-weight:600}
+.lm-settings .lm-release-message {background:var(--lm-set-wash)}
 /* DSH provides the page frame, navigation and scroll container. Keep this subtree self-contained. */
 .lm-settings {
   --lm-set-paper:var(--lumina-paper,var(--dsw-alias-bg-layer-2,#fafdff));

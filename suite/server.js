@@ -11,6 +11,7 @@ import {createDshMove} from './dsh-move.js';
 import {createDshFork} from './dsh-fork.js';
 import {createDshDelete} from './dsh-delete.js';
 import {createConfirmations} from './confirmation.js';
+import {updateService} from './updates.js';
 import {SUITE_VERSION} from './model.js';
 export const SUITE_ROUTE='/api/dsh/lumina-suite';
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
@@ -57,7 +58,11 @@ export function createOwnerHandler(ctx){
     const {collapsed}=await prefs.getMeta();
     return {sessions,sections,workspaces,collapsed,coverage};
   }
+  const updater=updateService(ctx,()=>writing?'其他会话操作正在进行，请稍后再试。':
+    windows.hasOpen()?'请先保存所有副窗的草稿并关闭副窗。':'');
+  updater.start();
   const ops=new Map([
+    ['updates',args=>updater.call(args)],
     ['capabilities',async()=>({version:SUITE_VERSION,modules:(await prefs.settings()).modules})],
     ['settings',()=>prefs.settings()],
     ['revisions',()=>prefs.revisions()],
@@ -134,6 +139,9 @@ export function createOwnerHandler(ctx){
       const run=ops.get(op);
       if(!run)throw failure(404,'unknown-command','此宿主未启用该操作');
       request.signal.throwIfAborted();
+      if(updater.isInstalling() && (exclusive.has(op)||['windowOpen','changeSettings'].includes(op))){
+        throw failure(409,'suite/updating','插件正在更新，请稍后再试。');
+      }
       let result;
       if(exclusive.has(op)){
         // Contention fails immediately. Destructive plans cannot wait in a queue
@@ -157,7 +165,7 @@ export function createOwnerHandler(ctx){
       return Response.json({ok:false,code:e.code||'suite/error',message:String(e.message||e).slice(0,1600),...detail},{headers,status});
     }
   };
-  return Object.assign(fetch,{dispose:async()=>{windows.dispose();guard.dispose();await prefs.close();}});
+  return Object.assign(fetch,{dispose:async()=>{windows.dispose();guard.dispose();await Promise.allSettled([updater.dispose(),prefs.close()]);}});
 }
 export function registerSuite(ctx){
   ctx.inject(['connection','workspaceRegistry','sessionPersistence','sessionQuery','sessionSearch','agents','sessions','pluginPackages','storageDomain'],owner=>{

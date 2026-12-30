@@ -1,6 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 set "LM_CODE=1"
+set "PSModulePath=%SystemRoot%\System32\WindowsPowerShell\v1.0\Modules;%PSModulePath%"
 set "npm_config_offline=true"
 set "npm_config_fetch_retries=0"
 set "LM_CLI=%~1"
