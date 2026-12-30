@@ -3,12 +3,18 @@
 import {scenario,wait,assert} from './scenario.mjs';
 import {join} from 'node:path';
 import fs from 'node:fs';
-const phase=process.argv.find(arg=>['active','commit','verify','four','verify4','diagnose','detach'].includes(arg))||'active';
-await scenario('delete-'+phase,async({page,side,manager,modal,box,fixture,ops,id,button,row,item,open,close,call,shot,pass,record})=>{
+const phase=process.argv.find(arg=>['active','commit','verify','four','verify4','diagnose','detach','held','scope','family','familycold'].includes(arg))||'active';
+const family=['held','scope','family','familycold'].includes(phase);
+const take=process.argv.find(v=>v.startsWith('--take='))?.slice(7);
+if(take)assert.match(take,/^[a-z0-9-]{1,16}$/);
+await scenario('delete-'+phase+(take?'-'+take:''),async({page,side,manager,modal,box,fixture,ops,id,button,row,item,open,close,call,shot,pass,record})=>{
  const marker=JSON.parse(fs.readFileSync(join(box.lab,'isolation.json')));
  assert.equal(marker.root,box.lab);assert.equal(marker.purpose,'lumina-synthetic-v1');
- const allowed=[11,12,13,14,15,17].map(id);
- for(const n of [11,12,13,14,15,17])assert.equal(id(n),'session-10000000-0000-4000-8000-'+String(n).padStart(12,'0'));
+ const permitted=family?[11,12,13,14,17,19,20,21]:[11,12,13,14,15,17];
+ const allowed=permitted.map(id);
+ assert.equal(box.env.DSH_HOME,join(box.lab,'home'));
+ assert.equal(fs.realpathSync.native(box.home),box.home);
+ for(const n of permitted)assert.equal(id(n),'session-10000000-0000-4000-8000-'+String(n).padStart(12,'0'));
  const expected=[11,12,13,14,...(['four','verify4'].includes(phase)?[]:[15])].map(id);
  const records=()=>call('list',{limit:1000});
  const getState=async()=>{
@@ -37,6 +43,21 @@ await scenario('delete-'+phase,async({page,side,manager,modal,box,fixture,ops,id
    assert.equal(res.deleteCalls,shown.length);
    pass('explicit permanent delete verified exact ids once',{ids:shown,calls:res.deleteCalls,groups:res.groupCalls});
  };
+ if(phase==='familycold'){
+    const after=await getState();record('after',after);
+    assert.deepEqual(after.filter(x=>!x.found).map(x=>x.n).sort((a,b)=>a-b),permitted);
+    for(const n of permitted)assert.equal((await call('source',{id:id(n)})).missing,true);
+    for(const n of [1,3,6,9,15,16,18])assert.equal((await call('source',{id:id(n)})).missing,false);
+    assert.equal((await records()).coverage.failed,0);
+    for(const query of ['第三层复测','主条目甲','关联删除核验'])
+      assert.equal((await call('list',{query})).total,0);
+    const files=fs.readdirSync(join(box.home,'sessions'),{recursive:true});
+    assert.ok(files.some(f=>f.includes(id(16))),'ordinary fork should still have a body');
+    for(const n of permitted)assert.ok(!files.some(f=>f.includes(id(n))),'body still present '+n);
+    await open();await shot('01-survivors');
+    pass('restart: eight synthetic bodies, registrations and search entries absent, fork and unrelated data retained');
+    return;
+ }
  if(phase==='diagnose'){
    const observe=JSON.parse(fs.readFileSync(join(box.lab,'fixture-observations.json')));
    console.log('readOnlyObservations',observe);
@@ -59,6 +80,66 @@ await scenario('delete-'+phase,async({page,side,manager,modal,box,fixture,ops,id
  assert.ok(before.every(r=>r.found),'expected intact fixture inventory');
  const attach=async n=>row(n,side).locator('.lm-side-open').click();
  const pick=n=>row(n).getByRole('checkbox');
+ if(phase==='held'){
+    await attach(19);await page.getByText('含子代理。',{exact:false}).first().waitFor();await wait(550);
+    const source=await call('source',{id:id(19)});
+    assert.equal(source.running,false);assert.equal(source.live,true);
+    await open();await pick(19).check();await pick(14).check();await review();
+    await modal.getByText('空闲 · 仍挂接').first().waitFor();await shot('01-held');
+    await button('切到其他会话',modal).click();
+    const menu=modal.getByLabel('要切换到的会话');
+    for(const n of [14,19,20,21])assert.equal(await menu.locator('option[value="'+id(n)+'"]').count(),0);
+    await menu.selectOption(id(1));await button('切换',modal).click();
+    await modal.getByText('已请求切换。',{exact:false}).waitFor();await wait(1300);
+    assert.equal((await call('source',{id:id(1)})).live,true);
+    await button('重新检查',modal).click();await modal.waitFor();await shot('02-rechecked');
+    const live=(await call('source',{id:id(19)})).live;
+    await button(live?'保留所选会话':'取消',modal).click();
+    assert.equal(await manager.locator('[data-pick]:checked').count(),2);
+    assert.equal(ops.filter(o=>o.op==='deleteExecute').length,0);
+    assert.deepEqual(await getState(),before);
+    await close();await shot('03-switched');
+    pass('manual switch excludes all four targets, recheck preserves selection with zero deletes',{stillAttached:live});
+    return;
+ }
+ if(phase==='scope'){
+    await open();await pick(14).check();assert.deepEqual(await review(),[id(14)]);
+    const archive=await call('archive',{ids:[id(14)]});
+    assert.equal((await getState()).find(row=>row.n===14).archived,true);
+    await modal.getByRole('checkbox').check();
+    const res=page.waitForResponse(r=>r.url().endsWith('lumina-suite')&&r.request().postDataJSON().op==='deleteExecute',{timeout:35000});
+    await button('永久删除 1 条',modal).click();
+    const data=await (await res).json();
+    assert.ok(data.ok&&data.result.deleteCalls===0&&data.result.status!=='deleted',JSON.stringify(data).slice(0,320));
+    assert.equal((await call('source',{id:id(14)})).missing,false);
+    await modal.getByText('已停止删除',{exact:true}).waitFor();await shot('01-changed');
+    await button('返回核对',modal).click();await close();
+    await call('restore',{ids:[id(14)]});assert.deepEqual(await getState(),before);
+    pass('archive state changed after review, previous confirmation cannot delete',{reason:data.result.blockedReason,archive:archive.status});return;
+ }
+ if(phase==='family'){
+    await open();await pick(20).check();await review();
+    const parent=button('查看含父会话的删除范围',modal);
+    await parent.waitFor();await shot('01-child');
+    await parent.click();await modal.waitFor();await button('永久删除 3 条',modal).waitFor();
+    assert.deepEqual((await modal.locator('li code').allTextContents()).sort(),[19,20,21].map(id));
+    assert.match(await modal.innerText(),/原选 1 条，新增 1 条父会话/);
+    await shot('02-family');await page.keyboard.press('Escape');await modal.waitFor({state:'hidden'});
+    assert.equal(await manager.locator('[data-pick]:checked').count(),1);
+    assert.equal(ops.filter(o=>o.op==='deleteExecute').length,0);
+    pass('explicit scope expansion followed by cancellation has no effect');
+    await review();await parent.click();await button('永久删除 3 条',modal).waitFor();
+    await accept([19,20,21].map(id));await wait(800);
+    await pick(11).check();await pick(14).check();await review();
+    assert.match(await modal.innerText(),/本次保留 1 条未勾选的分叉/);
+    await shot('03-batch');await accept([11,12,13,14].map(id));await wait(800);await close();
+    await button('显示已归档会话',side).click();
+    await row(17,side).locator('.lm-side-open').click({button:'right'});await item('永久删除…').click();
+    await modal.waitFor();await shot('04-archived');await accept([id(17)]);
+    const after=await getState();record('after',after);
+    assert.deepEqual(after.filter(r=>!r.found).map(r=>r.n).sort((a,b)=>a-b),permitted);
+    pass('three levels + two sides + unrelated single + direct archive, ordinary fork retained');return;
+ }
  if(phase==='detach'){
    // The Host reattaches its last selected session across restarts. Change it in
    // the same native UI as a user, without forcing release or stopping a turn.
@@ -111,4 +192,4 @@ await scenario('delete-'+phase,async({page,side,manager,modal,box,fixture,ops,id
  const after=await getState();record('after',after);
  assert.deepEqual(after.filter(r=>!r.found).map(r=>id(r.n)),[...expected,id(17)]);
  pass('archived menu delete needs no restore; unrelated fork present');
-},{synthetic:26000,port:35813});
+},{synthetic:26000,family,port:35813});

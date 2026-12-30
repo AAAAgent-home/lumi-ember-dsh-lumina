@@ -52,6 +52,22 @@ for(const owner of input.teams||[]){
    targets.push({dir,lab,owner,tag:owner+'-'+basename(lab)+'-'+hash(dir).slice(0,6)});
  }
 }
+// The workers deliver exact, per-task root inventories. Recheck every
+// marker, physical parent and record header using the same path as MAIN.
+for(const worker of input.round3||[]){
+  const {owner,root:lab,markerSha256}=worker;
+  assert.ok(owner==='A3'||owner==='B3');
+  const base=join(area,'r3',owner[0],'src','.astra');
+  const name=basename(lab);
+  assert.equal(lab,resolve(lab));
+  assert.ok(dirname(lab)===base||owner==='A3'&&dirname(lab)===join(base,'ui','.astra'));
+  assert.match(name,owner==='A3'?/^lab-a3-[a-z0-9-]+$/:/^lab-(?:b3w?-[a-z0-9-]+|b3s-signal0[12])$/);
+  const marker=join(lab,'isolation.json');
+  assert.equal(real(marker),marker);assert.equal(real(lab),lab);
+  assert.deepEqual(json(marker),{purpose:'lumina-synthetic-v1',root:lab,kind:'web'});
+  assert.equal(hash(fs.readFileSync(marker)),markerSha256);
+  targets.push({dir:lab,lab,owner,tag:name.slice(4)});
+}
 if(input.a9Search===true){
  const lab=join(area,'A','A9','.astra','lab-a9-search');
  const marker=join(lab,'isolation.json');
@@ -101,6 +117,14 @@ for(const item of targets){
             to=real(path);
             must(/^\.pnpm\/@local\+lumina-synthetic-lab_[a-f0-9]{32}\/node_modules\/@local\/lumina-synthetic-lab$/.test(
               relative(join(lab,modules),to).replaceAll('\\','/')),'unexpected synthetic pnpm target');
+          }else if(owner==='MAIN'&&tag.startsWith('r3-')&&item.pointer&&link===modules+'@lumi-ember/dsh-lumina'){
+            to=real(path);
+            must(/^\.pnpm\/@lumi-ember\+dsh-lumina@file_[a-f0-9]{32}\/node_modules\/@lumi-ember\/dsh-lumina$/.test(
+              relative(join(lab,modules),to).replaceAll('\\','/')),'unexpected Lumina pnpm target');
+          }else if(owner==='MAIN'&&tag.startsWith('r3-')&&item.pointer&&link===modules+'@lab/dsh-neighbor'){
+            to=real(path);
+            const neighbor='.pnpm/@lab+dsh-neighbor@file+..+..+..+lab-dsh-neighbor-1.0.0.tgz/node_modules/@lab/dsh-neighbor';
+            must(to===join(lab,modules,neighbor),'unexpected neighbor pnpm target');
           }else throw Error('unexpected link or junction: '+link);
           must(inside(lab,to)&&real(path)===to&&real(to)===to&&fs.lstatSync(to).isDirectory(),'unexpected link destination');
           junctions.push({path,to});continue;

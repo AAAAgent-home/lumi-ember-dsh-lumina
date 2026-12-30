@@ -153,4 +153,19 @@ body[data-dsh-lumina-amber]:has([data-rightbar-fullscreen]) [data-chat-flow]{bac
 body[data-dsh-lumina-amber][data-lumina-reading=solid] [data-chat-flow]{background:color-mix(in srgb,var(--lumina-paper) 96%,transparent)!important}
 body[data-dsh-lumina-amber][data-lumina-reading=gradient] [data-chat-flow]{background:linear-gradient(180deg,color-mix(in srgb,var(--lumina-paper) calc(var(--lumina-reading-alpha) + 16%),transparent),color-mix(in srgb,var(--lumina-paper) var(--lumina-reading-alpha),transparent) 46%,color-mix(in srgb,var(--lumina-paper) calc(var(--lumina-reading-alpha) - 22%),transparent))!important}
 body[data-dsh-lumina-amber][data-lumina-reading=open] [data-chat-flow]{background:linear-gradient(180deg,color-mix(in srgb,var(--lumina-paper) 54%,transparent),color-mix(in srgb,var(--lumina-paper) 26%,transparent))!important;backdrop-filter:blur(8px)}
-
+/* Desktop collapses the left column to zero. Use the same caption band and
+   36 px spacing as the host's sidebar toggle and native new-session button.
+   Reserve that space only while our real entry exists. */
+html[data-windows-titlebar]:has(body[data-dsh-lumina-amber][data-lumina-sidebar-collapsed=true] [data-sidebar-collapsed=true] .lumina-compact-appearance-trigger.is-icon-only){
+  --dsh-windows-menu-start:120px;
+}
+html[data-windows-titlebar] body[data-dsh-lumina-amber][data-lumina-sidebar-collapsed=true] [data-sidebar-collapsed=true] .lumina-compact-appearance-trigger.is-icon-only{
+  position:fixed;left:84px;top:calc((var(--dsh-windows-titlebar-height,40px) - 28px)/2);
+  width:28px;height:28px;margin:0;z-index:30;border-radius:7px;
+  pointer-events:auto;-webkit-app-region:no-drag;app-region:no-drag;
+  background:transparent;border-color:transparent;color:var(--lumina-muted);
+}
+html[data-windows-titlebar] body[data-dsh-lumina-amber][data-lumina-sidebar-collapsed=true] [data-sidebar-collapsed=true] .lumina-compact-appearance-trigger.is-icon-only:is(:hover,:focus-visible){
+  background:var(--lumina-tint);color:var(--lumina-accent);
+}
+html[data-windows-titlebar] .lumina-compact-appearance-trigger:focus-visible{outline:2px solid var(--lumina-accent);outline-offset:1px}

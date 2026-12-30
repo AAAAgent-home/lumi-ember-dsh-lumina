@@ -1,5 +1,5 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
-const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(new URL('./lib/dynamics.js',import.meta.url),'utf8'),sandbox);
+const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(new URL('../../lib/dynamics.js',import.meta.url),'utf8'),sandbox);
 const evaluate=sandbox.window.LuminaDynamics.evaluate;
 const r=(x)=>JSON.parse(JSON.stringify(evaluate(x)));
 assert.deepEqual(r({hour:8}),{mood:'energetic',compute:'idle',tone:'day',scene:'observatory'});

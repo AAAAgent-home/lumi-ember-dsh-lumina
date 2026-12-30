@@ -46,7 +46,7 @@ export async function scenario(label,run,options={}){
      await wait(180);
    }
    const fixture=JSON.parse(fs.readFileSync(join(box.lab,'seed.json')));
-   assert.equal(fixture.results.length,19+(rest.sampleSize||0));
+   assert.equal(fixture.results.length,19+(rest.sampleSize||0)+(rest.family?1:0));
    for(const row of fixture.results)ids[row.n]=row.id;
    const intro=page.getByText('预览版说明',{exact:true}).first();
    if(kind==='web')await intro.waitFor({timeout:16500}).catch(()=>{});

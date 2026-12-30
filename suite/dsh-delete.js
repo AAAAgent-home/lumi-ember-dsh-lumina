@@ -4,7 +4,7 @@ import { createSuite } from './host.js';
 import { deleteScopeKey } from './archive-safety.js';
 
 const VERSION = '0.4.0-rc.1';
-const reason = (code, message) => Object.assign(new Error(message), {safeCode: code});
+const reason = (code, message, id) => Object.assign(new Error(message), {safeCode: code, blockingId:id});
 const messageOf = error => error?.safeCode ? error.message : '宿主操作失败（' + (error?.code || error?.name || 'unknown') + '）';
 const check = signal => {
   if (signal?.aborted) throw reason('cancelled', '删除请求已取消，已停止后续操作');
@@ -30,7 +30,7 @@ function detect(ctx) {
   }
   if (!methods(w, ['list','enqueueOperation','forgetDeletedSessions','announceDeletion'])
       || !Array.isArray(w.archivedSessionIds) || !Array.isArray(w.pinnedSessionIds)
-      || !w.list().every(ws => typeof ws.accounts === 'function')) {
+      || !w.list().every(ws => typeof ws.id === 'string' && methods(ws,['accounts','getSessionHeaders']))) {
     throw reason('registry-unsupported', '宿主缺少已核验的登记清理方法，无法在不停止任务的情况下删除');
   }
   if (!methods(ctx, ['waterfall']) || !methods(sessions, ['list','get']) || !methods(agents, ['get'])
@@ -45,14 +45,35 @@ function detect(ctx) {
   return {p,w,sessions,agents,search};
 }
 
-function active({sessions,agents}, id) {
+// AgentRegistry.get 只给出只读引用，拿不到所有者的释放句柄。DSH 0.4 的会话一旦
+// 进入 SessionStore，forgetDeletedSessions 也会将它算作存在。不可替其调用 dispose / stop。
+// 仅有登记、无活会话且空闲的子代理保留展示，最终仍须在写入前获得全组独占锁。
+function runtimeState({sessions,agents}, id) {
   try {
-    if (sessions.get(id) != null || agents.get(id) != null) return true;
-    // 0.4 的 SessionStore 以 get 读取 live；同时尊重显式 isLive 的宿主。
-    if (typeof sessions.isLive !== 'function') return false;
-    const live = sessions.isLive(id);
-    return typeof live === 'boolean' ? live : null;
-  } catch { return null; }
+    const live = sessions.get(id), agent = agents.get(id);
+    const explicit = typeof sessions.isLive === 'function' ? sessions.isLive(id) : false;
+    const attached = live != null, registered = agent != null;
+    const state = {attached, registered, queued:false, running:null};
+    if (agent?.status === 'running' || explicit === true) return {...state, running:true};
+    if (explicit !== false || (attached && (live.id !== id || live.header?.id !== id))) return state;
+    if (registered) {
+      if (agent.id !== id || agent.status !== 'idle' ||
+          (agent.session != null && (!attached || agent.session?.id !== id))) return state;
+      const inbox = agent.inbox;
+      if (!Array.isArray(inbox?.nextStep) || !Array.isArray(inbox?.nextTurn)) return state;
+      state.queued = !!(inbox.nextStep.length || inbox.nextTurn.length);
+    }
+    return {...state, running:false};
+  } catch { return {running:null}; }
+}
+
+function runningNow(svc, id, record) {
+  const now = runtimeState(svc, id);
+  if (now.running === true) return true;
+  // 快照后新挂接、队列变化、读取失败都不得被旧的空闲标记掩盖。
+  if (now.running !== false || !record || now.attached !== record.attached ||
+      now.registered !== record.registered || now.queued !== record.agentQueued) return null;
+  return false;
 }
 
 function blocked(ids, error) {
@@ -61,17 +82,21 @@ function blocked(ids, error) {
     status:'blocked', canDelete:false, confirmCount:0, count:0, deleteCalls:0,
     selectedIds, targets:[], retainedIds:selectedIds, deletedIds:[], runningIds:[],
     missingIds:[], unknownIds:[], readFailedIds:[], sideConversationIds:[], subagentIds:[],
+    blockingIds:validId(error?.blockingId)?[error.blockingId]:[],
     blockedReason:error?.safeCode || 'precheck-failed', message:messageOf(error), error:messageOf(error),
   };
 }
 
 function explanation(plan) {
-  if (plan.liveIds?.length) return '整批已暂停。仍有会话在使用中，请先手动结束或关闭后重新检查';
-  if (plan.runningIds?.length) return '整批已暂停。会话或关联任务仍在运行，请手动停止或取消勾选后重新检查';
-  if (plan.missingIds?.length) return '会话或关联记录缺失，请刷新后重新选择';
-  if (plan.readFailedIds?.length) return '无法读取或验证完整记录，已拒绝删除';
-  if (plan.unknownIds?.length) return '无法核实会话活动状态，已拒绝删除';
-  if (plan.blockedReason === 'subagent-requires-parent') return '子代理仍有父会话，只能随父会话一并删除';
+  if (plan.runningIds?.length) return '会话或关联任务仍在运行。请等它结束，或手动处理后重新检查。';
+  if (plan.missingIds?.length) return '会话或关联记录缺失。请刷新清单并核对这条记录的来源。';
+  if (plan.readFailedIds?.length) return '无法验证完整记录。请等待保存完成并核对记录是否可读，再重新检查。';
+  if (plan.unknownIds?.length) return '无法核实活动状态。请确认宿主连接正常，待会话状态稳定后重新检查。';
+  if (plan.queuedIds?.length) return '仍有待处理输入。请先在对应会话核对队列，处理后重新检查。';
+  if (plan.attachedIds?.length) return '会话已空闲，宿主仍保留挂接。请先保存草稿，切到待删范围外的会话，关闭相关副窗后重新检查。';
+  if (plan.blockedReason === 'subagent-requires-parent') return '子代理需随父会话删除。可先查看包含父会话及其他关联项的范围，再决定是否删除。';
+  if (plan.blockedReason === 'cyclic-association') return '关联关系出现循环。请核对会话记录，修复前不能删除。';
+  if (plan.blockedReason === 'invalid-association') return '无法确定关联记录归属，请核对父子关系后重新检查。';
   if (plan.blockedReason === 'scope-changed') return '会话记录或关联范围已变化，请重新检查并确认';
   if (plan.blockedReason === 'empty-selection') return '请先选择要删除的会话';
   return plan.error || '无法安全确认完整删除范围，已暂停';
@@ -86,51 +111,139 @@ async function inventory(svc, signal) {
   for (const {header, revision, location, formatStatus} of stored) {
     const id = header?.id;
     if (!validId(id) || records.has(id)) throw reason('inventory-invalid', '会话清单存在无效或重复 ID');
-    if (location?.path) paths.add(location.path);
-    records.set(id, {id, origin:header.origin, parentSession:header.parentSession,
+    if (location?.path) {
+      if (paths.has(location.path)) throw reason('inventory-invalid','多个会话对应同一份日志。请核对清单。',id);
+      paths.add(location.path);
+    }
+    records.set(id, {id, origin:header.origin, parentSession:header.parentSession, createdAt:header.createdAt,
       revision, running:null, readFailed:formatStatus !== 'current' || !location?.path || !revision});
   }
-  if (generations.length !== paths.size || generations.some(g => !paths.has(g.sourcePath))) {
+  if (generations.length !== paths.size || generations.some(g => !paths.delete(g.sourcePath))) {
     throw reason('inventory-incomplete', '存储清单与当前日志不一致，可能存在损坏或正在变化的记录，已停止删除');
   }
   for (const live of sessions.list()) {
     const {id,header} = live;
     const known = records.get(id);
-    if (!validId(id) || header?.id !== id || known &&
+    if (!validId(id) || header?.id !== id || known?.listed || known &&
         (known.parentSession !== header.parentSession || known.origin !== header.origin)) {
-      throw reason('lifecycle-changed', '活动会话与存储头不一致，已暂停删除');
+      throw reason('lifecycle-changed', '活动会话与存储头不一致，请等待保存完成并重新检查。', id);
     }
-    records.set(id, {...known,id,origin:header.origin,parentSession:header.parentSession,running:true});
+    records.set(id, {...known,id,origin:header.origin,parentSession:header.parentSession,createdAt:header.createdAt,listed:true,running:null});
   }
   return records;
 }
 
-async function inspect(ctx, svc, sourceFor, rec, signal) {
+// DSH 的父会话目录只投影本会话创建的子代理，不含普通分叉继承的目录。
+// 目录提供核查线索和名称，绝不凭它扩大删除范围。外部执行没有本地会话。
+function matchesHeader(rec, header) {
+  return header?.id === rec.id && header.createdAt === rec.createdAt &&
+    header.origin === rec.origin && header.parentSession === rec.parentSession;
+}
+
+// sessionIds 会隐去未编入索引的持久登记。用 accounts 核对归属，用公开索引核对关联。
+// 只检查已选范围及被索引指向的直接后代。不依据单方索引扩删，也不要求子代理有项目。
+function verifyRegistrations({w}, records, targets, removed) {
+  const ids = new Set(idsOf(targets)), owners = new Map();
+  const mismatch = id => { throw reason('registry-mismatch',
+    '工作区登记、归档或会话索引与正文不一致。请刷新后核对该会话的项目与父子关系。',id); };
+  for (const workspace of w.list()) {
+    const indexed = new Set();
+    for (const header of workspace.getSessionHeaders()) {
+      const id = header.id;
+      if (removed.has(id)) continue; // 同一组中刚删的子项在整组写完后统一清退登记。
+      if (!ids.has(id)) {
+        if (ids.has(header.parentSession) && ['side','subagent'].includes(header.origin)) mismatch(id);
+        continue;
+      }
+      const rec = records.get(id);
+      if (!rec || !matchesHeader(rec,header) || owners.has(id)) mismatch(id);
+      owners.set(id,workspace.id);
+      indexed.add(id);
+    }
+    for (const id of ids) if (workspace.accounts(id) !== indexed.has(id)) mismatch(id);
+  }
+  for (const id of ids) {
+    const rec = records.get(id);
+    if (!rec || rec.readFailed || rec.missing) continue;
+    if ((rec.projectId ?? null) !== (owners.get(id) ?? null) ||
+        rec.archived !== w.archivedSessionIds.includes(id)) mismatch(id);
+  }
+}
+
+async function observedSource(ctx, view, rec, signal) {
+  const {id} = rec;
+  const lease = await ctx.get('sessionQuery').observeSession(id,{signal});
+  try {
+    const row = await view.read(id,lease);
+    // view.read 的摘要头来自 stat。还须单独核对本次读取正文的观察租约。
+    if (!matchesHeader(rec,lease.header) || lease.source !== (row.live ? 'live' : 'prepared') ||
+        (!row.live && lease.revision !== rec.revision)) return {...row,readFailed:true};
+    const projected = lease.projections?.values;
+    const inbox = projected?.inbox, catalog = projected?.subagentCatalog;
+    const identity = projected?.subagent;
+    const own = row.origin === 'subagent' && identity?.seq >= lease.inheritedEventCount;
+    const title = own && (!row.title || row.title === id) && identity.label ? identity.label : row.title;
+    if (lease.projections?.error || !Array.isArray(inbox?.['next-turn']) || !Array.isArray(inbox?.['next-step'])
+        || !Array.isArray(catalog)) return {...row,title,readFailed:true};
+    return {...row,title,catalog,queued:!!(inbox['next-turn'].length || inbox['next-step'].length)};
+  } finally { lease[Symbol.dispose](); }
+}
+
+async function inspect(ctx, svc, sourceFor, rec, signal, view, records, removed) {
   const {p} = svc;
   const {id} = rec;
   check(signal);
-  if (rec.running === true || active(svc,id) === true) return {...rec,running:true,readFailed:false};
-  if (rec.readFailed) return rec;
+  const before = runtimeState(svc,id);
+  const state = {...rec,...before, agentQueued:before.queued, running:null};
   try {
-    const current = await sourceFor(id, signal);
-    const stored = await p.stat(id, {signal});
-    if (!stored || current?.missing) return {...rec,missing:true};
-    if (current?.id !== id || current.readFailed || stored.header?.id !== id ||
-        stored.revision !== rec.revision || stored.formatStatus !== 'current' ||
-        stored.header.origin !== rec.origin || stored.header.parentSession !== rec.parentSession) {
-      return {...rec, readFailed:true};
+    const current = view ? await observedSource(ctx,view,rec,signal) : await sourceFor(id, signal);
+    Object.assign(state, {title:current?.title, projectId:current?.projectId, archived:current?.archived,
+      workingDirectory:current?.workingDirectory});
+    state.queued ||= current?.queued === true;
+    for (const entry of current?.catalog || []) {
+      if (entry.mode === 'external') continue;
+      if (!validId(entry.id) || !['one-shot','continuable','unknown'].includes(entry.mode)) {
+        state.invalidAssociation = true;
+        continue;
+      }
+      if (removed.has(entry.id)) continue; // 仅跳过当前已加锁、已成功移除且尚待清理的后代。
+      const child = records.get(entry.id);
+      if (!child) {
+        (state.subagentIds ||= []).push(entry.id); // 缺失必须暂停，不能悄悄漏掉。
+      } else if (child.origin !== 'subagent' || child.parentSession !== id ||
+                 child.createdAt !== entry.createdAt) {
+        state.invalidAssociation = true;
+      }
     }
-    let running = null;
+    let activity;
     try {
-      const activity = await ctx.waterfall('workspace/session-activity', {sessionId:id}, () => Promise.resolve([]));
-      if (current.running === true || current.live === true || activity?.length > 0) running = true;
-      else if (current.running === false && current.live === false && Array.isArray(activity)) running = false;
+      activity = await ctx.waterfall('workspace/session-activity', {sessionId:id}, () => Promise.resolve([]));
     } catch { /* 未知状态拒绝删除 */ }
-    return {...rec, title:current.title, projectId:current.projectId, archived:current.archived,
-      workingDirectory:current.workingDirectory, running};
+    const after = runtimeState(svc,id);
+    if (Array.isArray(activity)) {
+      state.activityKinds = [...new Set(activity.map(a=>['turn','job','schedule','subagent'].includes(a?.kind)?a.kind:'other'))];
+    }
+    if (current?.running === true || before.running === true || after.running === true || state.activityKinds?.length) {
+      return {...state,running:true};
+    }
+    if (rec.readFailed) return state;
+    const stored = await p.stat(id, {signal});
+    if (!stored || current?.missing) return {...state,missing:true};
+    if (current?.id !== id || current.readFailed || !matchesHeader(rec,stored.header) ||
+        stored.revision !== rec.revision || stored.formatStatus !== 'current' ||
+        (Object.hasOwn(current,'origin') && (current.origin ?? null) !== (rec.origin ?? null)) ||
+        (Object.hasOwn(current,'parentSession') && (current.parentSession ?? null) !== (rec.parentSession ?? null))) {
+      return {...state,readFailed:true};
+    }
+    if (before.running === false && after.running === false && current.running === false &&
+        Array.isArray(activity) && current.live === before.attached && !!rec.listed === before.attached &&
+        before.attached === after.attached && before.registered === after.registered && before.queued === after.queued) {
+      state.running = false;
+    }
+    return state;
   } catch {
     check(signal);
-    return {...rec,readFailed:true};
+    return {...state,readFailed:true};
   }
 }
 
@@ -143,16 +256,16 @@ async function reconcile(svc, attempted) {
   for (const id of gone) {
     if (await p.stat(id) || sessions.get(id) || w.archivedSessionIds.includes(id) ||
         w.pinnedSessionIds.includes(id) || w.list().some(ws => ws.accounts(id))) {
-      throw reason('registry-mismatch', '会话正文与登记清单未完全同步，已停止后续删除');
+      throw reason('registry-mismatch', '会话正文与登记清单未完全同步，请刷新并核对登记，暂勿重复删除。', id);
     }
     if (search?.capabilities().enabled) {
       // 对单个 ID 请求 ensure。仅接受宿主明确回复该记录不存在。
       try { await search.searchSession({sessionId:id,query:'lumina-verify',limit:1}); }
       catch (error) {
         if (error?.code === 'SESSION_SEARCH_SESSION_NOT_FOUND') continue;
-        throw reason('index-read-failed', '无法核对删除后的检索索引，已停止后续删除');
+        throw reason('index-read-failed', '无法核对删除后的检索索引，请检查索引状态，暂勿重复删除。', id);
       }
-      throw reason('index-mismatch', '检索索引仍保留已删会话，已停止后续删除');
+      throw reason('index-mismatch', '检索索引仍保留已删会话，请等待同步并核对搜索结果，暂勿重复删除。', id);
     }
   }
   if (remaining.length || gone.length !== attempted.length || attempted.some(id => !gone.includes(id))) {
@@ -161,7 +274,7 @@ async function reconcile(svc, attempted) {
 }
 
 // 每个服务实例只接受由自己生成、未修改且未消费的计划。HTTP 的显式确认与令牌由入口验证。
-export function createDshDelete(ctx, {sourceFor}) {
+export function createDshDelete(ctx, {sourceFor, inspection}) {
   let initial, startupError, busy = false;
   try { initial = detect(ctx).p.identity; } catch (error) { startupError = error; }
   const reviewed = new WeakMap();
@@ -172,11 +285,11 @@ export function createDshDelete(ctx, {sourceFor}) {
     return current;
   }
 
-  function operation(svc) {
+  function operation(svc, removed = new Set()) {
     let records = new Map();
     const host = {
       record: id => records.get(id),
-      sessions: {list: () => [...records.values()], isLive: id => active(svc,id)},
+      sessions: {list: () => [...records.values()], isLive: id => runningNow(svc,id,records.get(id))},
     };
     const suite = createSuite(host);
     async function refresh(ids, signal, verifyOnly = false) {
@@ -189,13 +302,15 @@ export function createDshDelete(ctx, {sourceFor}) {
         throw reason('inventory-unavailable', '无法读取完整会话清单，已停止删除');
       }
       if (verifyOnly) return;
+      const view = inspection ? await inspection(signal) : null;
       // 先按精确的 parentSession + origin 找出递归范围，再逐条验证完整会话，拒绝读取失败。
       const targets = suite.deleteTargets(ids).targets;
       for (const {id} of targets) {
         const rec = records.get(id);
-        if (rec) records.set(id, await inspect(ctx, svc, sourceFor, rec, signal));
+        if (rec) records.set(id, await inspect(ctx, svc, sourceFor, rec, signal, view, records, removed));
       }
       check(signal);
+      verifyRegistrations(svc,records,targets,removed);
     }
     return {host, suite, refresh};
   }
@@ -206,11 +321,21 @@ export function createDshDelete(ctx, {sourceFor}) {
       const svc = services(), {suite,refresh} = operation(svc);
       await refresh(ids, signal);
       const candidate = suite.planDelete(ids);
-      candidate.liveIds = candidate.targets.filter(t => active(svc,t.id) === true).map(t => t.id);
-      if (!candidate.canDelete || candidate.liveIds.length) {
+      if (candidate.requiredParentIds.length) {
+        candidate.requiredParents = [];
+        for (const id of candidate.requiredParentIds) {
+          let title;
+          try {
+            const row = await sourceFor(id,signal);
+            if (row?.id === id && !row.missing && !row.readFailed) title = row.title;
+          } catch { check(signal); }
+          candidate.requiredParents.push({id,title});
+        }
+      }
+      candidate.liveIds = candidate.targets.filter(t => t.attached).map(t => t.id);
+      if (!candidate.canDelete) {
         candidate.canDelete = false;
         candidate.status = 'paused';
-        candidate.blockedReason ||= 'running';
         candidate.message = candidate.error = explanation(candidate);
       } else {
         reviewed.set(candidate, structuredClone(candidate));
@@ -238,7 +363,7 @@ export function createDshDelete(ctx, {sourceFor}) {
     const locks = new Map(), attempted = [], removed = new Set(), releaseFailedIds = [];
     let result;
     try {
-      const svc = services(), {host,suite,refresh} = operation(svc);
+      const svc = services(), {host,suite,refresh} = operation(svc,removed);
       host.refreshDeleteState = async (ids, phase) => {
         if (phase === 'verify') return refresh([], undefined, true);
         if (phase === 'commit' && !locks.size) {
@@ -249,11 +374,13 @@ export function createDshDelete(ctx, {sourceFor}) {
             try { reservation = await svc.p.reserveDeletion(id,{signal}); }
             catch (error) {
               check(signal);
-              throw reason('reservation-failed', '无法取得整批独占写锁，未执行删除（' + (error?.code || error?.name) + '）');
+              const code = error?.code || error?.name;
+              const detail = /^[A-Za-z0-9_/-]{1,80}$/.test(code) ? '（'+code+'）' : '';
+              throw reason('reservation-failed', '未取得整批独占写锁'+detail+'。请等待保存完成，并关闭仍占用这条记录的其他窗口或实例后重新检查。', id);
             }
             locks.set(id,reservation);
             if (reservation?.id !== id || !methods(reservation,['delete','release'])) {
-              throw reason('invalid-reservation','宿主未返回匹配的独占删除句柄');
+              throw reason('invalid-reservation','宿主未返回匹配的独占删除句柄',id);
             }
           }
         }
@@ -261,16 +388,22 @@ export function createDshDelete(ctx, {sourceFor}) {
       };
       host.deleteGroup = async (_root, ids) => {
         const group = [];
-        let failure;
+        let failure, stoppedAt;
         try {
           // 先删除后代。若前一项成功、下一项失败，保留仍有后代的父记录。
           for (const id of [...ids].reverse()) {
+            stoppedAt = id;
             const rest = targets.filter(t => !removed.has(t.id)).map(t =>
               ({...t, children:t.children.filter(c => !removed.has(c.id))}));
             const roots = selectedIds.filter(s => !removed.has(s));
             if (group.length) await refresh(roots,signal);
             const latest = suite.planDelete(roots);
-            if (!latest.canDelete || deleteScopeKey(rest) !== deleteScopeKey(latest.targets)
+            if (!latest.canDelete) {
+              const blocking = [latest.runningIds,latest.missingIds,latest.readFailedIds,latest.unknownIds,
+                latest.queuedIds,latest.attachedIds].flat().find(validId);
+              throw reason(latest.blockedReason || 'scope-changed',explanation(latest),blocking);
+            }
+            if (deleteScopeKey(rest) !== deleteScopeKey(latest.targets)
                 || !locks.has(id) || removed.has(id) || !latest.targets.some(t => t.id === id)) {
               throw reason('scope-changed','执行前状态或影响范围已发生变化，已停止后续操作');
             }
@@ -280,13 +413,16 @@ export function createDshDelete(ctx, {sourceFor}) {
             await locks.get(id).delete();
             removed.add(id);
           }
-        } catch (error) { failure = messageOf(error); }
+        } catch (error) { failure = reason(error?.safeCode || 'group-failed', messageOf(error), error?.blockingId || stoppedAt); }
         if (group.length) {
           // 即使请求被取消或持久化中途报错，也只对实际消失的 ID 清理登记并核验。
           try { await reconcile(svc,group); }
-          catch (error) { failure = [failure, messageOf(error)].filter(Boolean).join(' / '); }
+          catch (error) {
+            failure = reason(error?.safeCode || 'group-failed', [failure?.message, messageOf(error)].filter(Boolean).join(' / '),
+              error?.blockingId || failure?.blockingId || stoppedAt);
+          }
         }
-        if (failure) throw reason('group-failed',failure);
+        if (failure) throw failure;
       };
       result = await suite.executeDelete(accepted, {
         confirm: (_ids, plan) => plan.canDelete && deleteScopeKey(plan.targets) === deleteScopeKey(accepted.targets),

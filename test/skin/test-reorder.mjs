@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-const root=process.argv[2]||fileURLToPath(new URL('.',import.meta.url));
+const root=process.argv[2]||fileURLToPath(new URL('../../',import.meta.url));
 const {reorderWorkspace,reorderSession}=await import(pathToFileURL(join(root,'lib/index.js')).href);
 const wsA='session-00000000-0000-0000-0000-0000000000a1';
 const wsB='session-00000000-0000-0000-0000-0000000000b1';

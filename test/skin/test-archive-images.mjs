@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-const root=process.argv[2]||fileURLToPath(new URL('.',import.meta.url));
+const root=process.argv[2]||fileURLToPath(new URL('../../',import.meta.url));
 const {archivedImage,visibleMessages}=await import(pathToFileURL(join(root,'lib/archive-v2.js')).href);
 const id='session-00000000-0000-0000-0000-000000000001';let closed=0,read=0;
 const event={type:'user/message',surfaceOp:'append',seq:7,data:{role:'user',content:[{type:'text',text:'image review'},{type:'image',attachment:{attachmentId:'fixture-image',mediaType:'image/png'}}]}};

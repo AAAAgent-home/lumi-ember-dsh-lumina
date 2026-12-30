@@ -1,3 +1,5 @@
+> 本文记录旧版进度。当前整套回归从项目根执行 `node tools/regression.mjs`。
+
 # 流眄 · 琥珀回路 仓库现状与后续优化
 
 本仓库是 0.7.0 整合版皮肤（含启动片头）的工作目录，DSH desktop profile 的
@@ -32,6 +34,6 @@
 ## 运行
 
     python build.py
-    node test-state.mjs && node test-signals.mjs && node test-boot.mjs && node test-skin.mjs && node test-dynamics.mjs
+    node test/skin/test-state.mjs && node test/skin/test-signals.mjs && node test/skin/test-boot.mjs && node test/skin/test-skin.mjs && node test/skin/test-dynamics.mjs
 
 改完刷新窗口或重启 DSH 才会加载新的客户端与样式。

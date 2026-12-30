@@ -37,6 +37,7 @@ export async function launch({kind,name,port=35811,options={},source=root,timeou
        args:['--user-data-dir='+box.userData,'--disable-background-networking','--disable-component-update','--lang=zh-CN',runtime],timeout
      });
      child=app.process();
+     if(options.observeWall)await app.context().addInitScript(options.observeWall);
      const isolation=await app.evaluate(({app})=>({packaged:app.isPackaged,userData:app.getPath('userData'),path:app.getAppPath(),home:process.env.DSH_HOME,desktop:app.getVersion()}));
      if(isolation.userData!==box.userData||isolation.home!==box.home||isolation.packaged)throw Error('Desktop isolation failure');
      note('Desktop '+JSON.stringify(isolation)+'\n');

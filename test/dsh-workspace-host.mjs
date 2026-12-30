@@ -34,7 +34,7 @@ async function until(action,label,timeout=15000) {
   }
   throw Error('等待超时 '+label+' '+reason);
 }
-function testWorkspace(owner,proof,env){
+export function testWorkspace(owner,proof,env){
   const shell=join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
   const proc=spawn(shell,['-NoLogo','-NoProfile','-NonInteractive','-STA','-WindowStyle','Hidden','-File',
     join(here,'dsh-webview-ui.ps1'),'-LabParent',String(owner),'-Action','stream','-Path',proof],
@@ -451,15 +451,20 @@ async function exercise() {
     await a.fill('工作区甲 · 我的草稿');
     await a.shot('01-A');
     const activeCheck=await invoke('deletePlan',{ids:[id(7)]});
-    assert.equal(activeCheck.code,'windows/in-use',JSON.stringify(activeCheck).slice(0,350));
+    assert.ok(activeCheck.ok,JSON.stringify(activeCheck).slice(0,350));
+    assert.equal(activeCheck.result.canDelete,false);
+    assert.equal(activeCheck.result.token,undefined);
+    assert.ok(activeCheck.result.windowIds.includes(id(7)));
+    assert.ok(['paused','blocked'].includes(activeCheck.result.status));
     assert.equal(beforeOpen.result?.canDelete,true);
     assert.deepEqual(beforeOpen.result.targets.map(t=>t.id),[id(7)]);
     const afterOpen=await invoke('deleteExecute',{confirmed:true,token:beforeOpen.result.token,targetIds:[id(7)]});
     assert.equal(afterOpen.code,'windows/in-use');
+    assert.ok(afterOpen.windowIds.includes(id(7)));
     const preserved=await invoke('source',{id:id(7)});
     assert.equal(preserved.result.id,id(7));
     assert.equal(preserved.result.title,title(7));
-    note('deletion-guard',{beforeOpen:'ready',activeCheck:activeCheck.code,afterOpen:afterOpen.code,preserved:true});
+    note('deletion-guard',{beforeOpen:'ready',activeCheck:activeCheck.result.blockedReason,afterOpen:afterOpen.code,preserved:true});
     await a.click('分区');
     const extra=await invoke('classify',{op:'create',name:'实地走访'});
     assert.ok(extra.ok);

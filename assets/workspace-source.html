@@ -43,7 +43,7 @@
     <div id="mascot" hidden>
       <div id="figure" class="figure" aria-hidden="true"></div>
       <template id="displayRig"><svg viewBox="0 0 512 512" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false" class="lm-holo"><!-- lumina:hologram --></svg></template>
-      <div class="identity"><strong>LuminaEmber</strong><span id="mood">就绪</span><button id="appearance">会话外观</button></div>
+      <div class="identity"><strong>LuminaEmber</strong><span id="mood">就绪</span><button id="globalLook" title="在主窗打开全局外观" disabled>全局外观</button></div>
     </div>
     <div class="mainActions">
       <button id="create" class="outlined" aria-label="新会话" disabled><svg><use href="#i-dialog"/></svg>新会话</button>
@@ -53,7 +53,7 @@
     <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="搜索标题、正文或标签" aria-label="搜索会话" maxlength="120" autocomplete="off" spellcheck="false" disabled><kbd>Ctrl K</kbd></label>
     <nav id="catalog" aria-label="按项目浏览会话"><p class="muted">正在读取工作区…</p></nav>
     <div id="pages" hidden><button id="prev" class="icon small" aria-label="上一页会话"><svg><use href="#i-back"/></svg></button><span id="range"></span><button id="next" class="icon small" aria-label="下一页会话"><svg><use href="#i-right"/></svg></button></div>
-    <div class="sideBottom"><button id="settings" aria-label="在主窗打开设置"><svg><use href="#i-gear"/></svg>设置</button><span id="link" role="status">连接中</span></div>
+    <div class="sideBottom"><button id="settings" aria-label="在主窗打开设置"><svg><use href="#i-gear"/></svg>设置</button><button id="appearance" aria-haspopup="dialog" aria-controls="lookDialog" hidden>会话外观</button><span id="link" role="status">连接中</span></div>
   </aside>
   <main>
     <header class="topline">
@@ -66,7 +66,8 @@
       <h1 id="title" dir="auto">正在连接 DSH…</h1>
       <span id="preset" hidden></span>
       <div class="right">
-        <button id="quickLook" class="icon" aria-label="打开会话外观" hidden><svg><use href="#i-orbit"/></svg></button>
+        <button id="quickGlobal" class="icon" aria-label="在主窗打开全局外观" disabled><svg><use href="#i-orbit"/></svg></button>
+        <button id="quickLook" class="icon" aria-label="打开会话外观" aria-haspopup="dialog" aria-controls="lookDialog" hidden><svg><use href="#i-gear"/></svg></button>
         <button id="sync" class="icon" aria-label="刷新会话" disabled><svg><use href="#i-sync"/></svg></button>
         <button id="another" class="icon" aria-label="在新窗口中打开" disabled><svg><use href="#i-new"/></svg></button>
         <button id="windows" class="icon" aria-label="窗口管理"><svg><use href="#i-desks"/></svg></button>
@@ -111,11 +112,14 @@
   </main>
 </div>
 <dialog id="lookDialog" aria-labelledby="lookTitle">
-  <div class="lookTitle"><svg><use href="#i-orbit"/></svg><h2 id="lookTitle">会话外观</h2></div>
+  <div class="lookTitle"><svg><use href="#i-orbit"/></svg><h2 id="lookTitle">当前会话外观</h2><button id="openDefaults" title="在主窗打开全局外观">全局外观</button></div>
   <p id="lookName" dir="auto"></p>
-  <div class="lookClothes"><label for="pickOutfit">衣装</label><select id="pickOutfit">
+  <div id="lookScroll" tabindex="0" role="region" aria-label="本会话衣装和背景">
+  <div class="lookClothes"><div id="lookOutfitPreview" role="img"></div>
+   <div><label for="pickOutfit">衣装</label><p id="lookEffective"></p></div><select id="pickOutfit">
     <option value="inherit">跟随全局</option><option value="everyday">常服</option><option value="field">外勤</option>
   </select></div>
+  <p id="lookRig"></p>
   <label for="pickScene">背景</label>
   <div id="scenes" role="group" aria-label="场景画廊">
     <b>动态壁纸 <small>副窗使用海报</small></b>
@@ -137,8 +141,9 @@
     </optgroup>
   </select>
   <p id="lookNote">只影响这个会话。副窗使用静态壁纸。</p>
+  </div>
   <div class="confirm">
-    <button id="inheritLook">跟随全局</button><button id="cancelLook">取消</button>
+    <button id="inheritLook">跟随全局</button><span id="lookState" role="status"></span><button id="cancelLook">取消</button>
     <button class="primary" id="saveLook">保存外观</button>
   </div>
 </dialog>

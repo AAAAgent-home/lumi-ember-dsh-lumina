@@ -44,16 +44,17 @@ try {
     if(out)await page.screenshot({path:join(out,name+'.png')});
     const state=await page.evaluate(()=>({
       width:innerWidth, height:innerHeight, html:document.documentElement.scrollWidth,
-      scroll:[...document.querySelectorAll('main, #composer, #chat, #catalog, .paper, .topline')].filter(el=>el.scrollWidth>el.clientWidth+1).map(n=>n.id||n.className),
+      scroll:[...document.querySelectorAll('main, #composer, #chat, #catalog, .paper, .topline,.sideBottom,#lookDialog,#lookScroll,.lookClothes,.confirm')].filter(el=>el.scrollWidth>el.clientWidth+1).map(n=>n.id||n.className),
+      footerClear:!document.querySelector('#lookDialog').open||document.querySelector('#lookScroll').getBoundingClientRect().bottom<=document.querySelector('#lookDialog .confirm').getBoundingClientRect().top,
       sendVisible:document.querySelector('#composer').getBoundingClientRect().bottom<=innerHeight,
       wall:getComputedStyle(document.querySelector('#wall')).backgroundImage,
     }));
     screens.push({name,...state});
-    assert.deepEqual(state.scroll,[],name);assert.equal(state.width,state.html);assert.ok(state.sendVisible);
+    assert.deepEqual(state.scroll,[],name);assert.equal(state.width,state.html);assert.ok(state.sendVisible);assert.ok(state.footerClear,name);
   };
   await page.goto(origin+'/workspace.html');
   assert.deepEqual(await last('ready'),{type:'ready',version:'1'});
-  const appearance={type:'appearance',sessionId:'s1',choice:{outfit:'inherit',sceneChoice:'inherit'},theme:'dark',wall:'wall-train',opacity:44,pet:true,outfit:'everyday',skin:true,motion:true,canOpen:true,manager:true};
+  const appearance={type:'appearance',sessionId:'s1',defaults:{outfit:'everyday',sceneChoice:'wall-train'},choice:{outfit:'inherit',sceneChoice:'inherit'},theme:'dark',wall:'wall-train',opacity:44,pet:true,outfit:'everyday',skin:true,motion:true,canOpen:true,manager:true};
   const first={type:'session',id:'s1',title:'走访提纲',model:'DeepSeek-V4.1-Flash',effort:'high',preset:'标准模式',projectId:'p',
     running:false,pending:0,earlier:0,canSend:true,history:false,seq:9,
     messages:[{role:'user',text:'青石桥附近有哪些聚落？',time:1700129632000,seq:1},
@@ -73,16 +74,40 @@ try {
   const draft=page.locator('#draft');
   await draft.fill('甲的草稿');
   assert.equal((await last('ui')).hasDraft,true);
+  await click('globalLook');assert.deepEqual(await last('focusMain'),{type:'focusMain',id:'s1',target:'globalAppearance'});
+  await post({type:'status',done:true,text:'已在主窗打开'});
   await click('appearance');await shot('01-appearance');
+  assert.equal(await page.locator('#lookEffective').innerText(),'常服 · 跟随全局');
+  assert.equal(await page.locator('#lookState').innerText(),'已同步');
   await page.getByRole('button',{name:'星环归航'}).click();
   await page.locator('#pickOutfit').selectOption('field');
+  assert.equal(await page.locator('#lookEffective').innerText(),'外勤 · 会话覆盖');
+  assert.equal(await page.locator('#lookState').innerText(),'待保存');
+  assert.equal(await page.locator('#lookOutfitPreview').getAttribute('data-dress'),'field');
+  await shot('01-appearance-edits');
   await click('saveLook');
   assert.deepEqual(await last('appearance'),{type:'appearance',id:'s1',previous:appearance.choice,choice:{outfit:'field',sceneChoice:'wall-orbit'}});
   await post({type:'status',done:true,text:'已保存'});
   await post({...appearance,choice:{outfit:'field',sceneChoice:'wall-orbit'},outfit:'field',wall:'wall-orbit'});
   await click('appearance');assert.equal(await page.locator('#pickScene').inputValue(),'wall-orbit');
   await click('inheritLook');assert.equal(await page.locator('#pickOutfit').inputValue(),'inherit');
-  await page.keyboard.press('Escape');await post(appearance);assert.equal(await draft.inputValue(),'甲的草稿');
+  assert.equal(await page.locator('#lookEffective').innerText(),'常服 · 跟随全局');
+  assert.equal(await page.locator('[data-scene=wall-train]').getAttribute('aria-current'),'true');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'appearance');
+  await post(appearance);assert.equal(await draft.inputValue(),'甲的草稿');
+  await click('appearance');
+  await post({...appearance,choice:{...appearance.choice,outfit:'field'},outfit:'field'});
+  assert.equal(await page.locator('#saveLook').isDisabled(),true);
+  await click('cancelLook');
+  await post({...appearance,holo:true,theme:'light'});await page.setViewportSize({width:375,height:720});
+  await click('quickGlobal');assert.deepEqual(await last('focusMain'),{type:'focusMain',id:'s1',target:'globalAppearance'});
+  await post({type:'status',done:true,text:''});await click('quickLook');
+  await page.locator('#pickOutfit').selectOption('field');
+  assert.match(await page.locator('#lookRig').innerText(),/全息四屏固定使用常服/);
+  await shot('01-appearance-375');await page.setViewportSize({width:340,height:460});await shot('01-appearance-340');
+  await page.keyboard.press('Escape');await page.setViewportSize({width:1200,height:814});await post(appearance);
+  check('main global route, session draft preview, compact entry, narrow screen and stale scope guard');
   check('session appearance scoped to current selection, inheritance and cancel preserve draft');
   const photos=[];
   for(const [quality,amount] of [['lite',1280],['native',1672]]){
@@ -109,6 +134,9 @@ try {
   await post({...appearance,sessionId:null});
   await post({type:'session',home:true,id:null,seq:0,messages:[],activity:[],title:'新工作区',canSend:false});
   assert.equal(await page.locator('#draft').isVisible(),false);
+  assert.equal(await page.locator('#appearance').isVisible(),false);
+  await click('globalLook');assert.deepEqual(await last('focusMain'),{type:'focusMain',id:null,target:'globalAppearance'});
+  await post({type:'status',done:true,text:''});
   await shot('01-home');
   await click('homeNew');assert.ok(await page.locator('#newDialog').isVisible());await click('cancelNew');
   await page.keyboard.press('Control+Shift+n');assert.deepEqual(await last('open'),{type:'open',id:null,home:true});

@@ -21,7 +21,7 @@ const win={localStorage:{getItem:()=>null,setItem(){}},matchMedia:()=>({matches:
 win.document=doc;doc.defaultView=win;
 
 const sandbox={window:win,document:doc,performance:win.performance,CustomEvent:win.CustomEvent};
-for(const f of ['state.js','signals.js','runtime.js'])vm.runInNewContext(fs.readFileSync(new URL('./lib/'+f,import.meta.url),'utf8'),sandbox);
+for(const f of ['state.js','signals.js','runtime.js'])vm.runInNewContext(fs.readFileSync(new URL('../../lib/'+f,import.meta.url),'utf8'),sandbox);
 
 const scene=new Element();scene.ownerDocument=doc;
 const chibi=new Element();const mascot=new Element();
@@ -30,9 +30,12 @@ const trigger=created.find(n=>n.classList.has('lumina-compact-appearance-trigger
 assert.ok(trigger,'the appearance entry exists');
 const label=trigger.children.find(n=>n.classList.has('lumina-compact-appearance-label'));
 const icon=trigger.children.find(n=>n.classList.has('lumina-manager-icon'));
-assert.equal(label.textContent,'会话外观');
+assert.equal(label.textContent,'全局外观');
 assert.equal(icon.getAttribute('aria-hidden'),'true');
-assert.equal(trigger.getAttribute('aria-label'),'会话外观');
+assert.equal(trigger.getAttribute('aria-label'),'全局外观');
+assert.equal(trigger.getAttribute('aria-controls'),'lumina-settings');
+assert.equal(trigger.getAttribute('aria-haspopup'),'dialog');
+assert.equal(created.find(n=>n.classList.has('lumina-scene-control')).textContent,'全局外观');
 assert.ok(String(icon.style['--lumina-action-icon']).includes('settings.svg'),'icon comes from the fixed asset list');
 
 // A member of the rail: it collapses with the sidebar instead of covering the session title.
@@ -49,12 +52,14 @@ dynamics.placeCompact(rail,140);
 assert.equal(trigger.parent,rail);
 
 // Guard: the base rule is a rail member; a fixed overlay is allowed only for the fallback case.
-const css=fs.readFileSync(new URL('./assets/refinements.css',import.meta.url),'utf8');
+const css=fs.readFileSync(new URL('../../assets/refinements.css',import.meta.url),'utf8');
 const baseRule=css.split(/\r?\n/).find(l=>l.startsWith('.lumina-compact-appearance-trigger{'));
 assert.ok(baseRule && baseRule.includes('display:none') && !baseRule.includes('position:fixed'), 'no page overlay by default');
 assert.ok(css.includes('body[data-lumina-sidebar-collapsed=true] .lumina-compact-appearance-trigger{display:flex}'), 'shown only while collapsed');
 assert.ok(css.includes('.lumina-compact-appearance-trigger.is-icon-only .lumina-compact-appearance-label{display:none}'));
 assert.ok(css.includes('.lumina-compact-appearance-trigger.is-fallback{position:fixed;left:12px;top:12px;z-index:40}'));
-assert.ok(fs.readFileSync(new URL('./lib/client-base.js',import.meta.url),'utf8').includes('dynamics?.placeCompact(pane,width)'), 'sync hands the entry to the measured rail');
+assert.ok(css.includes('html[data-windows-titlebar]:has(')&&css.includes('--dsh-windows-menu-start:120px')&&
+   css.includes('position:fixed;left:84px')&&css.includes('app-region:no-drag'),'reserve an independent Windows caption button');
+assert.ok(fs.readFileSync(new URL('../../lib/client-base.js',import.meta.url),'utf8').includes('dynamics?.placeCompact(pane,width)'), 'sync hands the entry to the measured rail');
 
 console.log('COMPACT_ENTRY_BELONGS_TO_THE_RAIL=PASS');

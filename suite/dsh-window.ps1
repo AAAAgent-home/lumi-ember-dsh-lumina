@@ -2,8 +2,14 @@
 # Windows PowerShell 5.1. A local, non-networked view only. No commands,
 # paths, credentials or configuration are accepted from messages.
 $ErrorActionPreference = 'Stop'
+$stage = 'dependency'
+trap {
+    [Console]::Error.WriteLine('LUMINA_NATIVE ' + $stage + '-' + $_.Exception.GetBaseException().HResult.ToString('X8'))
+    exit 1
+}
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+$stage = 'initialization'
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [System.Windows.Forms.Application]::SetCompatibleTextRenderingDefault($false)
 
@@ -459,7 +465,7 @@ $timer.add_Tick({
             Publish-ViewState
         }
     } catch {
-        [Console]::Error.WriteLine('View update failed at ' + $_.InvocationInfo.ScriptLineNumber + ' (' + $_.Exception.GetType().Name + ')')
+        [Console]::Error.WriteLine('LUMINA_NATIVE event-' + $_.Exception.GetBaseException().HResult.ToString('X8'))
         $state.ending = $true
         $form.Close()
     }
@@ -480,6 +486,7 @@ $form.add_Shown({
 })
 Update-ViewLayout
 Update-ViewActions
+$stage = 'handshake'
 try { [Windows.Forms.Application]::Run($form) }
 finally {
     $timer.Stop()

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>流眄 0.0.1-alpha · 实操手记</title>
+<title>流眄 0.0.1-alpha.1 · 实操手记</title>
 <style>
 :root{color-scheme:light dark;--bg:#f6f5f1;--surface:white;--text:#252630;--muted:#5b5f6c;--line:#dddcd8;--ink:#995117;--focus:#b26621;--soft:#f8eee3;--accent:#874313;--on:#fff;--green:#127452;--red:#b43137}
 @media(prefers-color-scheme:dark){:root{--bg:#10121b;--surface:#1a1d2a;--text:#f4f3ef;--muted:#b3b7c7;--line:#373949;--ink:#eecc84;--focus:#e8be67;--soft:#302923;--accent:#edcd84;--on:#261c0b;--green:#76dabe;--red:#ff9b94}}
@@ -60,7 +60,7 @@ footer{justify-content:space-between;font-size:13px;color:var(--muted)}
 <body>
 <main>
 <header>
-<div class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="12"/><ellipse cx="16" cy="16" rx="17" ry="5" transform="rotate(-36 16 16)"/><path d="M14 9v9m-4-4.5h8M23 18v5m-2.5-2.5h5"/></svg>流眄 0.0.1-alpha　/　DSH Desktop</div>
+<div class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="12"/><ellipse cx="16" cy="16" rx="17" ry="5" transform="rotate(-36 16 16)"/><path d="M14 9v9m-4-4.5h8M23 18v5m-2.5-2.5h5"/></svg>流眄 0.0.1-alpha.1　/　DSH Desktop</div>
 <h1>实操手记</h1>
 <p>先试开窗，再试会话操作。移动、分叉、删除和工作树清理只用一次性测试数据。遇到目标不符或权限异常时，请停下操作并记下最后一步。</p>
 <p>只在本页内填写，刷新或关闭前请导出。页面不会联网或读取 DSH。反馈中请隐去个人路径、账号和会话内容。</p>
@@ -87,7 +87,7 @@ footer{justify-content:space-between;font-size:13px;color:var(--muted)}
 </article>
 <article data-num="02">
   <div class="step">02</div>
-  <div class="description"><h3>保持一个主窗会话，输入草稿。按 Ctrl + Shift + N 两次。在新窗的窗口管理中再开一窗。</h3><p>每个新窗有独立标题栏，空白窗不创建会话，主窗未切换且草稿保留。</p></div>
+  <div class="description"><h3>主窗留一份草稿。点新会话旁的「新建工作区窗口」，快速按两次 Ctrl + Shift + N，再从副窗的窗口管理开一窗。</h3><p>共四个可操作的独立窗口，各自有标题栏，初始位置错开。空白窗不创建会话，主窗未切换且草稿保留。</p></div>
   <div class="record">
     <select aria-label="第 02 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
     <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 02 项实际记录"></textarea>
@@ -103,7 +103,7 @@ footer{justify-content:space-between;font-size:13px;color:var(--muted)}
 </article>
 <article data-num="04">
   <div class="step">04</div>
-  <div class="description"><h3>拖到不同缩放的屏幕，缩窄、放大、最小化和恢复。用主窗 Ctrl + Alt + L 平铺，再从副窗层叠。</h3><p>工作区可自由摆放，标题清楚、输入区可用。主窗和轻量窗位置不变。</p></div>
+  <div class="description"><h3>拖到不同缩放的屏幕，缩窄、放大、最小化和恢复。用主窗 Ctrl + Alt + L 平铺，再从副窗层叠。</h3><p>工作区可自由摆放，标题清楚、输入区可用。主窗和轻量窗位置不变。再用「轻量打开」检查当前会话并关闭重开。</p></div>
   <div class="record">
     <select aria-label="第 04 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
     <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 04 项实际记录"></textarea>
@@ -247,7 +247,7 @@ footer{justify-content:space-between;font-size:13px;color:var(--muted)}
 </article></section>
 <section class="group" id="g3"><h2>外观和性能</h2><article data-num="22">
   <div class="step">22</div>
-  <div class="description"><h3>在全局外观依次查看 4 张动态壁纸和静景集 01。切浅色、深色，收放侧栏，拖窄工作区。</h3><p>静景共 8 项，轻量和高清共用同一条目。焦点自然，文本、点击区域和输入框清楚。</p></div>
+  <div class="description"><h3>从主副窗卡片和紧凑入口打开全局外观。切到当前会话并换衣装，再按 Esc 返回。检查四张动态壁纸和静景集 01。</h3><p>仅出现一个面板。核对预览、实际衣装、全息固定常服提示、保存状态和焦点。静景共 8 项，深浅窄窗下可读。</p></div>
   <div class="record">
     <select aria-label="第 22 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
     <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 22 项实际记录"></textarea>
@@ -255,7 +255,7 @@ footer{justify-content:space-between;font-size:13px;color:var(--muted)}
 </article>
 <article data-num="23">
   <div class="step">23</div>
-  <div class="description"><h3>低动态下切到静景，分别从主窗和副窗为会话换背景。冷启动，恢复跟随全局，选回动态壁纸。</h3><p>静景没有视频循环，回读正确。换壁纸不联动衣装或桌宠，动态档位保留。工作区使用静态画面。</p></div>
+  <div class="description"><h3>低动态下切到全局「温室初晴」，完全退出并重启。从副窗为当前会话选「水母来信」，再次重启。恢复跟随全局后换回动态。</h3><p>记录侧栏出现到背景显示的等待时间。会话覆盖时不闪出全局图。静景无视频循环，切回后恢复低动态，衣装和桌宠保持。</p></div>
   <div class="record">
     <select aria-label="第 23 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
     <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 23 项实际记录"></textarea>
@@ -287,7 +287,7 @@ footer{justify-content:space-between;font-size:13px;color:var(--muted)}
 </article></section>
 <section class="group" id="g4"><h2>破坏性动作仅用一次性样本</h2><article data-num="27">
   <div class="step">27</div>
-  <div class="description"><h3>仅用一次性测试记录。A 有两个空闲侧对话，B 空闲，C 正在运行。同时勾选 A、B、C 请求删除，再取消勾选 C。</h3><p>首次整批暂停且保留选择。移除 C 后明确列出 4 条。取消后无变化，C 完成也不自动续删。</p></div>
+  <div class="description"><h3>仅用一次性测试记录。A 有两个空闲侧对话，B 空闲，C 正在运行。同时勾选 A、B、C 请求删除，再取消勾选 C。</h3><p>首次整批暂停且保留选择，能区分任务、空闲挂接和窗口占用。移除 C 后明确列出 4 条。取消后无变化，C 完成也不自动续删。</p></div>
   <div class="record">
     <select aria-label="第 27 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
     <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 27 项实际记录"></textarea>
@@ -295,7 +295,7 @@ footer{justify-content:space-between;font-size:13px;color:var(--muted)}
 </article>
 <article data-num="28">
   <div class="step">28</div>
-  <div class="description"><h3>等 C 空闲并解除占用，重新全选，逐项对照 5 个 ID。留一个普通分叉作对照。先取消，再按意愿勾选不可撤销提示并明确确认。</h3><p>不勾选无法提交。确认后只处理列出的 5 条，重启复查正文、搜索与未选分叉。遇部分失败先核实清单。</p></div>
+  <div class="description"><h3>C 空闲后切走并复检。若 DSH 仍挂接，保存草稿，等所有任务完成，停留在其他会话后重启。重新全选并核对 5 个 ID。留一个普通分叉作对照。先取消，再按意愿勾选不可撤销提示并明确确认。</h3><p>不勾选无法提交。确认后只处理列出的 5 条，重启复查正文、搜索与未选分叉。另用样本单选子代理，查看含父会话的范围，核对标题和数量，按 Esc 取消后原选择仍在。</p></div>
   <div class="record">
     <select aria-label="第 28 项结果"><option value="">待实操</option><option value="ok">通过</option><option value="some">部分通过</option><option value="issue">失败</option><option value="skip">未验证</option></select>
     <textarea rows="2" placeholder="实际结果或问题" maxlength="2000" autocomplete="off" aria-label="第 28 项实际记录"></textarea>
@@ -339,14 +339,14 @@ document.addEventListener('change',refresh);
 all('nav a').forEach(a=>a.onclick=()=>{filter.value='all';refresh();});
 one('#print').onclick=()=>{filter.value='all';refresh();window.print();};
 one('#save').onclick=()=>{
- const rec=['流眄 0.0.1-alpha · 用户实操记录',new Date().toLocaleString(),''];
+ const rec=['流眄 0.0.1-alpha.1 · 用户实操记录',new Date().toLocaleString(),''];
  all('#about label').forEach(label=>rec.push(label.textContent+'　'+(label.querySelector('input').value||'未填')));
  rows.forEach(r=>{
    const select=r.querySelector('select'),notes=r.querySelector('textarea').value;
    rec.push('',r.dataset.num+' · '+select.selectedOptions[0].textContent+'　'+r.querySelector('h3').textContent,'预期　'+r.querySelector('p').textContent,'记录　'+(notes||'未填'));
  });
  const a=document.createElement('a');
- a.download='流眄-0.0.1-alpha-实操记录.txt';a.href=URL.createObjectURL(new Blob(['\ufeff'+rec.join('\r\n')],{type:'text/plain;charset=utf-8'}));document.body.append(a);a.click();a.remove();
+ a.download='流眄-0.0.1-alpha.1-实操记录.txt';a.href=URL.createObjectURL(new Blob(['\ufeff'+rec.join('\r\n')],{type:'text/plain;charset=utf-8'}));document.body.append(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
  one('#notice').textContent='已请求下载全部 30 项，请确认文件已保存。';
 };

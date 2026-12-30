@@ -137,6 +137,11 @@ test('主窗只提交一次，失败时释放会话引用，不重发不代替�
 test('工作区不接收任意资源路径或模型凭据，脚本附带版本和依赖校验',async()=>{
   const value=windowAppearance({theme:'bad',skin:true,wall:'https://example.invalid/path',opacity:-900,
     canOpen:'false',modelProvider:{apiKey:'no'},rawSource:'private',style:'url(file://private)'});
+  assert.deepEqual(value.defaults,{outfit:'everyday',sceneChoice:'auto'});
+  assert.deepEqual(windowAppearance({defaults:{outfit:'field',sceneChoice:'wall-orbit',noise:'x'}}).defaults,
+    {outfit:'field',sceneChoice:'wall-orbit'});
+  assert.deepEqual(windowAppearance({defaults:{outfit:'inherit',sceneChoice:'inherit'}}).defaults,
+    {outfit:'everyday',sceneChoice:'auto'});
   assert.equal(value.wall,'none');assert.equal(value.canOpen,false);
   assert.equal(value.opacity,12);assert.equal(value.theme,'dark');
   assert.doesNotMatch(JSON.stringify(value),/example|private|modelProvider|apiKey|style/);

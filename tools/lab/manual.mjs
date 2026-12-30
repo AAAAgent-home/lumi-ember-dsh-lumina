@@ -9,7 +9,7 @@ const label=process.argv[2];
 assert.match(label,/^[a-z0-9-]{1,30}$/);
 const local=label==='local',out=join(root,'evidence/ASTRA/MAIN/checklist-'+label);
 await fs.mkdir(out,{recursive:true});
-const file=local?join(root,'MANUAL_TEST.html'):join(root,'.astra/pack-'+label,'解压安装 测试/Lumina-DSH-'+pkg.version+'-Windows/试用清单.html');
+const file=local?join(root,'MANUAL_TEST.html'):join(root,label==='final'?'.astra/pack-final':'.astra/packs/'+label,'解压安装 测试/Lumina-DSH-'+pkg.version+'-Windows/试用清单.html');
 assert.equal(await fs.realpath(file),file);
 const browser=await playwright.chromium.launch({headless:true,executablePath:process.env.CHROME_PATH});
 const result={widths:[],requests:[],errors:[]};

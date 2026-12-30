@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-const root=process.argv[2]||fileURLToPath(new URL('.',import.meta.url));
+const root=process.argv[2]||fileURLToPath(new URL('../../',import.meta.url));
 const {readConversation,readConversationImage,previewArchived,archivedImage,visibleMessages}=await import(pathToFileURL(join(root,'lib/archive-v2.js')).href);
 const id='session-00000000-0000-0000-0000-000000000001';
 const other='session-00000000-0000-0000-0000-000000000002';

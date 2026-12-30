@@ -44,13 +44,12 @@ export function createOwnerHandler(ctx){
   async function ensure(id){
     if(!await prefs.enabled(id))throw failure(409,'module/disabled','此模块已停用，可在流眄设置中重新开启。');
   }
-  function verifyClosed(plan){
-    // A secondary window can still hold an unsent draft for a selection.
-    // Do not delete its session from under the editor, including a window
-    // opened while the destructive confirmation was on screen.
-    if (windows.includes(plan.targets.map(row=>row.id))) {
-      throw failure(409,'windows/in-use','待删会话仍在独立窗口打开。请先保存草稿并切换或关闭该窗口，然后重新预检。');
-    }
+  const windowMessage='待删会话仍在独立窗口打开。请先保存草稿，切换会话或关闭对应窗口，再重新检查。';
+  // Test the full associated group. A navigation in progress can still acquire
+  // an editor. Recheck under the exclusive section after consuming the token.
+  function occupied(plan){
+    const ids=(plan.targets||[]).map(row=>row.id).filter(Boolean);
+    return ids.length&&windows.includes(ids)?ids.filter(id=>windows.includes([id])):[];
   }
   async function sidebar(signal){
     await ensure('sidebar');
@@ -109,13 +108,16 @@ export function createOwnerHandler(ctx){
     }],
     ['deletePlan',async({ids},signal)=>{
       const plan=await suite.planDelete(ids,signal);
-      if(!plan.canDelete||plan.status!=='ready')return plan;
-      verifyClosed(plan);
+      const windowIds=occupied(plan);
+      if(!plan.canDelete||plan.status!=='ready')return windowIds.length?{...plan,windowIds}:plan;
+      if(windowIds.length)return {...plan,windowIds,status:'paused',canDelete:false,deleteCalls:0,
+        confirmCount:0,retainedIds:plan.targets.map(t=>t.id),blockedReason:'window-in-use',message:windowMessage};
       return {...plan,...guard.issue('delete',plan,plan.targets.map(t=>t.id))};
     }],
     ['deleteExecute',async(args,signal)=>{
       const plan=guard.claim('delete',args);
-      verifyClosed(plan);
+      const windowIds=occupied(plan);
+      if(windowIds.length)throw Object.assign(failure(409,'windows/in-use',windowMessage),{windowIds});
       const result=await suite.executeDelete(plan,signal);
       const removed=new Set(result.deletedIds||[]);
       if(removed.size)try{
@@ -148,6 +150,7 @@ export function createOwnerHandler(ctx){
       const status=Number.isInteger(e.status)&&e.status>=400&&e.status<600?e.status:500;
       const detail={};
       if(e.partial===true)detail.partial=true;
+      if(e.code==='windows/in-use'&&Array.isArray(e.windowIds))detail.windowIds=e.windowIds;
       for(const key of ['sessionId','directory','branch','residualBranch']){
         if(typeof e[key]==='string')detail[key]=e[key].slice(0,2048);
       }

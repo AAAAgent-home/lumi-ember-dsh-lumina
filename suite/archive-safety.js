@@ -38,7 +38,7 @@ const associated = new Map([['subagent', 'subagent'], ['side', 'sideConversation
 // 对于仅由子会话头记录的关联，必须核对显式 origin。单有 parentSession 也可能是普通分叉。
 export function collectDeleteTargets(host, selectedIds) {
   const selected = new Set(), targets = [], missing = new Set(), failed = new Set();
-  const side = new Set(), agents = new Set(), issues = new Set();
+  const side = new Set(), agents = new Set(), issues = new Set(), requiredParents = new Set();
   if (!Array.isArray(selectedIds)) issues.add('invalid-selection');
   else for (const raw of selectedIds) {
     const id = idOf(raw);
@@ -70,17 +70,36 @@ export function collectDeleteTargets(host, selectedIds) {
     if (visiting.has(id)) issues.add('cyclic-association');
     if (seen.has(id)) continue;
     seen.add(id);
-    const target = { id, relation, via, selected: selected.has(id), children: [] };
+    const listed = inventory?.get(id);
+    const parent = listed?.parentSession ?? listed?.forkedFrom;
+    const origin = associated.get(listed?.origin);
+    // 先勾选了子项也必须显示它的真实关系。普通分叉仅有 parentSession，不会因此成为关联。
+    const target = { id, relation: origin || relation, via: (origin && idOf(parent)) || via,
+      selected: selected.has(id), children: [] };
+    if (listed?.title) target.title = listed.title;
     targets.push(target);
     const read = readDeleteRecord(host, id);
     if (!read.record) {
       if (read.readFailed) { failed.add(id); target.readFailed = true; }
       else { missing.add(id); target.missing = true; }
+      if (listed?.running === true) {
+        target.running = true;
+        target.activityKinds = listed.activityKinds || [];
+      }
+      // 读取失败也保留清单中已知的下层关系，帮助定位整批阻塞项。此快照始终不能执行。
+      target.children = byParent.get(id) || [];
+      for (const child of target.children) (child.relation === 'subagent' ? agents : side).add(child.id);
+      visiting.add(id);
+      stack.push({id, leave: true});
+      for (const child of [...target.children].reverse()) stack.push({...child, via: id});
       continue;
     }
     const rec = read.record;
+    if (rec.invalidAssociation === true) {
+      target.invalidAssociation = true;
+      issues.add('invalid-association');
+    }
     if (inventory && !inventory.has(id)) issues.add('inconsistent-inventory');
-    const listed = inventory?.get(id);
     if (listed?.readFailed || listed?.missing || listed?.running === true && rec.running !== true) {
       issues.add('inconsistent-inventory');
     }
@@ -88,7 +107,9 @@ export function collectDeleteTargets(host, selectedIds) {
       title: rec.title ?? '', projectId: rec.projectId ?? null,
       workingDirectory: rec.workingDirectory ?? '', archived: rec.archived === true,
       forkedFrom: rec.forkedFrom ?? rec.parentSession ?? null,
-      revision: rec.revision ?? rec.createdAt ?? null, running: activity(host, id, rec),
+      createdAt: rec.createdAt ?? null, revision: rec.revision ?? rec.createdAt ?? null, running: activity(host, id, rec),
+      attached: rec.attached === true, registered: rec.registered === true, queued: rec.queued === true,
+      activityKinds: rec.activityKinds || [],
     });
     const links = new Map();
     const link = (raw, kind) => {
@@ -116,34 +137,41 @@ export function collectDeleteTargets(host, selectedIds) {
     if (!seen.has(rec.id) && seen.has(parent)) excludedForkIds.push(rec.id);
     if (rec.origin === 'subagent' && seen.has(rec.id) && inventory.has(parent) && !seen.has(parent)) {
       issues.add('subagent-requires-parent');
+      requiredParents.add(parent);
     }
   }
   return {
     targets, selectedIds: [...selected], sideConversationIds: [...side], subagentIds: [...agents],
     missingIds: [...missing], readFailedIds: [...failed], excludedForkIds, issues: [...issues],
+    requiredParentIds: [...requiredParents],
   };
 }
 
 export function assessDeleteTargets(collected) {
   const { targets, selectedIds, issues = [] } = collected;
   const missing = new Set(collected.missingIds), failed = new Set(collected.readFailedIds);
-  const runningIds = [], unknownIds = [];
+  const runningIds = [], unknownIds = [], attachedIds = [], queuedIds = [];
   for (const target of targets) {
     if (target.readFailed) failed.add(target.id);
     else if (target.missing) missing.add(target.id);
-    else if (target.running === true) runningIds.push(target.id);
+    if (target.running === true) runningIds.push(target.id);
+    else if (target.readFailed || target.missing) continue;
     else if (target.running !== false) unknownIds.push(target.id);
+    else if (target.queued) queuedIds.push(target.id);
+    else if (target.attached) attachedIds.push(target.id);
   }
   let blockedReason = null;
   if (runningIds.length) blockedReason = 'running';
   else if (failed.size) blockedReason = 'read-failed:' + [...failed][0];
   else if (missing.size) blockedReason = 'missing:' + [...missing][0];
   else if (unknownIds.length) blockedReason = 'unknown-state:' + unknownIds[0];
+  else if (queuedIds.length) blockedReason = 'pending-input';
+  else if (attachedIds.length) blockedReason = 'idle-attached';
   else if (!targets.length || !selectedIds.length) blockedReason = 'empty-selection';
   else if (issues.length) blockedReason = issues[0];
   return {
     canDelete: blockedReason === null, blockedReason, count: targets.length,
-    runningIds, unknownIds, missingIds: [...missing], readFailedIds: [...failed],
+    runningIds, unknownIds, attachedIds, queuedIds, missingIds: [...missing], readFailedIds: [...failed],
   };
 }
 
@@ -151,7 +179,7 @@ export function assessDeleteTargets(collected) {
 const sorted = values => [...values].sort();
 export function deleteScopeKey(targets) {
   return JSON.stringify(sorted(targets.map(t => JSON.stringify([
-    t.id, t.revision, t.forkedFrom, t.archived, t.projectId, t.workingDirectory, t.title,
+    t.id, t.createdAt, t.revision, t.forkedFrom, t.archived, t.projectId, t.workingDirectory, t.title, t.relation, t.via,
     sorted((t.children || []).map(c => c.id + ':' + c.relation)),
   ]))));
 }

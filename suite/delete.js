@@ -77,8 +77,8 @@ export async function executeBatchDelete(host, selection, options = {}) {
   const stop = (status, details) => finish(deleted.size ? 'partial' : status, details);
   const refresh = (roots, phase) => host.refreshDeleteState?.([...roots], phase);
   const check = (current, expected) => {
-    const {runningIds, unknownIds, missingIds, readFailedIds, issues, blockedReason} = current;
-    const reasons = {runningIds, unknownIds, missingIds, readFailedIds, issues, blockedReason};
+    const {runningIds, unknownIds, attachedIds, queuedIds, missingIds, readFailedIds, issues, blockedReason} = current;
+    const reasons = {runningIds, unknownIds, attachedIds, queuedIds, missingIds, readFailedIds, issues, blockedReason};
     if (expected) {
       const changes = differences(expected, current.targets);
       if (changes) return stop('reconfirm', {...reasons, ...changes, blockedReason: 'scope-changed'});
@@ -126,12 +126,16 @@ export async function executeBatchDelete(host, selection, options = {}) {
       const before = deleteInventory(host);
       const conflict = check(planBatchDelete(host, roots), expected);
       if (conflict) return conflict;
-      let failure;
+      let failure, detail;
       try {
         ++deleteCalls;
         if (cascade) await host.deleteGroup(group[0], [...group]);
         else await host.deleteSessions([...group]);
-      } catch (error) { failure = String(error?.message ?? error); }
+      } catch (error) {
+        failure = String(error?.message ?? error);
+        if (error?.safeCode) detail = {blockedReason:error.safeCode,
+          blockingIds:ids.includes(error.blockingId)?[error.blockingId]:[]};
+      }
 
       // 锁冲突、部分删除、返回值不可信都要重新读，不根据 partialIds 猜测。
       let after;
@@ -150,12 +154,13 @@ export async function executeBatchDelete(host, selection, options = {}) {
         else if (read.readFailed || read.missing || !after.has(id)) unverifiedIds.push(id);
       }
       if (failure || unexpectedIds.length || group.some(id => !deleted.has(id))) {
-        return stop('blocked', {unexpectedIds, unverifiedIds, blockedReason: 'delete-incomplete',
+        return stop('blocked', {unexpectedIds, unverifiedIds, blockedReason: 'delete-incomplete', ...detail,
           error: failure || '删除结果与确认范围不符，已停止后续操作'});
       }
     }
     return finish('deleted');
   } catch (error) {
-    return stop('blocked', {blockedReason: 'delete-error', error: String(error?.message ?? error)});
+    return stop('blocked', {blockedReason:error?.safeCode || 'delete-error', error:String(error?.message ?? error),
+      blockingIds:ids.includes(error?.blockingId)?[error.blockingId]:[]});
   }
 }

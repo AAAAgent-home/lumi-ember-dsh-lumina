@@ -3,7 +3,7 @@ import {mkdtemp,writeFile,readFile,rm,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
-const root=process.argv[2]||fileURLToPath(new URL('.',import.meta.url));const load=n=>import(pathToFileURL(join(root,'lib',n)).href);
+const root=process.argv[2]||fileURLToPath(new URL('../../',import.meta.url));const load=n=>import(pathToFileURL(join(root,'lib',n)).href);
 const {staticResource}=await load('resource.js');const {previewArchived,visibleMessages}=await load('archive-v2.js');
 const dir=await mkdtemp(join(tmpdir(),'lumina-v08-'));let passed=0;
 try{

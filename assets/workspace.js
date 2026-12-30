@@ -108,9 +108,8 @@
     root.dataset.outfit=v.outfit;
     root.style.setProperty('--scene-opacity',String(v.opacity/100));
     $('mascot').hidden=!v.pet;
-    $('quickLook').hidden=$('appearance').hidden=!v.skin||!!session?.home;
-    $('quickLook').disabled=$('appearance').disabled=!online||!!hold||!session||v.sessionId!==session.id||!v.choice;
-    if(!v.skin&&lookDialog.open)lookDialog.close();
+    updateLookAccess();
+    if(lookDialog.open&&(!v.skin||v.sessionId!==editLook?.id))lookDialog.close();
     $('another').hidden=!v.canOpen;
     $('manage').hidden=!v.manager;hub.draw();
     changeMotion();
@@ -133,6 +132,13 @@
   function canWrite(){
     return online && !hold && session?.canSend===true && !session.history;
   }
+  function updateLookAccess(){
+    const available=online&&!!session&&!hold;
+    $('globalLook').disabled=$('quickGlobal').disabled=!available;
+    $('quickLook').hidden=$('appearance').hidden=!skin.skin||!!session?.home;
+    $('quickLook').disabled=$('appearance').disabled=!available||skin.sessionId!==session?.id||!skin.choice||!!session?.unavailable;
+    if(lookDialog.open)syncLook();
+  }
   function paintControls() {
     const available=!!session && online && !hold;
     const canStop=!!(session?.running && !session?.history && !session.pending && Number.isSafeInteger(session.activeTurn));
@@ -141,12 +147,11 @@
     $('link').dataset.ok=String(online);
     $('link').title=online?'共用 DSH 主窗的授权连接':'请保持 DSH 主窗开启，等待重新连接';
     for(const id of ['main','manage','settings','appearance','another','approve','fullTask','confirmStop'])$(id).disabled=!available;
-    $('quickLook').disabled=$('appearance').disabled=!available||skin.sessionId!==session?.id||!skin.choice||!!session?.unavailable;
+    updateLookAccess();
     $('sync').disabled=!available;
     $('goBack').disabled=!available||!session?.canBack;
     $('goForward').disabled=!available||!session?.canForward;
     for(const id of ['main','sync','composer'])$(id).hidden=!!session?.home;
-    $('quickLook').hidden=$('appearance').hidden=!skin.skin||!!session?.home;
     root.dataset.home=String(!!session?.home);
     $('another').title=session?.home?'新建工作区窗口':'在新窗口中打开';
     hub.draw();
@@ -353,14 +358,38 @@
   $('main').onclick=$('approve').onclick=$('fullTask').onclick=()=>perform('main');
   const lookDialog=$('lookDialog'), pickScene=$('pickScene'), pickOutfit=$('pickOutfit');
   let editLook;
+  function globalAppearance(){
+    if(!online||!session||hold)return;
+    if(lookDialog.open)lookDialog.close();
+    perform('focusMain',{target:'globalAppearance'});
+  }
+  $('globalLook').onclick=$('quickGlobal').onclick=$('openDefaults').onclick=globalAppearance;
   function syncLook(){
-    const selectedName=pickScene.selectedOptions[0]?.textContent||'跟随全局';
-    const still=pickScene.value.startsWith('wall-lm-still-');
+    if(!editLook)return;
+    const scene=pickScene.value==='inherit'?skin.defaults?.sceneChoice:pickScene.value;
+    const selectedName=[...pickScene.options].find(o=>o.value===scene)?.textContent||'跟随全局';
+    const still=scene?.startsWith('wall-lm-still-');
     const quality=skin.stillQuality==='native'?'高清':'轻量';
-    $('lookNote').textContent=still?('静景 · '+selectedName+' · '+quality+'。主窗和副窗都只显示插画。'):
-      ('仅此会话 · '+selectedName+'。副窗只使用静态画面。');
+    const inherited=pickOutfit.value==='inherit';
+    const outfit=inherited?skin.defaults?.outfit||(skin.choice?.outfit==='inherit'?skin.outfit:null):pickOutfit.value;
+    const name=outfit==='field'?'外勤':outfit==='everyday'?'常服':'';
+    const changed=editLook.previous.outfit!==pickOutfit.value||editLook.previous.sceneChoice!==pickScene.value;
+    const stale=editLook.previous.outfit!==skin.choice?.outfit||editLook.previous.sceneChoice!==skin.choice?.sceneChoice;
+    const available=online&&!hold&&session?.id===editLook.id&&!session?.unavailable;
+    $('lookState').textContent=stale?'已变化，请重新打开':!available?'暂不可用':changed?'待保存':'已同步';
+    $('saveLook').disabled=!available||stale;
+    $('openDefaults').disabled=!available||changed;
+    $('openDefaults').title=changed?'请先保存外观或取消更改':'在主窗打开全局外观';
+    $('lookOutfitPreview').hidden=!name;
+    $('lookOutfitPreview').dataset.dress=name?outfit:'';
+    $('lookOutfitPreview').setAttribute('aria-label',name+'衣装预览');
+    $('lookEffective').textContent=(name?name+' · ':'')+(inherited?'跟随全局':'会话覆盖');
+    $('lookRig').textContent=(!skin.pet?'侧栏桌宠已隐藏':skin.holo?'全息四屏固定使用常服坐姿':'原版桌宠随衣装变化')+'。启动片头使用全局衣装。';
+    $('lookNote').textContent=(pickScene.value==='inherit'?'跟随全局':'会话覆盖')+' · '+
+      (still?'静景 · '+selectedName+' · '+quality:selectedName+(scene?.startsWith('wall-')?' · 副窗使用静态海报':''))+
+      (skin.wall==='none'?' · 背景已隐藏':'');
     for(const card of $('scenes').querySelectorAll('button')){
-      const selected=card.dataset.scene===pickScene.value;
+      const selected=card.dataset.scene===scene;
       card.setAttribute('aria-current',String(selected));
       card.title=card.textContent+(selected?' · 已选择':'');
     }
@@ -370,7 +399,7 @@
     card.setAttribute('aria-label',card.textContent);
     card.onclick=()=>{pickScene.value=card.dataset.scene;syncLook();};
   }
-  pickScene.onchange=syncLook;
+  pickScene.onchange=pickOutfit.onchange=syncLook;
   function changeAppearance(){
     if(!online||!session||hold||!skin.skin||!skin.choice||skin.sessionId!==session.id)return;
     editLook={id:session.id,previous:skin.choice};
@@ -378,7 +407,7 @@
     pickOutfit.value=skin.choice.outfit;
     $('lookName').textContent=session.title;
     $('lookName').title=session.title;
-    syncLook();lookDialog.showModal();
+    syncLook();lookDialog.showModal();$('lookScroll').scrollTop=0;pickOutfit.focus({preventScroll:true});
   }
   $('appearance').onclick=$('quickLook').onclick=changeAppearance;
   $('inheritLook').onclick=()=>{pickScene.value='inherit';pickOutfit.value='inherit';syncLook();};
@@ -391,7 +420,7 @@
     }
     perform('appearance',{previous:editLook.previous,choice});
   };
-  lookDialog.onclose=()=>{editLook=null;};
+  lookDialog.onclose=()=>{if(!lookDialog.open)editLook=null;};
   for(const [id,dest] of [['settings','settings'],['manage','manager']]){
     $(id).onclick=()=>perform('focusMain',{target:dest});
   }

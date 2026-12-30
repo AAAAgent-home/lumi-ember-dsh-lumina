@@ -74,11 +74,12 @@ public static class LuminaTestUi {
                 try{
                     $c=$node.Current
                     $label=$c.Name
-                    $type=$c.ControlType.ProgrammaticName.Replace('ControlType.','')
+                    if($null -eq $c -or $null -eq $c.ControlType){continue}
+                    $type=([string]$c.ControlType.ProgrammaticName).Replace('ControlType.','')
                     if(-not $label -and $type -notin @('Edit','Button','Document','CheckBox','ComboBox')){continue}
                     if($label.Length -gt 1000){$label=$label.Substring(0,1000)}
                     $value=$null;$pat=$null
-                    if($type -in @('Edit','ComboBox') -and $node.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern,[ref]$pat)){
+                    if($type -in @('Edit','ComboBox') -and $node.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern,[ref]$pat) -and $pat){
                         $value=$pat.Current.Value
                         if($value.Length -gt 1000){$value=$value.Substring(0,1000)}
                     }
@@ -117,10 +118,15 @@ public static class LuminaTestUi {
             $pattern=$null
             if($Action -eq 'click' -and $item.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$pattern)){$actions+=$pattern}
             elseif($Action -eq 'click' -and $Name -in @('项目树','分区') -and $item.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$pattern)){$actions+=$pattern}
+            elseif($Action -eq 'click' -and $Name -in @('会话外观','打开会话外观') -and $item.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$pattern)){$actions+=$pattern}
             if($Action -eq 'fill' -and $item.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern,[ref]$pattern)){$actions+=$pattern}
         }
-        if($actions.Count -ne 1){throw "Expected exactly one actionable control named $Name, found $($actions.Count)"}
+        if($actions.Count -ne 1){
+            $details=@($found|ForEach-Object { "$($_.Current.ControlType.ProgrammaticName) enabled=$($_.Current.IsEnabled) offscreen=$($_.Current.IsOffscreen) patterns=$(($_.GetSupportedPatterns().ProgrammaticName) -join ',')" })
+            throw "Expected exactly one actionable control named $Name, found $($actions.Count) $($details -join ' | ')"
+        }
         if($Action -eq 'click' -and $actions[0] -is [Windows.Automation.TogglePattern]){$actions[0].Toggle()}
+        elseif($Action -eq 'click' -and $actions[0] -is [Windows.Automation.ExpandCollapsePattern]){$actions[0].Expand()}
         elseif($Action -eq 'click'){$actions[0].Invoke()}else{$actions[0].SetValue([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($TextBase64)))}
         return @{ok=$true;action=$Action;name=$Name}
     }
@@ -160,7 +166,8 @@ if ($Action -eq 'stream') {
     if ($LabParent -le 0 -or !$Path -or -not (Test-Path -LiteralPath $Path -PathType Container)) {throw 'Missing lab identity'}
     $proofRoot=(Resolve-Path -LiteralPath $Path).Path
     $expected=[IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot,'..\evidence\ASTRA\MAIN\'))
-    if (!$proofRoot.StartsWith($expected,[StringComparison]::OrdinalIgnoreCase)) {throw 'Invalid evidence root'}
+    $review=[IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot,'..\evidence\R3\MAIN\'))
+    if (!$proofRoot.StartsWith($expected,[StringComparison]::OrdinalIgnoreCase) -and !$proofRoot.StartsWith($review,[StringComparison]::OrdinalIgnoreCase)) {throw 'Invalid evidence root'}
     $reader=New-Object IO.StreamReader([Console]::OpenStandardInput(),(New-Object Text.UTF8Encoding($false)))
     while ($null -ne ($line=$reader.ReadLine())) {
         if($line.Length -gt 90000){throw 'Invalid command size'}

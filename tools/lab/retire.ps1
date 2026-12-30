@@ -46,6 +46,11 @@ function Confirm-LuminaIsolatedRoot($Entry) {
       if ($Entry.pointer -cne $pointer -or (Get-Content -Raw -LiteralPath $pointer|ConvertFrom-Json).root -cne $path) {throw 'Owner pointer mismatch'}
       $allowed=$true
     }
+  } elseif ($Entry.owner -cin @('A3','B3') -and $leaf -ceq "lab-$($Entry.tag)") {
+    $a3=Join-Path $area 'r3\A\src\.astra'
+    $b3=Join-Path $area 'r3\B\src\.astra'
+    if($Entry.owner -ceq 'A3' -and $leaf -cmatch '^lab-a3-[a-z0-9-]+$' -and $parent -cin @($a3,(Join-Path $a3 'ui\.astra'))){$allowed=$true}
+    if($Entry.owner -ceq 'B3' -and $leaf -cmatch '^lab-(?:b3w?-[a-z0-9-]+|b3s-signal0[12])$' -and $parent -ceq $b3){$allowed=$true}
   } elseif ($Entry.owner -ceq 'A9' -and $Entry.tag -ceq 'a9-search') {
     if ($path -ceq (Join-Path $area 'A\A9\.astra\lab-a9-search')) {$allowed=$true}
   } elseif ($Entry.owner -eq 'A') {
@@ -70,6 +75,7 @@ function Confirm-LuminaIsolatedRoot($Entry) {
   Assert-LuminaLocalDirectory $lab
   if ((Get-FileHash -LiteralPath $Entry.marker).Hash -ne $Entry.markerHash) {throw 'Isolation marker has changed'}
   $identity=Get-Content -Raw -LiteralPath $Entry.marker|ConvertFrom-Json
+  if ($Entry.owner -cin @('A3','B3') -and ($identity.kind -cne 'web' -or $identity.root -cne $lab)){throw 'Unverified worker lab'}
   if ($identity.purpose -ne 'lumina-synthetic-v1' -or $identity.kind -notin @('desktop','web')) {throw 'Not a synthetic DSH profile'}
   # Original 8.3 spelling is allowed only when it is the same physical marker already verified.
   if ((Get-FileHash -LiteralPath (Join-Path $identity.root 'isolation.json')).Hash -ne $Entry.markerHash) {throw 'Wrong lab marker'}
@@ -96,6 +102,12 @@ function Confirm-LuminaIsolatedRoot($Entry) {
           $modules=Join-Path $lab 'home\profiles\desktop\node_modules'
           if($rel -ceq 'home\profiles\desktop\node_modules\@local\lumina-synthetic-lab' -and
              [IO.Path]::GetRelativePath($modules,$to) -cmatch '^\.pnpm\\@local\+lumina-synthetic-lab_[a-f0-9]{32}\\node_modules\\@local\\lumina-synthetic-lab$'){$expectedLink=$true}
+          if($Entry.tag -cmatch '^r3-[a-z0-9-]+$'){
+            if($rel -ceq 'home\profiles\desktop\node_modules\@lumi-ember\dsh-lumina' -and
+               [IO.Path]::GetRelativePath($modules,$to) -cmatch '^\.pnpm\\@lumi-ember\+dsh-lumina@file_[a-f0-9]{32}\\node_modules\\@lumi-ember\\dsh-lumina$'){$expectedLink=$true}
+            $neighbor='.pnpm\@lab+dsh-neighbor@file+..+..+..+lab-dsh-neighbor-1.0.0.tgz\node_modules\@lab\dsh-neighbor'
+            if($rel -ceq 'home\profiles\desktop\node_modules\@lab\dsh-neighbor' -and $to -ceq (Join-Path $modules $neighbor)){$expectedLink=$true}
+          }
         }
         if(!$expectedLink){throw "Unreviewed reparse point $rel"}
         Assert-LuminaLocalDirectory $to

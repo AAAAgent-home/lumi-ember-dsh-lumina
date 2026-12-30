@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {apply, claimBoot} from './lib/index.js';
+import {apply, claimBoot} from '../../lib/index.js';
 
 // The startup intro now lives inside this package alone: one entry, one enable, one claim marker.
 const routes = [];
@@ -47,7 +47,7 @@ assert.equal((await claim(valid)).body?.play, true, 'first claim in this process
 assert.equal((await claim(valid)).body?.play, false, 'refresh, reload and window reopen do not replay');
 assert.equal(claimBoot(), false, 'the route and the module share one marker');
 
-const here = new URL('./lib/index.js', import.meta.url).href;
+const here = new URL('../../lib/index.js', import.meta.url).href;
 const reloaded = await import(here + '?reload');
 assert.equal(reloaded.claimBoot(), false, 'the marker survives a plugin reload in the same process');
 const fresh = spawnSync(process.execPath, ['--input-type=module', '-e', 'import {claimBoot} from ' + JSON.stringify(here) + ';console.log(claimBoot())'], { encoding: 'utf8' });
