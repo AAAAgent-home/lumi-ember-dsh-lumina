@@ -34,7 +34,7 @@ const verify=()=>{
 verify();
 const report={kind:'isolated Desktop control, extracted shell',application:'0.4.0-rc.1',release:release.version,
  packageSha256:release.packageSha256,files:release.fileCount,fixturePlugins:false,models:false,
- launches:[],actions:[],errors:[],httpErrors:[]};
+ launches:[],actions:[],errors:[],httpErrors:[],transportErrors:[]};
 const save=()=>fs.writeFileSync(join(proof,'report.json'),JSON.stringify(report,null,2)+'\n');
 const note=(action,facts={})=>{report.actions.push({action,...facts});save();console.log(action,JSON.stringify(facts).slice(0,310));};
 const until=async(fn,msg,timeout=20000)=>{
@@ -70,6 +70,15 @@ try{
  });
  if(phase)page.on('request',req=>{const file=req.url().split('/skin-assets/lumina-amber/')[1]?.split(/[?#]/)[0];if(file)images.push(file);});
  let finishing=false;
+ page.on('requestfailed',req=>{
+   if(report.transportErrors.length>=25)return;
+   const path=new URL(req.url()).pathname;
+   if(!path.startsWith('/skin-assets/lumina-amber/')&&!path.endsWith('/lumina-suite'))return;
+   let op;
+   if(path.endsWith('/lumina-suite'))try{op=req.postDataJSON()?.op;}catch{}
+   report.transportErrors.push({path,op,method:req.method(),ms:Date.now()-started,
+     error:req.failure()?.errorText?.slice(0,95),finishing});
+ });
  page.on('pageerror',e=>{report.errors.push(e.message.slice(0,190));save();});
  page.on('response',response=>{
    if(response.status()<400||report.httpErrors.length>=25)return;
@@ -187,7 +196,10 @@ try{
  };
  try{
   if(phase){
-    note('early-http',{resources:[...resources]});
+    const styles=await page.evaluate(()=>Array.from(document.querySelectorAll('link[data-lm-suite],#lumina-amber-style'),
+      link=>({file:new URL(link.href).pathname.split('/').pop(),loaded:!!link.sheet,media:link.media})));
+    note('early-http',{resources:[...resources],styles});
+    assert.deepEqual(styles.filter(s=>s.loaded&&s.media!=='not all').map(s=>s.file).sort(),['skin.css','suite.css']);
     const timing=await bootReport(page,note);
     if(timing.times)images.push(...timing.times.map(e=>e.file));
     await verifyLooks({page,app,startWindow,btn,shot,ui,until,note,phase,timing,images});
