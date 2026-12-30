@@ -15,7 +15,9 @@ import {createHash} from 'node:crypto';
 
 const [name,trial,tag]=process.argv.slice(2);
 for(const k of [name,trial,tag])assert.match(k,/^[a-z][a-z0-9-]{1,38}$/);
-const proof=join(root,'evidence/R3/MAIN',tag);
+const runRoot=join(root,'evidence',tag.startsWith('r4-')?'ASTRA':'R3','MAIN');
+fs.mkdirSync(runRoot,{recursive:true});
+const proof=join(runRoot,tag);
 fs.mkdirSync(proof);
 const read=p=>JSON.parse(fs.readFileSync(p,'utf-8'));
 const lab=setup(name,'desktop',root,{plugin:false,models:false,fixtures:false,preserveProfile:true,ownedTemp:true});
@@ -94,10 +96,18 @@ try{
    // In a background Electron window the first surface copy can still be one
    // operation behind the DOM. Ask Chromium for its current compositor frame.
    if(process.argv.includes('--page-shot')){
-     const bytes=await page.screenshot({type:'png',scale:'css',timeout:18000});
-     assert.ok(bytes.length>1500,'Empty DSH surface');
-     fs.writeFileSync(join(proof,label+'.png'),bytes);
-     return;
+     try{
+       const bytes=await page.screenshot({type:'png',scale:'css',timeout:18000});
+       assert.ok(bytes.length>1500,'Empty DSH surface');
+       fs.writeFileSync(join(proof,label+'.png'),bytes);
+       return;
+     }catch(error){
+       // On a non-input Windows desktop Chromium may never resolve a
+       // screenshot even though UI assertions passed. Record the alternate
+       // compositor source. Surface size and content still need verification.
+       if(error.name!=='TimeoutError'||!process.argv.includes('--native-fallback'))throw error;
+       note('capture-native-fallback',{label,reason:error.name});
+     }
    }
    const windowHandle=await app.browserWindow(page);
    try{
