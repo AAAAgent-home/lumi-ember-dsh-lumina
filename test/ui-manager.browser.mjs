@@ -90,6 +90,7 @@ try {
       },
       async openSession(id) { window.calls.push(['open',id]); if(window.rejectOpen)throw new Error('导航不可用'); },
       async action(name,ids,options) {
+        window.reviewSource=options.savedReview;
         window.calls.push(['action',name,ids,options.cutoffSeq]);
         return window.reply || {changed:false};
       },
@@ -235,6 +236,7 @@ try {
   await page.waitForFunction(()=>document.activeElement?.textContent==='复查删除范围');
   assert.deepEqual(await last('load'),['load','known']);
   assert.deepEqual((await last('action')).slice(0,3),['action','delete',['s0','s2']]);
+  assert.equal(await page.evaluate(()=>window.reviewSource),true);
   assert.ok(await row('s1').getByRole('checkbox').isChecked());
   await page.evaluate(()=>{window.stale=true;window.calls=[];});
   await review.click();

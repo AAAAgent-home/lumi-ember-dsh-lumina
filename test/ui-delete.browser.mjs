@@ -51,12 +51,12 @@ try{
   const modal=page.locator('dialog[open]');
   const button=name=>modal.getByRole('button',{name,exact:true});
   const events=async op=>(await page.evaluate(()=>window.events)).filter(([name])=>name===op);
-  const start=async(responses,ids=['A'])=>{
-    await page.evaluate(({responses,ids})=>{
+  const start=async(responses,ids=['A'],savedReview=false)=>{
+    await page.evaluate(({responses,ids,savedReview})=>{
       document.querySelector('#origin').focus();
       window.events=[];window.responses=responses;
-      window.done=ui.remove(ids);
-    },{responses,ids});
+      window.done=ui.remove(ids,{savedReview});
+    },{responses,ids,savedReview});
     await modal.waitFor();
   };
   const end=async()=>{
@@ -150,9 +150,16 @@ try{
   await shot('04-lock');await button('返回核对').click();await end();
   assert.equal((await events('deleteExecute')).length,1);
   console.log('PASS exact lock conflict remains stopped until an explicit action');
-  await start([ready,{status:'partial',deleteCalls:1,blockedReason:'index-mismatch',blockingIds:['C'],deletedIds:['C'],message:'检索索引仍保留已删会话。'}]);
+  const warning='暂存清单未能同步，请刷新后放弃旧清单。';
+  await start([ready,{status:'partial',deleteCalls:1,blockedReason:'index-mismatch',blockingIds:['C'],deletedIds:['C'],
+    message:'检索索引仍保留已删会话。',warning}],['A'],true);
+  assert.match(await modal.innerText(),/复查暂存的 1 条/);
+  assert.match(await modal.innerText(),/未合并当前勾选/);
   await confirm();await modal.getByText('仅完成部分删除',{exact:true}).waitFor();
   assert.equal(await button('重新检查').count(),0);
+  assert.equal(await modal.getByRole('alert').innerText(),warning);
+  assert.match(await modal.innerText(),/检索索引仍保留/);
+  await shot('05-partial-warning');
   await button('返回核对').click();
   const result=await end();assert.equal(result.status,'partial');assert.deepEqual(result.completedIds,['C']);
   assert.equal((await events('deleteExecute')).length,1);

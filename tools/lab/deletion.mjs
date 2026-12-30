@@ -108,6 +108,7 @@ await scenario('delete-'+phase+(take?'-'+take:''),async({page,side,manager,modal
     await reviewButton.click();await modal.waitFor();
     assert.deepEqual((await modal.locator('li code').allTextContents()).sort(),heldGroup);
     await button('永久删除 4 条',modal).waitFor();
+    assert.match(await modal.innerText(),/复查暂存的 2 条，未合并当前勾选/);
     await shot('02-fresh-scope');await page.keyboard.press('Escape');await modal.waitFor({state:'hidden'});
     assert.equal(ops.filter(o=>o.op==='deleteExecute').length,0);
     assert.deepEqual(await getState(),before);
