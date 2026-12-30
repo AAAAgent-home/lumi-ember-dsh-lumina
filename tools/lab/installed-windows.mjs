@@ -196,14 +196,32 @@ try{
     const press=()=>page.keyboard.press('Control+Shift+n');
     await press();await wait(120);await press();
     await wait(270);note('rapid-feedback',{text:await page.locator('.lm-toast-status').allTextContents()});
-    await until(async()=>report.launches.length>=1,'first');
-    await wait(4000);
-    const visible=await ui.list();
-    note('rapid',{...stats(),pids:visible.map(v=>v.pid)});
+    const expected=trial==='final'?1:2;
+    await until(async()=>await repair.isVisible()||report.launches.length>=expected,'rapid responses',40000);
+    assert.equal(report.launches.length,expected);
+    assert.ok(report.launches.every(v=>v.ok),'each keypress must produce a successful open');
+    const visible=await until(async()=>{
+      const list=await ui.list();
+      return list.length>=expected&&list;
+    },'rapid visible windows');
+    const frames=[];
+    for(const raw of visible){
+      const win=ui.connect(raw);
+      const state=await until(async()=>{
+        const snapshot=await win.inspect();
+        return snapshot.items.some(item=>item.name==='收起侧栏'&&item.enabled)&&snapshot;
+      },'rapid workspace controls');
+      frames.push({pid:win.pid,handle:win.handle,rect:state.rect});
+    }
+    note('rapid',{...stats(),pids:visible.map(v=>v.pid),frames});
+    assert.equal(new Set(frames.map(f=>f.handle)).size,expected);
+    assert.equal(new Set(frames.map(f=>f.pid)).size,expected);
+    assert.ok(frames.every(f=>f.handle>0&&f.rect.length===4&&f.rect[2]>0&&f.rect[3]>0));
+    assert.equal(new Set(frames.map(f=>f.rect.slice(0,2).join(','))).size,expected,'new windows overlap exactly');
     await shot('rapid');
     for(const w of visible){const actual=ui.connect(w);await actual.shot('rapid-'+w.pid);await actual.call('close');}
     await until(async()=>!(await ui.list()).length,'rapid closed');
-    assert.equal(visible.length,trial==='final'?1:2);
+    assert.equal(visible.length,expected);
     report.ok=true;
   }else{
   await side.click();await modal.waitFor();await shot('01-hub');
@@ -216,6 +234,15 @@ try{
   await a.click('窗口管理');await a.enabled('新建工作区窗口');
   const [d]=await startWindow('06-sibling',()=>a.click('新建工作区窗口'));
   await side.click();await modal.waitFor();await until(async()=>await modal.locator('.lm-wh-item').count()===4,'hub count');
+  const frames=[];
+  for(const win of [a,b,c,d]){
+    const {rect}=await win.inspect();
+    frames.push({pid:win.pid,handle:win.handle,rect});
+  }
+  note('concurrent-workspaces',{frames});
+  assert.equal(new Set(frames.map(f=>f.handle)).size,4);
+  assert.equal(new Set(frames.map(f=>f.pid)).size,4);
+  assert.equal(new Set(frames.map(f=>f.rect.slice(0,2).join(','))).size,4,'existing windows overlap exactly');
   await shot('07-manage');await btn('关闭窗口管理',modal).click();
   await d.call('close');await until(async()=>(await ui.list()).length===3,'child close');
   const [e]=await startWindow('08-reopen',shortcut);

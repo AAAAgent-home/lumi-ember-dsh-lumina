@@ -1,6 +1,8 @@
 # 流眄综合套件开发进度
 
-2026-12-30 · Windows 0.0.1-alpha.1。产品源码冻结在 `d9f053c`。后续复核工具、记录和截图均与该候选分开保存。[交付说明](DELIVERY.md)给出唯一发行 ZIP 及校验值，[上一候选](docs/history/0.0.1-alpha/README.md)留作对照。
+> 当前版本见 [0.0.1-beta 交付说明](DELIVERY.md)和 [Beta 独立复核](docs/verification/0.0.1-beta.md)。下文保留 0.0.1-alpha.1 的开发与复核记录。
+
+2026-12-30 · Windows 0.0.1-alpha.1。产品源码冻结在 `d9f053c`。后续复核工具、记录和截图均与该候选分开保存。[本机清单](evidence/ASTRA/MAIN/release-final-0-0-1-alpha-1/manifest.json)给出当时 ZIP 及校验值，[上一候选](docs/history/0.0.1-alpha/README.md)留作对照。
 
 ## 接续与归并
 

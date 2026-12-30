@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>流眄 0.0.1-alpha.1 · 实操手记</title>
+<title>流眄 0.0.1-beta · 实操手记</title>
 <style>
 :root{color-scheme:light dark;--bg:#f6f5f1;--surface:white;--text:#252630;--muted:#5b5f6c;--line:#dddcd8;--ink:#995117;--focus:#b26621;--soft:#f8eee3;--accent:#874313;--on:#fff;--green:#127452;--red:#b43137}
 @media(prefers-color-scheme:dark){:root{--bg:#10121b;--surface:#1a1d2a;--text:#f4f3ef;--muted:#b3b7c7;--line:#373949;--ink:#eecc84;--focus:#e8be67;--soft:#302923;--accent:#edcd84;--on:#261c0b;--green:#76dabe;--red:#ff9b94}}
@@ -60,7 +60,7 @@ footer{justify-content:space-between;font-size:13px;color:var(--muted)}
 <body>
 <main>
 <header>
-<div class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="12"/><ellipse cx="16" cy="16" rx="17" ry="5" transform="rotate(-36 16 16)"/><path d="M14 9v9m-4-4.5h8M23 18v5m-2.5-2.5h5"/></svg>流眄 0.0.1-alpha.1　/　DSH Desktop</div>
+<div class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="12"/><ellipse cx="16" cy="16" rx="17" ry="5" transform="rotate(-36 16 16)"/><path d="M14 9v9m-4-4.5h8M23 18v5m-2.5-2.5h5"/></svg>流眄 0.0.1-beta　/　DSH Desktop</div>
 <h1>实操手记</h1>
 <p>先试开窗，再试会话操作。移动、分叉、删除和工作树清理只用一次性测试数据。遇到目标不符或权限异常时，请停下操作并记下最后一步。</p>
 <p>只在本页内填写，刷新或关闭前请导出。页面不会联网或读取 DSH。反馈中请隐去个人路径、账号和会话内容。</p>
@@ -96,14 +96,14 @@ document.addEventListener('change',refresh);
 all('nav a').forEach(a=>a.onclick=()=>{filter.value='all';refresh();});
 one('#print').onclick=()=>{filter.value='all';refresh();window.print();};
 one('#save').onclick=()=>{
- const rec=['流眄 0.0.1-alpha.1 · 用户实操记录',new Date().toLocaleString(),''];
+ const rec=['流眄 0.0.1-beta · 用户实操记录',new Date().toLocaleString(),''];
  all('#about label').forEach(label=>rec.push(label.textContent+'　'+(label.querySelector('input').value||'未填')));
  rows.forEach(r=>{
    const select=r.querySelector('select'),notes=r.querySelector('textarea').value;
    rec.push('',r.dataset.num+' · '+select.selectedOptions[0].textContent+'　'+r.querySelector('h3').textContent,'预期　'+r.querySelector('p').textContent,'记录　'+(notes||'未填'));
  });
  const a=document.createElement('a');
- a.download='流眄-0.0.1-alpha.1-实操记录.txt';a.href=URL.createObjectURL(new Blob(['\ufeff'+rec.join('\r\n')],{type:'text/plain;charset=utf-8'}));document.body.append(a);a.click();a.remove();
+ a.download='流眄-0.0.1-beta-实操记录.txt';a.href=URL.createObjectURL(new Blob(['\ufeff'+rec.join('\r\n')],{type:'text/plain;charset=utf-8'}));document.body.append(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
  one('#notice').textContent='已请求下载全部 30 项，请确认文件已保存。';
 };

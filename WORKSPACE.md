@@ -10,7 +10,7 @@
 | 安装、排查、禁用或退回旧版 | [使用说明](README.md) |
 | 自己操作并保存结果 | [可离线填写的试用清单](MANUAL_TEST.html) · [Markdown 原稿](MANUAL_TEST.md) |
 | 查本轮做过什么 | [开发进度](PROGRESS.md) · [开发者自评](SELF_REVIEW.md) |
-| 独立技术复核 | [审核入口](CODEX_REVIEW.md) · [本轮证据目录](evidence/R3/) · [实测图册](evidence/R3/MAIN/index.html) · [原版签名程序复核](docs/verification/Windows-隔离复核.md) |
+| 独立技术复核 | [Beta 复核](docs/verification/0.0.1-beta.md) · [本机 Beta 实测图册](evidence/Beta/index.html) · [上轮复核入口](CODEX_REVIEW.md) · [上轮实测图册](evidence/R3/MAIN/index.html) · [原版签名程序复核](docs/verification/Windows-隔离复核.md) |
 | 对照原需求 | [二轮接续](ASTRA-流眄二轮接续.md) · [产品任务书](流眄DSH插件-自主接续任务书.md) · [视觉追加](ASTRA-流眄视觉追加任务.md) |
 | 看上一版当时的结论 | [0.0.1-alpha 开发与交付档案](docs/history/0.0.1-alpha/) · [早期皮肤资料](docs/legacy-skin/README.md) |
 
@@ -38,12 +38,13 @@
 
 | 位置 | 内容 |
 | --- | --- |
+| [evidence/Beta](evidence/Beta/) | Beta 实测包的独立复核摘要、全量及定向回归记录。工具 check-installed.py 和 review-tour.py 仍只用于 0.0.1-alpha.1 留存材料。 |
 | [evidence/R3/MAIN](evidence/R3/MAIN/) | 主线接手快照、合并摘要、启动时序、安装后窗口实测、目录迁移校验和本轮索引 |
 | [evidence/R3/A](evidence/R3/A/) · [B](evidence/R3/B/) · [C](evidence/R3/C/) | 关联删除、衣装与壁纸、窗口组件各自的复测原始记录 |
 | [evidence/ASTRA/MAIN](evidence/ASTRA/MAIN/R3.md) | 公共验证工具固定输出。按标签查找，`release-` 对应包清单，`bundle-` 对应安装，`retired-` 对应隔离数据退役 |
 | `.astra/runtime` · `.astra/desktop` · `.astra/electron` | 隔离宿主副本、打包应用对照及 Electron 开发壳。个人安装目录不在项目内 |
 | `.astra/r3` · `.astra/main` | 本轮独立源码副本、进入时基线和开发工具专用目录 |
-| `.astra/packs/<标签>` · `.astra/repro-*` | 试装与复现中间物。`final-0-0-1-alpha-1` 是本轮正式候选的解压副本。中途试包即使文件名相同，内容也可能不同，按摘要区分 |
+| `.astra/packs/<标签>` · `.astra/repro-*` | 试装与复现中间物。`final-0-0-1-beta` 是本轮正式候选的解压副本。中途试包即使文件名相同，内容也可能不同，按摘要区分 |
 | `.astra/pack-final` · `.astra/package-trial` | 历史固定位置。前者仍被旧隔离配置的依赖清单引用，保留原址，禁止用它覆盖本轮候选 |
 | `.astra/windows-sandbox/<标签>` | 按需建立的开发者离线验证输入，含已签名的 DSH 应用副本，仅供本机复核，不对外分发 |
 | `.astra/archive/r3/audit` | 仅保存本轮批次 08–13 的 12 份核对清单。逐个验证摘要和清理结果后归位，见[清单移交](evidence/R3/MAIN/layout-closed.json) |

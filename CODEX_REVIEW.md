@@ -1,10 +1,12 @@
 # 供独立 Codex 复核 · 0.0.1-alpha.1
 
+> 当前版本见 [0.0.1-beta 交付说明](DELIVERY.md)和 [Beta 独立复核](docs/verification/0.0.1-beta.md)。下文保留 0.0.1-alpha.1 的开发与复核记录。
+
 这里列的是开发者的复现线索和实测结果。独立结论留给复核者，不预填通过。新版本需要重新记录版本、Git 提交、TGZ 和 ZIP 摘要，并用新包重跑关键路径。
 
 ## 从哪开始
 
-- 从 `2fe31e1` 到 `d9f053c894a021e470b5c4839345032082c6d1cc` 是本轮候选的产品变更。[交付说明](DELIVERY.md)记录 ZIP 的 SHA-256。[源码比对](evidence/ASTRA/MAIN/repro-r3-verified.json)记录离线重建结果。
+- 从 `2fe31e1` 到 `d9f053c894a021e470b5c4839345032082c6d1cc` 是本轮候选的产品变更。[本机清单](evidence/ASTRA/MAIN/release-final-0-0-1-alpha-1/manifest.json)记录当时 ZIP 的 SHA-256。[源码比对](evidence/ASTRA/MAIN/repro-r3-verified.json)记录离线重建结果。
 - [20 轮无夹具插件的 Desktop 对照](evidence/R3/MAIN/installed-summary.json)与附加的合成样本组分开列出。[96 张实测截图](evidence/R3/MAIN/index.html)可查看原图及每步记录。[四窗对照](evidence/ASTRA/MAIN/r3-final-hub/index.html)把四扇实窗的逐窗截图按 UI Automation 读取的坐标复排，没有抓取用户桌面。
 - 本机项目才有 `dist/`、`evidence/`、`.astra/` 和完整设计源。不要提交这些目录或分享真实测试配置。只拿到源码时，下面的原始证据校验需另备相同的本地材料。
 - 首要复核是[原版签名程序在全新 Windows 测试环境正常安装并实开副窗](docs/verification/Windows-隔离复核.md)。`.astra/runtime` 配合 Electron、Playwright 只是解包开发壳对照。原版两次容器启动错误为 `0x80000003`，没有进入插件。该路径尚未闭环。

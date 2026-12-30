@@ -9,7 +9,7 @@ $project=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $lab=Join-Path $project '.astra'
 $product=Join-Path $lab 'desktop'
 $version=(Get-Content -LiteralPath (Join-Path $project 'package.json') -Raw | ConvertFrom-Json).version
-if($version -notmatch '^\d+\.\d+\.\d+(-[a-z]+\.\d+)?$'){throw 'Bad candidate version'}
+if($version -cnotmatch '^\d+\.\d+\.\d+(-[a-z]+(?:\.\d+)?)?$'){throw 'Bad candidate version'}
 $zipName="Lumina-DSH-$version-Windows.zip"
 $release=Join-Path $project ('evidence\ASTRA\MAIN\release-final-'+($version -replace '\.','-'))
 $manifest=Get-Content -LiteralPath (Join-Path $release 'manifest.json') -Raw | ConvertFrom-Json
