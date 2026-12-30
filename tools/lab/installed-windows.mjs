@@ -3,7 +3,7 @@
 import {serveMessages} from './loopback-messages.mjs';
 import {observeWall,bootReport,verifyLooks} from './installed-look.mjs';
 import {journey} from './installed-journey.mjs';
-import {root,pkg,setup} from './environment.mjs';
+import {root,pkg,setup,runtime} from './environment.mjs';
 import {launch,wait} from './launch.mjs';
 import {testWorkspace} from '../../test/dsh-workspace-host.mjs';
 import {uiProbe} from '../../test/dsh-window-native.mjs';
@@ -32,7 +32,7 @@ const verify=()=>{
  }
 };
 verify();
-const report={kind:'isolated Desktop control, extracted shell',application:'0.4.0-rc.1',release:release.version,
+const report={kind:'isolated Desktop control, extracted shell',application:read(join(runtime,'package.json')).version,release:release.version,
  packageSha256:release.packageSha256,files:release.fileCount,fixturePlugins:false,models:false,
  launches:[],actions:[],errors:[],httpErrors:[],transportErrors:[]};
 const save=()=>fs.writeFileSync(join(proof,'report.json'),JSON.stringify(report,null,2)+'\n');

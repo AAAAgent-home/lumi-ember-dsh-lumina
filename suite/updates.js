@@ -1,10 +1,9 @@
 // Only the Desktop owner's package manager can change the running profile.
 // The renderer never supplies a repository, executable, URL, path or install spec.
-import { SUITE_VERSION } from './model.js';
+import { SUITE_VERSION, DSH_HOSTS } from './model.js';
 
 export const REPO = 'AAAAgent-home/lumi-ember-dsh-lumina';
 export const BUNDLE = '@lumi-ember/dsh-lumina';
-const HOST = '0.4.0-rc.1';
 const API = 'https://api.github.com/repos/' + REPO;
 const SHA = /^[a-f0-9]{40}$/;
 const NUMBER = '(0|[1-9][0-9]{0,8})';
@@ -47,11 +46,12 @@ async function github(path,signal) {
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-const compatible = m => m?.name===BUNDLE && m.engines?.dsh===HOST &&
-  m.peerDependencies?.['@deepseek-ai/dsh']===HOST && m.dsh?.bundle?.patch==='./cordis.patch.yml' &&
+const compatible = (m,host) => m?.name===BUNDLE && DSH_HOSTS.includes(host) &&
+  [host,DSH_HOSTS.join(' || ')].includes(m.engines?.dsh) &&
+  m.peerDependencies?.['@deepseek-ai/dsh']===m.engines.dsh && m.dsh?.bundle?.patch==='./cordis.patch.yml' &&
   !['dependencies','optionalDependencies','bundledDependencies','bundleDependencies'].some(k=>Object.keys(m[k]??{}).length) &&
   !['preinstall','install','postinstall','prepack','prepare','postpack','pnpm:devPreinstall'].some(k=>Object.hasOwn(m.scripts??{},k));
-export async function discover(current, get=github, signal=AbortSignal.timeout(30000)) {
+export async function discover(current, get=github, signal=AbortSignal.timeout(30000), host=DSH_HOSTS[0]) {
   const rows=candidates(await get('/releases?per_page=30',signal),current);
   for(const {version,tag} of rows.slice(0,4)){
     const ref=await get('/git/ref/tags/'+tag,signal);
@@ -68,7 +68,7 @@ export async function discover(current, get=github, signal=AbortSignal.timeout(3
     if(file?.type!=='file'||file.encoding!=='base64'||file.path!=='package.json'||typeof file.content!=='string'||file.content.length>98304)throw fail('无法验证版本清单。');
     const manifest=JSON.parse(Buffer.from(file.content,'base64').toString('utf8'));
     if(manifest.name!==BUNDLE||manifest.version!==version)throw fail('版本清单和发布标签不一致。');
-    if(compatible(manifest))return {version,commit};
+    if(compatible(manifest,host))return {version,commit};
   }
   if(rows.length)throw fail('较新的发布暂不适用于此版 DSH，或需要手动检查安装要求。');
   return null;
@@ -95,10 +95,12 @@ export async function idleProblem(ctx) {
 
 // One coordinator per loaded owner. HMR can dispose this plugin while the DSH
 // manager is finishing the install. Do not cancel its built-in restore step.
-export function createUpdater(ctx, {current=SUITE_VERSION, lookup=discover, mode, busy, idle=idleProblem, now=Date.now, reserve=async()=>true}){
+export function createUpdater(ctx, {current=SUITE_VERSION, lookup, mode, busy, idle=idleProblem, now=Date.now, reserve=async()=>true}){
   let candidate=null, checkedAt=0, message='', disposed=false, checking=null;
   let installing=false, restart=false, pending=false, timer;
-  const desktop=()=>ctx.profileContext?.name==='desktop' && ctx.get('pluginPackages')?.packageOf('@deepseek-ai/dsh',ctx.baseUrl || import.meta.url)?.version===HOST;
+  const host=()=>ctx.get('pluginPackages')?.packageOf('@deepseek-ai/dsh',ctx.baseUrl || import.meta.url)?.version;
+  const desktop=()=>ctx.profileContext?.name==='desktop' && DSH_HOSTS.includes(host());
+  lookup ??= version=>discover(version,github,undefined,host());
   async function origin(){
     try{
       if(!desktop())return 'unsupported';

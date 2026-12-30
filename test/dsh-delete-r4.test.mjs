@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDshDelete} from '../suite/dsh-delete.js';
 
-function fixture({ready=true,identity=true,held,release,registered=true}={}) {
+function fixture({version=()=> '0.4.0-rc.1',ready=true,identity=true,held,release,registered=true}={}) {
   const records=new Map(), live=new Map(), agents=new Map(), busy=new Set(), locks=new Set();
   const state={ready,records,live,agents,busy,locks,reservations:[],removed:[],forced:0,reads:0,releases:0};
   const add=(id,origin,parentSession)=>records.set(id,{header:{id,createdAt:50,origin,parentSession},
@@ -37,7 +37,7 @@ function fixture({ready=true,identity=true,held,release,registered=true}={}) {
         async release(){locks.delete(id);}};
     }};
   state.storage=p;
-  const services={workspaceRegistry:registry,sessionPersistence:p,pluginPackages:{packageOf:()=>({version:'0.4.0-rc.1'})},
+  const services={workspaceRegistry:registry,sessionPersistence:p,pluginPackages:{packageOf:name=>({version:version(name)})},
     sessionSearch:{capabilities:()=>({enabled:false})},sessions:{get:id=>live.get(id),list:()=>[...live.values()]},
     agents:{get:id=>state.onLookup?.(id)??agents.get(id)},sessionQuery:{async observeSession(id){
       const row=records.get(id);
@@ -62,6 +62,14 @@ function fixture({ready=true,identity=true,held,release,registered=true}={}) {
   };
   return Object.assign(state,createDshDelete(ctx,{sourceFor,inspection:async()=>({read:sourceFor})}));
 }
+test('删除预检仅接受同版 RC1 或 RC2，拒绝混装和未知版本',async()=>{
+  const rc2=fixture({version:()=> '0.4.0-rc.2'});
+  assert.equal((await rc2.plan(['P'])).canDelete,true);
+  for(const version of [()=> '0.4.0-rc.3', n=>n.endsWith('workspace')?'0.4.0-rc.1':'0.4.0-rc.2']){
+    const f=fixture({version});
+    assert.equal((await f.plan(['P'])).canDelete,false);noWrites(f);
+  }
+});
 function noWrites(f) {
   assert.equal(f.forced,0);assert.equal(f.reads,f.releases);assert.deepEqual(f.removed,[]);
   assert.deepEqual(f.reservations,[]);
