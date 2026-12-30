@@ -30,6 +30,12 @@ try{
         return item;
       },
       desktopWindows:()=>true,
+      enabled:key=>key==='manager'&&!window.noManager,
+      review:{save:async ids=>{
+        events.push(['saved',ids]);
+        if(window.saveFailure)throw Error('请先核对已有清单。');
+        return {count:ids.length};
+      }},
       showWindowHub:()=>events.push(['hub']),
       openSession:id=>events.push(['open',id]),
       list:async()=>({sessions:['A','B','C','keep'].map(id=>({id,running:false}))}),
@@ -107,6 +113,29 @@ try{
   console.log('PASS changing parent during review discards expansion and returns to original selection');
   await page.setViewportSize({width:320,height:600});
   await page.evaluate(()=>document.documentElement.dataset.theme='dark');
+  await start([parent,{...blocked,attachedIds:['A'],selectedIds:['A','B']}],['B']);
+  await button('查看含父会话的删除范围').click();
+  const stash=button('暂存勾选，稍后复查');
+  await stash.waitFor();
+  await shot('02-stash-narrow');
+  assert.match(await modal.innerText(),/仅暂存原选的 1 个会话 ID/);
+  await stash.click();
+  assert.equal((await end()).status,'saved');
+  assert.deepEqual(await events('saved'),[['saved',['B']]]);
+  assert.deepEqual((await events('deletePlan')).map(([,args])=>args.ids),[['B'],['A','B']]);
+  assert.equal((await events('deleteExecute')).length,0);
+  await page.evaluate(()=>window.saveFailure=true);
+  await start([{...blocked,windowIds:['C']}]);await stash.click();
+  await modal.getByText('请先核对已有清单。',{exact:true}).waitFor();
+  assert.ok(await stash.isEnabled());
+  await button('保留所选会话').click();await end();
+  assert.equal((await events('deleteExecute')).length,0);
+  await page.evaluate(()=>window.noManager=true);
+  await start([{...blocked,attachedIds:['B']}]);
+  assert.equal(await stash.count(),0);
+  await page.keyboard.press('Escape');await end();
+  await page.evaluate(()=>{delete window.noManager;delete window.saveFailure;});
+  console.log('PASS explicit review stores only original selection, handles collisions and disabled manager without execution');
   await start([ready,{throw:true,code:'windows/in-use',windowIds:['C'],message:'独立窗口刚打开，请保存草稿并处理。'}, {...ready,token:'second'}]);
   await shot('02-review-dark-320');await confirm();
   await modal.getByText('独立窗口占用',{exact:true}).waitFor();
