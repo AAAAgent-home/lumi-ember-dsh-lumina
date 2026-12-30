@@ -18,7 +18,7 @@ const html='<!doctype html><meta charset="utf-8"><body data-ds-light-theme><div 
 const images=files=>files.filter(s=>/^(?:stills|walls)\/(?!thumbs\/).*\.webp$|^(?:everyday|field)-observatory\.webp$/.test(s));
 const videos=files=>files.filter(s=>s.endsWith('.mp4'));
 function adapter({active=null,hint=null,ready=false,phase='loading',stored=true,overrides={},enabled=true,values={},denied=0,dormant=false,
-  owner=null,delay=0,headDelay=0,headHang=false,ownerError=0,ownerNext=null,subagent=false,hang=false,noPublicList=false,testSlots=false}){
+  owner=null,delay=0,headDelay=0,headHang=false,headGate=false,ownerError=0,ownerNext=null,subagent=false,hang=false,noPublicList=false,testSlots=false}){
  if(stored){
    localStorage.setItem('lumina:standalone:v1',JSON.stringify({enabled,values:{sceneChoice:'wall-lm-still-glasshouse',wallpaperMode:'low',...values}}));
    localStorage.setItem('lumina:session-appearance:v2',JSON.stringify(overrides));
@@ -59,6 +59,7 @@ function adapter({active=null,hint=null,ready=false,phase='loading',stored=true,
        init.signal?.addEventListener('abort',()=>window.fixture.headAborted=true,{once:true});
        return new Promise(()=>{});
      }
+     if(headGate)await new Promise(allow=>window.fixture.permitHead=allow);
      if(headDelay)await wait(headDelay);return new Response(null,{status:denied||200});
    }
    if(input==='/api/dsh/lumina-boot/claim')return json({play:false});
@@ -140,6 +141,19 @@ async function run(label,opts,exercise){
 }
 try{
  const overrides={one:{sceneChoice:'wall-'+water,outfit:'field'}};
+ await run('parallel-styles-before-activation',{owner:true,headGate:true},async({page,requested,files,check})=>{
+   await Promise.all([requested('skin.css'),requested('suite.css'),requested(gardenPath)]);
+   assert.equal(await page.evaluate(()=>window.fixture.probes),1);
+   assert.equal(await page.locator('link[rel=stylesheet],#lumina-scene,.lm-side').count(),0);
+   assert.equal(await page.locator('link[rel=preload][as=style]').count(),2);
+   await page.evaluate(()=>window.fixture.permitHead());
+   await check(gardenPath);
+   assert.equal(files.filter(f=>f==='suite.css').length,1);
+   assert.equal(files.filter(f=>f==='skin.css').length,1);
+   assert.deepEqual(images(files),[gardenPath]);
+   assert.deepEqual(videos(files),[]);
+   assert.equal(await page.locator('link[rel=preload]').count(),0);
+ });
  await run('lost-suite-style',{owner:true,lost:'suite.css',values:{mascot:true,displayRig:'holo'}},async({page,files,check,show,panel,shot})=>{
    await check(gardenPath);
    await page.waitForFunction(()=>document.querySelector('link[data-lm-suite]')?.sheet);
@@ -368,7 +382,7 @@ try{
  });
  await run('unused-module',{dormant:true},async({page,files})=>{
    await page.waitForTimeout(150);
-   assert.equal(await page.locator('link[rel=preload]').count(),2);
+   assert.equal(await page.locator('link[rel=preload]').count(),3);
    assert.equal(await page.locator('link[rel=stylesheet],#lumina-scene,#lumina-settings').count(),0);
    assert.deepEqual(images(files),[gardenPath]);assert.deepEqual(videos(files),[]);
    await page.waitForFunction(()=>!document.querySelector('link[rel=preload]'));
