@@ -85,7 +85,7 @@ function savedProfile(version) {
     sessions:{'session-1':{sectionId:'s1',tags:['核对','已看']}}};
   return state;
 }
-for(const version of ['0.0.1-alpha','0.0.1-alpha.1','0.0.1-beta']){
+for(const version of ['0.0.1-alpha','0.0.1-alpha.1','0.0.1-beta','0.0.1-beta.1']){
   for(const first of ['settings','classification']){
     test('format 1 '+version+' preserves presets, tags and sections on '+first+' first',async()=>{
       const db=lab(),old=savedProfile(version),original=structuredClone(old);

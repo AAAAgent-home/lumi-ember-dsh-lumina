@@ -7,7 +7,7 @@
 //     压缩帧为 compaction/summary|start|end|prune；工具名为 data.name；会话头 type=session。
 // 由主代理维护；A/B/C 子代理只读不改。
 
-export const SUITE_VERSION = '0.0.1-beta.1';
+export const SUITE_VERSION = '0.0.1-beta.2';
 
 // 模块开关标识（任务书「统一安装，独立启停」）。
 export const MODULES = Object.freeze({

@@ -10,7 +10,7 @@ const record=value=>value!=null&&typeof value==='object'&&!Array.isArray(value);
 const count=value=>Number.isSafeInteger(value)&&value>=0;
 // The release stamp is not the storage format. Only these reviewed writers
 // used the same v1 shape. Never infer compatibility from a version prefix.
-const v1Writers=['0.0.1-alpha','0.0.1-alpha.1','0.0.1-beta','0.0.1-beta.1'];
+const v1Writers=['0.0.1-alpha','0.0.1-alpha.1','0.0.1-beta','0.0.1-beta.1','0.0.1-beta.2'];
 const ownStamp=v1Writers.indexOf(SUITE_VERSION);
 const readableWriters=new Set([SUITE_VERSION,...v1Writers.slice(0,ownStamp<0?v1Writers.length:ownStamp)]);
 const switches=value=>record(value)&&Object.keys(value).length===MODULE_IDS.length&&

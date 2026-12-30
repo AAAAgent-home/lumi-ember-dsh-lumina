@@ -1,8 +1,8 @@
-# 流眄 DSH Desktop 0.0.1-beta.1
+# 流眄 DSH Desktop 0.0.1-beta.2
 
-当前版本使用 [GitHub 预发布](https://github.com/AAAAgent-home/lumi-ember-dsh-lumina/releases/tag/v0.0.1-beta.1) 的 `Lumina-DSH-0.0.1-beta.1-Windows.zip`，按同名 `.sha256` 文件核对。Windows x64 适配 DSH Desktop 0.4.0-rc.1。
+当前版本使用 [GitHub 预发布](https://github.com/AAAAgent-home/lumi-ember-dsh-lumina/releases/tag/v0.0.1-beta.2) 的 `Lumina-DSH-0.0.1-beta.2-Windows.zip`，按同名 `.sha256` 文件核对。Windows x64 适配 DSH Desktop 0.4.0-rc.1。
 
-**旧用户请直接使用 0.0.1-beta.1。** 此版修复旧预设、分区、标签的升级兼容问题。联网更新请用 `Install-Online.cmd` 安装，检查来源为「GitHub 固定提交」。保留 `Install.cmd` 供离线安装。具体设置、检查频率、回退及配置注意事项见[安装指南](README.md)。
+**旧用户请直接使用 0.0.1-beta.2。** 已从 GitHub 安装的 Beta.1 可在设置里升级。本版改善连续开窗、关联删除复查和壁纸启动。联网更新请用 `Install-Online.cmd` 安装，检查来源为「GitHub 固定提交」。保留 `Install.cmd` 供离线安装。具体设置、检查频率、回退及配置注意事项见[安装指南](README.md)。
 
 开发者生成发布包用 `python tools/release.py`，使用 `python tools/reproduce.py <新标签>` 从提交独立重建。更新前应分别验证空白配置与保存过设置的旧版配置。
 
