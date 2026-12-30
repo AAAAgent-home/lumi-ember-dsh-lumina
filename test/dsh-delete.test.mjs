@@ -97,7 +97,7 @@ function fixture(options = {}) {
     projections:{values:{inbox:{'next-turn':[],'next-step':[]},subagentCatalog:[],...options.projections(id)}},
     [Symbol.dispose](){options.releaseObservation?.(id);},
   });
-  return {...state, ...createDshDelete(ctx,{sourceFor,inspection})};
+  return {...state, ...createDshDelete(ctx,{sourceFor,inspection},options.handles)};
 }
 
 const batch = ['A','B'], full = ['A','A1','A2','B'];
@@ -440,3 +440,41 @@ test('DSH 关联组 · 组内先删子项后另一组出现活动，应指出真
   assert.deepEqual(outcome.retainedSelectedIds,['A','B']);
   assert.deepEqual(f.deleted,['A2']);
 });
+
+for (const race of ['running','queue','maintenance','replacement','revision','none']) {
+  test('空闲释放 · 复核整组与一次性句柄 '+race,async()=>{
+    const handles=new WeakMap(), released=[];
+    const agents=new Map();
+    const f=fixture({handles,setup({services:s,rows}){
+      for(const id of ['A','B']){
+        const agent={id,session:{id,header:rows.get(id).header},status:'idle',phase:{kind:'idle'},
+          lifetimeSignal:{aborted:false},inbox:{hasPending:false,nextTurn:[],nextStep:[]}};
+        agents.set(id,agent);
+        handles.set(agent,{agent,dispose(){released.push(id);agents.delete(id);}});
+      }
+      s.sessions.list=()=>[...agents.values()].map(a=>a.session);
+      s.sessions.get=id=>agents.get(id)?.session;
+      s.agents.get=id=>agents.get(id);
+    },source:id=>({live:agents.has(id)})});
+    const plan=await f.plan(batch);
+    assert.equal(f.canRelease(plan),true);
+    const b=agents.get('B');
+    if(race==='running')b.status='running';
+    if(race==='queue')b.inbox.nextStep.push({});
+    if(race==='maintenance')b.phase.kind='maintenance';
+    if(race==='replacement')agents.set('B',{...b});
+    if(race==='revision')f.rows.get('A1').revision='updated';
+    if(race==='none'){
+      assert.equal((await f.releaseIdle(plan)).deleteCalls,0);
+      assert.deepEqual(released.sort(),['A','B']);
+      assert.equal((await f.plan(batch)).canDelete,true);
+    }else{
+      await assert.rejects(f.releaseIdle(plan));
+      assert.deepEqual(released,[]);
+    }
+    await assert.rejects(f.releaseIdle(plan));
+    assert.deepEqual(f.reserved,[]);
+    assert.deepEqual(f.deleted,[]);
+    f.checkSafe();
+  });
+}

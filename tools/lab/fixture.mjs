@@ -1,5 +1,5 @@
 // Test-only acquisition of synthetic records via native DSH stores. Never in the published plugin.
-import { readFile, writeFile, mkdir, realpath } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, realpath, symlink, rename } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 const sid = n => 'session-10000000-0000-4000-8000-' + String(n).padStart(12,'0');
@@ -98,6 +98,11 @@ async function seed(ctx,root){
    const id=sid(n),ws=w.get(projects[i].id),now=Date.now()-3600000+(n>=100?-n:n)*60000;
    if(!await p.stat(id)){
      const header={version:4,id,createdAt:now,cwd:projects[i].path,isSeeded:false,agentPreset:'standard',...(extra.parent?{parentSession:sid(extra.parent)}:{}),...(extra.origin?{origin:extra.origin}:{}),...(extra.origin==='subagent'?{delegationDepth:1}:{})};
+     if(n===4&&process.env.LUMINA_LAB_REDIRECTED==='1'){
+       const alias=join(root,'projects','former-location');
+       await symlink(header.cwd,alias,'junction');
+       header.cwd=alias;
+     }
      const h=await p.create(header);
      try{await h.append(buildEvents(title,q,a,extra,extra.image?image:null,now));await h.flush();}finally{await h.close();}
    }
@@ -106,7 +111,8 @@ async function seed(ctx,root){
    results.push({n,id,title,projectId:ws.id,archived:!!extra.archived});
  }
  await p.flush();
- await writeFile(join(root,'seed.json'),JSON.stringify({projects,results},null,2));
+ await writeFile(join(root,'seed.tmp'),JSON.stringify({projects,results},null,2));
+ await rename(join(root,'seed.tmp'),join(root,'seed.json'));
  console.log('[fixture] synthetic sessions ready '+results.length);
 }
 

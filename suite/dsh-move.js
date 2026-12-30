@@ -131,7 +131,8 @@ async function snapshot(ctx,svc,sourceFor,id,request,signal) {
   const dest=await directory(path,sync,'目标项目目录');
   if (!same(dest.path,path)) throw fail('target-replaced','目标登记路径已重定向，请重新注册项目后再试。');
   const previous=sync?await directory(intent.originalPath,true,'原执行目录'):null;
-  if (sync && !same(previous.path,intent.originalPath)) throw fail('source-replaced','原执行目录已重定向，无法保证回退。');
+  // The host compares canonical paths and keeps the recorded spelling for a no-op.
+  const redirected=sync && !same(previous.path,intent.originalPath);
   const change=sync && !same(previous.path,dest.path);
   if (original===target.id && !change) throw fail('unchanged','会话已经位于目标项目和所选目录，无需移动。');
   const index=source?.sessionIds.indexOf(id)??-1;
@@ -139,7 +140,7 @@ async function snapshot(ctx,svc,sourceFor,id,request,signal) {
   check(signal);
   return {
     view:{status:'ready',canMove:true,sessionId:id,title:row.title,sourceProjectId:original,targetProjectId:target.id,
-      sourcePath:intent.originalPath,targetPath:dest.path,switchDirectory:sync,keepId:true,
+      sourcePath:intent.originalPath,...(redirected?{resolvedSource:previous.path}:{}),targetPath:dest.path,switchDirectory:sync,keepId:true,
       message:change?'将同步切换执行目录，已打开的终端不会自动切换。':'只改变项目归属，保留原执行目录和历史，不移动项目文件。'},
     revision:stored.revision,archived:row.archived,createdAt:row.createdAt,originalHost:row.workingDirectoryHost??null,
     pinned:registry.pinnedSessionIds.includes(id),dest,previous,change,index,next:source?.sessionIds[index+1],
@@ -210,12 +211,15 @@ async function recover(svc,sourceFor,agent,intent,base,attempt,error) {
         changed=true;
         if (!same(current,targetPath) || wd.host(agent.session)) throw stale();
         if (!isDeepStrictEqual(await directory(sourcePath,true,'原执行目录'),intent.previous)) throw stale();
-        await setDirectory(svc,agent,sourcePath);
+        await setDirectory(svc,agent,intent.previous.path);
       }
     } catch (problem) {failures.push('执行目录回退失败。'+describe(problem).message);}
   }
   let actual;
-  try {actual=await verify(svc,sourceFor,intent,base,from,sourcePath);}
+  try {
+    const restoredPath=attempt.directory && same(wd.get(agent.session),intent.previous.path)?intent.previous.path:sourcePath;
+    actual=await verify(svc,sourceFor,intent,base,from,restoredPath);
+  }
   catch (problem) {
     failures.push('回退结果未通过核对。'+describe(problem).message);
     try {actual=await readState(svc,sourceFor,id);} catch {actual={projectId:null,workingDirectory:null};}
@@ -239,10 +243,12 @@ async function commit(ctx,svc,sourceFor,agent,intent,base,signal) {
     if (source && (source.sessionIds.indexOf(id)!==intent.index || source.sessionIds[intent.index+1]!==intent.next)) throw stale();
     const current=await readState(svc,sourceFor,id);
     if (!same(current.workingDirectory,sourcePath)) throw stale();
+    if (intent.previous && !isDeepStrictEqual(await directory(sourcePath,true,'原执行目录'),intent.previous)) throw stale();
     if (intent.change) {
-      if (svc.wd.host(agent.session) || !isDeepStrictEqual(await directory(sourcePath,true,'原执行目录'),intent.previous)) throw stale();
+      if (svc.wd.host(agent.session)) throw stale();
       // 恢复 Agent 可以追加 DSH 自身的初始化事件。原历史必须保留。
       await verifyHistory(svc,base,sourcePath,true);
+      if (!isDeepStrictEqual(await directory(sourcePath,true,'原执行目录'),intent.previous)) throw stale();
       check(signal);
       attempt.directory=true;
       await setDirectory(svc,agent,targetPath,signal);

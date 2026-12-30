@@ -3,8 +3,8 @@
 import {scenario,wait,assert} from './scenario.mjs';
 import {join} from 'node:path';
 import fs from 'node:fs';
-const phase=process.argv.find(arg=>['active','commit','verify','four','verify4','diagnose','detach','held','heldsave','heldresume','heldverify','scope','family','familycold'].includes(arg))||'active';
-const family=['held','heldsave','heldresume','heldverify','scope','family','familycold'].includes(phase);
+const phase=process.argv.find(arg=>['active','commit','verify','four','verify4','diagnose','detach','singleidle','heldrelease','held','heldsave','heldresume','heldverify','scope','family','familycold'].includes(arg))||'active';
+const family=['singleidle','heldrelease','held','heldsave','heldresume','heldverify','scope','family','familycold'].includes(phase);
 const take=process.argv.find(v=>v.startsWith('--take='))?.slice(7);
 if(take)assert.match(take,/^[a-z0-9-]{1,16}$/);
 await scenario('delete-'+phase+(take?'-'+take:''),async({page,side,manager,modal,box,fixture,ops,id,button,row,item,open,close,call,shot,pass,record})=>{
@@ -123,12 +123,40 @@ await scenario('delete-'+phase+(take?'-'+take:''),async({page,side,manager,modal
     assert.deepEqual((await getState()).filter(row=>!row.found).map(row=>row.n).sort((a,b)=>a-b),[14,19,20,21]);
     pass('explicit fresh approval, exactly four rows removed, unrelated selection retained');return;
  }
- if(phase==='held'||phase==='heldsave'){
+ if(phase==='singleidle'){
+    await attach(14);
+    await page.getByText('可以单独删除。',{exact:false}).first().waitFor();
+    await wait(500);
+    assert.equal((await call('source',{id:id(14)})).live,true);
+    await row(14,side).locator('.lm-side-open').click({button:'right'});
+    await item('永久删除…').click();
+    await button('释放空闲占用并复查',modal).click();
+    await button('永久删除 1 条',modal).waitFor();
+    assert.equal(ops.filter(o=>o.op==='deleteExecute').length,0);
+    await shot('01-unlocked');
+    await accept([id(14)]);
+    await wait(1200);
+    assert.deepEqual((await getState()).filter(r=>!r.found).map(r=>r.n),[14]);
+    await shot('02-finished');
+    return;
+ }
+ if(phase==='heldrelease'||phase==='held'||phase==='heldsave'){
     await attach(19);await page.getByText('含子代理。',{exact:false}).first().waitFor();await wait(550);
     const source=await call('source',{id:id(19)});
     assert.equal(source.running,false);assert.equal(source.live,true);
     await open();await pick(19).check();await pick(14).check();await review();
     await modal.getByText('空闲 · 仍挂接').first().waitFor();await shot('01-held');
+    if(phase==='heldrelease'){
+      assert.equal(ops.filter(o=>o.op==='deleteExecute').length,0);
+      await button('释放空闲占用并复查',modal).click({timeout:5000});
+      await button('永久删除 4 条',modal).waitFor({timeout:12000});
+      assert.equal((await call('source',{id:id(19)})).live,false);
+      assert.equal(ops.filter(o=>o.op==='deleteExecute').length,0);
+      await shot('02-unlocked');
+      await accept(heldGroup);
+      assert.deepEqual((await getState()).filter(r=>!r.found).map(r=>r.n),[14,19,20,21]);
+      return;
+    }
     await button('切到其他会话',modal).click();
     const menu=modal.getByLabel('要切换到的会话');
     for(const n of [14,19,20,21])assert.equal(await menu.locator('option[value="'+id(n)+'"]').count(),0);

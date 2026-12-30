@@ -10,7 +10,7 @@ export const nm=path.join(runtime,'dsh','node_modules','@deepseek-ai');
 export const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json')));
 const dir=p=>{fs.mkdirSync(p,{recursive:true});return p};
 const json=(f,d)=>fs.writeFileSync(f,JSON.stringify(d,null,2)+'\n');
-export function setup(name,kind='web',source=root,{plugin=true,fixtures=true,worktrees=false,models=true,sampleSize=0,family=false,stageFixture=false,preserveProfile=false,ownedTemp=false,synthetic=0,approvalTest=false}={}){
+export function setup(name,kind='web',source=root,{plugin=true,fixtures=true,worktrees=false,models=true,sampleSize=0,family=false,redirected=false,stageFixture=false,preserveProfile=false,ownedTemp=false,synthetic=0,approvalTest=false}={}){
  if(!/^[a-z][a-z0-9-]{0,40}$/.test(name)||!['desktop','web'].includes(kind))throw Error('Invalid isolated profile');
  const index=path.join(root,'.astra','owned-'+name+'.json');
  let lab=ownedTemp?null:dir(path.join(root,'.astra','lab-'+name));
@@ -44,6 +44,7 @@ export function setup(name,kind='web',source=root,{plugin=true,fixtures=true,wor
    DSH_DESKTOP_PNPM_ENTRY:path.join(desktop,'resources','runtime','primary-runtime','dependencies','pnpm','bin','pnpm.mjs'),
    DSH_DESKTOP_DIAGNOSTIC_FILE:path.join(lab,'logs','desktop-error.log')});
  for(const sub of ['AppData/Local','AppData/Roaming','AppData/LocalLow','Desktop','Documents','Downloads'])dir(path.join(folders.profile,sub));
+ if(redirected&&fixtures)env.LUMINA_LAB_REDIRECTED='1';
  if(family&&fixtures)env.LUMINA_LAB_FAMILY='1';
  if(sampleSize)env.LUMINA_LAB_ROWS=String(sampleSize);
  if(models&&kind==='desktop')env.DEEPSEEK_API_KEY='lumina-isolated-dummy-not-a-credential';

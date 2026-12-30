@@ -9,7 +9,7 @@ import {createDshTrees} from './dsh-trees.js';
 import {createDshWindows} from './dsh-window.js';
 import {createDshMove} from './dsh-move.js';
 import {createDshFork} from './dsh-fork.js';
-import {createDshDelete} from './dsh-delete.js';
+import {createDshDelete,watchDesktopHandles} from './dsh-delete.js';
 import {createConfirmations} from './confirmation.js';
 import {updateService} from './updates.js';
 import {createReviewSelection} from './review-selection.js';
@@ -42,7 +42,10 @@ export function createOwnerHandler(ctx){
   const windows=createDshWindows(ctx,{sourceFor:data.sourceFor,snapshotFor:data.windowSnapshot,list:data.windowList,isMutating:()=>writing});
   const move=createDshMove(ctx,data);
   const forks=createDshFork(ctx,data);
-  const deletion=createDshDelete(ctx,data);
+  const handles=new WeakMap();
+  ctx.inject?.(['sessionController'],owner=>owner.effect(()=>
+    watchDesktopHandles(owner.get('sessionController'),handles),'Lumina Desktop idle handles'));
+  const deletion=createDshDelete(ctx,data,handles);
   const suite=createSuite({data,prefs,forks,deletion});
   async function ensure(id){
     if(!await prefs.enabled(id))throw failure(409,'module/disabled','此模块已停用，可在流眄设置中重新开启。');
@@ -127,10 +130,19 @@ export function createOwnerHandler(ctx){
     ['deletePlan',async({ids},signal)=>{
       const plan=await suite.planDelete(ids,signal);
       const windowIds=occupied(plan);
+      if(!windowIds.length && deletion.canRelease(plan)) {
+        const {token}=guard.issue('releaseIdle',plan,plan.targets.map(t=>t.id));
+        return {...plan,releaseToken:token,message:'会话已空闲。请先保存草稿，释放占用后会重新核对清单，仍需你确认才会删除。'};
+      }
       if(!plan.canDelete||plan.status!=='ready')return windowIds.length?{...plan,windowIds}:plan;
       if(windowIds.length)return {...plan,windowIds,status:'paused',canDelete:false,deleteCalls:0,
         confirmCount:0,retainedIds:plan.targets.map(t=>t.id),blockedReason:'window-in-use',message:windowMessage};
       return {...plan,...guard.issue('delete',plan,plan.targets.map(t=>t.id))};
+    }],
+    ['releaseIdle',async(args,signal)=>{
+      const plan=guard.claim('releaseIdle',args);
+      if(occupied(plan).length)throw failure(409,'windows/in-use',windowMessage);
+      return deletion.releaseIdle(plan,signal);
     }],
     ['deleteExecute',async(args,signal)=>{
       const plan=guard.claim('delete',args);
@@ -147,7 +159,7 @@ export function createOwnerHandler(ctx){
     }],
     ['cancelPlan',({token})=>guard.cancel(token)],
   ]);
-  const exclusive=new Set(['moveExecute','deleteExecute','fork','archive','restore','cleanup','classify','reviewSave','reviewClear']);
+  const exclusive=new Set(['moveExecute','deleteExecute','releaseIdle','fork','archive','restore','cleanup','classify','reviewSave','reviewClear']);
   const fetch=async request=>{
     try{
       const {op,args}=await readCommand(request);
