@@ -16,7 +16,8 @@ const html='<!doctype html><meta charset="utf-8"><body data-ds-light-theme><div 
  '<main class="composerHero"><textarea aria-label="草稿"></textarea></main><script src="/client.js"></script>';
 const images=files=>files.filter(s=>/^(?:stills|walls)\/(?!thumbs\/).*\.webp$|^(?:everyday|field)-observatory\.webp$/.test(s));
 const videos=files=>files.filter(s=>s.endsWith('.mp4'));
-function adapter({active=null,hint=null,ready=false,phase='loading',stored=true,overrides={},enabled=true,values={},denied=0,dormant=false}){
+function adapter({active=null,hint=null,ready=false,phase='loading',stored=true,overrides={},enabled=true,values={},denied=0,dormant=false,
+  owner=null,delay=0,headDelay=0,ownerError=0,ownerNext=null,subagent=false,hang=false}){
  if(stored){
    localStorage.setItem('lumina:standalone:v1',JSON.stringify({enabled,values:{sceneChoice:'wall-lm-still-glasshouse',wallpaperMode:'low',...values}}));
    localStorage.setItem('lumina:session-appearance:v2',JSON.stringify(overrides));
@@ -32,19 +33,42 @@ function adapter({active=null,hint=null,ready=false,phase='loading',stored=true,
  const listeners=new Set(),cleanups=[];
  const subscribe=fn=>{listeners.add(fn);return()=>listeners.delete(fn);};
  const current={getSnapshot:()=>active?{props:{sessionId:active}}:null,subscribe};
- const selection={getSnapshot:()=>hint?{sessionId:hint}:{}};
+ const selection={getSnapshot:()=>hint?{sessionId:hint,...(subagent?{subagentAddress:{}}:{})}:{}};
  const list={getSnapshot:()=>({phase:ready?'ready':phase,byId:active?{[active]:{id:active,retainedBy:{mainView:1}}}:{}}),subscribe};
  const services={uiSession:{current,sessionStatus:{getSnapshot:()=>new Map()}},uiWorkspace:{selection},sessions:{list}};
  window.fixture={
    bind:id=>{active=id;ready=true;for(const fn of [...listeners])fn();},
    dispose:()=>{for(const f of cleanups.reverse())f();return listeners.size;},
-   probes:0,
+   probes:0,settings:0,aborted:0,mounted:[],unexpected:[],slots:[],
  };
- window.fetch=denied||dormant?async(input,init)=>{
-   if(!input.endsWith('/skin.css')||init?.method!=='HEAD')throw Error('Unexpected activation attempt');
-   window.fixture.probes++;return new Response(null,{status:denied||200});
+ const wait=ms=>new Promise(done=>setTimeout(done,ms));
+ const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
+ new MutationObserver(records=>{
+   for(const r of records){
+     const img=document.querySelector('#lumina-scene-image');
+     if(img?.hasAttribute('src')&&img.checkVisibility()&&window.fixture.mounted.at(-1)!==img.src)window.fixture.mounted.push(img.src);
+   }
+ }).observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['src','hidden']});
+ window.fetch=denied||dormant||owner!==null?async(input,init)=>{
+   if(input.endsWith('/skin.css')&&init?.method==='HEAD'){
+     window.fixture.probes++;if(headDelay)await wait(headDelay);return new Response(null,{status:denied||200});
+   }
+   if(input==='/api/dsh/lumina-boot/claim')return json({play:false});
+   if(input==='/api/dsh/lumina-suite'&&init?.method==='POST'&&init.credentials==='same-origin'&&init.cache==='no-store'&&init.headers['X-Lumina-Suite']){
+     const {op,args}=JSON.parse(init.body);
+     if(op==='revisions')return json({ok:true,result:{revision:1,metaRevision:0}});
+     if(op==='settings'&&!Object.keys(args).length){
+       const index=++window.fixture.settings;
+       init.signal?.addEventListener('abort',()=>window.fixture.aborted++,{once:true});
+       if(hang&&index===1)return new Promise(()=>{});
+       if(delay&&index===1)await wait(delay);
+       if(ownerError&&(index===1||ownerNext===null))return json({ok:false,message:'isolated settings error'},ownerError);
+       return json({ok:true,result:{revision:1,metaRevision:0,active:{},motion:'auto',modules:{manager:true,appearance:index===1||ownerNext===null?owner!==false:ownerNext}}});
+     }
+   }
+   window.fixture.unexpected.push(input);throw Error('Unexpected activation attempt');
  }:undefined;
- window.__ModuleLoader__={load({factory}){if(!dormant)factory().apply({get:name=>services[name],effect:callback=>cleanups.push(callback())});}};
+ window.__ModuleLoader__={load({factory}){if(!dormant)factory(()=>({})).apply({get:name=>services[name],slots:{inject:id=>{window.fixture.slots.push(id);return()=>{};}},effect:callback=>cleanups.push(callback())});}};
 }
 async function run(label,opts,exercise){
  const files=[],page=await browser.newPage({viewport:{width:1260,height:790},locale:'zh-CN',reducedMotion:opts.reduce?'reduce':'no-preference'});
@@ -57,7 +81,7 @@ async function run(label,opts,exercise){
    const {origin:host,pathname}=new URL(route.request().url());
    if(host===origin){
      if(pathname==='/')return route.fulfill({contentType:'text/html',body:html});
-     if(pathname==='/client.js')return route.fulfill({path:join(root,'lib/client.js')});
+     if(pathname==='/client.js')return route.fulfill({path:process.env.LM_WALL_CLIENT||join(root,'lib/client.js')});
      if(/^\/skin-assets\/lumina-amber\/(?:[a-z-]+\/)*[a-z0-9-]+\.(?:webp|png|svg|css|mp4)$/.test(pathname)){
        const file=pathname.slice(base.length);files.push(file);
        if(file===opts.stall){stalled.push([route,file]);return;}
@@ -72,13 +96,14 @@ async function run(label,opts,exercise){
    const bind=id=>page.evaluate(id=>window.fixture.bind(id),id);
    const check=src=>page.waitForFunction(src=>{
      const art=document.getElementById('lumina-scene-image');
-     return art?.complete&&art.naturalWidth>0&&art.currentSrc.endsWith('/'+src)&&art.checkVisibility();
+     return art?.complete&&art.naturalWidth>0&&art.currentSrc.endsWith('/'+src)&&art.checkVisibility({checkVisibilityCSS:true,checkOpacity:true});
    },src);
    const show=()=>page.locator('.lumina-scene-control:visible').click();
    const panel=page.locator('#lumina-settings[open]');
    const set=(k,v)=>panel.locator('[data-key="'+k+'"]').selectOption(v);
    const shot=async()=>{if(out)await page.screenshot({path:join(out,label+'.png')});};
    await exercise({page,files,bind,check,show,panel,set,shot,release});
+   assert.deepEqual(await page.evaluate(()=>window.fixture.unexpected),[]);
    assert.equal(await page.evaluate(()=>window.fixture.dispose()),0);
    checks.push({label,images:images(files),videos:videos(files),thumbnails:files.filter(p=>p.includes('/thumbs/')).length});
    console.log('PASS',label);
@@ -86,6 +111,96 @@ async function run(label,opts,exercise){
 }
 try{
  const overrides={one:{sceneChoice:'wall-'+water,outfit:'field'}};
+ for(const [name,ownerNext]of [['stalled-settings',true],['stalled-settings-disabled',false]]){
+   await run(name,{owner:true,hang:true,ownerNext},async({page,files,check})=>{
+     await page.waitForTimeout(250);
+     assert.equal(await page.locator('#lumina-scene').count(),0);
+     await page.waitForFunction(()=>window.fixture.slots.includes('sidebar.session.action'));
+     if(ownerNext)await check(gardenPath);
+     else assert.equal(await page.locator('#lumina-scene').count(),0);
+     assert.ok(await page.evaluate(()=>window.fixture.slots.includes('settings.section')));
+     assert.equal(await page.evaluate(()=>window.fixture.settings),2);
+     assert.equal(await page.evaluate(()=>window.fixture.aborted),1);
+     assert.deepEqual(videos(files),[]);
+   });
+ }
+ await run('slow-other-session',{active:'one',overrides,stall:gardenPath},async({page,files,check,bind,release,shot})=>{
+   await check(waterPath);await bind('two');await page.waitForTimeout(170);await shot();
+   const old=await page.evaluate(()=>{
+     const img=document.getElementById('lumina-scene-image');
+     return img.checkVisibility({checkVisibilityCSS:true,checkOpacity:true});
+   });
+   assert.equal(old,false,'Previous session picture must not remain visible while the new one loads');
+   await release();await check(gardenPath);assert.deepEqual(videos(files),[]);
+ });
+ await run('legacy-other-session',{active:'one',overrides:{one:{sceneChoice:'wide'}},values:{sceneChoice:'observatory'},stall:'everyday-observatory.webp'},async({page,files,check,bind,release})=>{
+   await check('wide.webp');await bind('two');
+   assert.equal(await page.locator('.lumina-scene-transition:not([hidden])').count(),0);
+   await release();await check('everyday-observatory.webp');assert.deepEqual(videos(files),[]);
+ });
+ for(const [label,opts]of [['owner-disabled',{owner:false,delay:300}],['owner-error',{owner:true,ownerError:503}],
+   ['guard-denied',{owner:true,denied:403,headDelay:200}],['stale-owner',{owner:true,ownerNext:false,delay:450}]]){
+   await run(label,{...opts,values:{sceneChoice:'wall-aurora',wallpaperMode:'loop'}},async({page,files})=>{
+     if(label==='stale-owner')await page.evaluate(()=>{
+       const c=new BroadcastChannel('lumina-suite-v1');c.postMessage({type:'settings'});c.close();
+     });
+     await page.waitForTimeout(700);
+     assert.equal(await page.locator('#lumina-scene,[data-dsh-lumina-amber]').count(),0);
+     assert.deepEqual(await page.evaluate(()=>window.fixture.mounted),[]);
+     assert.deepEqual(videos(files),[]);
+   });
+ }
+ await run('aborted-before-settings',{owner:true,delay:400},async({page,files})=>{
+   await page.evaluate(()=>window.fixture.dispose());await page.waitForTimeout(550);
+   assert.ok(await page.evaluate(()=>window.fixture.aborted>0));
+   assert.deepEqual(await page.evaluate(()=>window.fixture.slots),[]);
+   assert.equal(await page.locator('link[rel=preload],#lumina-scene,#lumina-settings').count(),0);
+   assert.deepEqual(videos(files),[]);
+ });
+ await run('retry-settings',{owner:true,ownerError:503,ownerNext:true},async({page,check})=>{
+   await check(gardenPath);
+   assert.equal(await page.evaluate(()=>window.fixture.settings),2);
+   assert.ok(await page.evaluate(()=>['settings.section','sidebar.session.action'].every(id=>window.fixture.slots.includes(id))));
+ });
+ await run('same-background',{owner:true,hint:'one',overrides:{one:{sceneChoice:'wall-'+garden,outfit:'field'}}},async({page,files,bind,check})=>{
+   await check(gardenPath);
+   assert.equal(await page.evaluate(()=>window.fixture.settings),1);
+   assert.equal(await page.locator('body').getAttribute('data-lumina-outfit'),'everyday');
+   await bind('one');await check(gardenPath);
+   assert.equal(await page.locator('body').getAttribute('data-lumina-outfit'),'field');
+   assert.deepEqual(images(files),[gardenPath]);assert.deepEqual(videos(files),[]);
+ });
+ await run('different-choices-same-file',{dormant:true,values:{sceneChoice:'auto'},overrides:{one:{sceneChoice:'observatory'}}},async({page,files})=>{
+   await page.waitForTimeout(150);
+   assert.deepEqual(images(files),['everyday-observatory.webp']);
+   assert.equal(await page.locator('#lumina-scene').count(),0);
+ });
+ for(const [label,opts]of [['hint-missing',{}],['hint-subagent',{subagent:true,hint:'one'}]]){
+   await run(label,{...opts,owner:true,overrides},async({page,files,bind,check})=>{
+     await page.waitForTimeout(220);
+     assert.equal(await page.locator('#lumina-scene-image').getAttribute('src'),null);
+     assert.deepEqual(images(files),[]);
+     await bind('one');await check(waterPath);assert.deepEqual(images(files),[waterPath]);
+   });
+ }
+ await run('restoring-different-session',{owner:true,hint:'one',overrides},async({page,files,bind,check})=>{
+   await page.waitForTimeout(240);
+   assert.equal(await page.locator('#lumina-scene-image').getAttribute('src'),null);
+   await bind('two');await check(gardenPath);
+   assert.ok((await page.evaluate(()=>window.fixture.mounted)).every(src=>src.endsWith('/'+gardenPath)));
+   assert.deepEqual(videos(files),[]);
+ });
+ await run('re-enabled-by-owner',{owner:true,enabled:false,hint:'one',overrides},async({page,files,bind,check})=>{
+   await page.waitForTimeout(180);
+   assert.equal(await page.locator('#lumina-scene-image').getAttribute('src'),null);
+   await bind('one');await check(waterPath);
+   assert.deepEqual(images(files),[waterPath]);assert.deepEqual(videos(files),[]);
+ });
+ await run('chat-hidden-restore',{owner:true,hint:'one',overrides,values:{sceneDuringChat:false}},async({page,files,bind,check})=>{
+   await page.waitForTimeout(170);await bind('one');await page.waitForTimeout(120);
+   assert.deepEqual(images(files),[]);assert.deepEqual(videos(files),[]);
+   await bind(null);await check(gardenPath);
+ });
  await run('decorations-disabled',{values:{outfit:'field',mascot:false,artwork:false}},async({page,files,check})=>{
    await check(gardenPath);await page.waitForTimeout(130);
    assert.equal(await page.locator('#lumina-portrait[src],#lumina-chibi[src]').count(),0);
@@ -136,7 +251,7 @@ try{
    assert.deepEqual(videos(files),[]);
  });
  await run('slow-host-restore',{hint:'one',overrides},async({page,files,check,bind})=>{
-   await page.waitForTimeout(4150);assert.deepEqual(images(files),[waterPath]);
+   await page.waitForTimeout(13250);assert.deepEqual(images(files),[waterPath]);
    assert.equal(await page.locator('#lumina-scene-image').getAttribute('src'),null);
    await bind('one');await check(waterPath);assert.deepEqual(images(files),[waterPath]);
  });
