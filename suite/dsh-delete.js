@@ -1,9 +1,9 @@
-// DSH 0.4.0-rc.1 JSONL 专用。禁止调用会自动 stop 的 workspaceRegistry.deleteSession。
+// DSH 0.4.0-rc.1 / rc.2 JSONL 专用。禁止调用会自动 stop 的 workspaceRegistry.deleteSession。
 // 写入只使用 persistence.reserveDeletion 返回的独占句柄。复用同版 Host 的登记清理与事件通知。
 import { createSuite } from './host.js';
 import { assessDeleteTargets, deleteScopeKey } from './archive-safety.js';
 
-const VERSION = '0.4.0-rc.1';
+import { DSH_HOSTS } from './model.js';
 const reason = (code, message, id) => Object.assign(new Error(message), {safeCode: code, blockingId:id});
 const messageOf = error => error?.safeCode ? error.message : '宿主操作失败（' + (error?.code || error?.name || 'unknown') + '）';
 const check = signal => {
@@ -15,9 +15,11 @@ const validId = id => typeof id === 'string' && /^[A-Za-z0-9_.-]{1,160}$/.test(i
 
 function detect(ctx) {
   const packages = ctx.get('pluginPackages');
+  let host;
   for (const name of ['dsh','dsh-workspace','dsh-session-persistence-jsonl']) {
     const pkg = packages?.packageOf('@deepseek-ai/' + name, ctx.baseUrl || import.meta.url);
-    if (pkg?.version !== VERSION) throw reason('version-unsupported', '无法核实 ' + name + ' 为 ' + VERSION + '，已禁用永久删除');
+    host ??= pkg?.version;
+    if (!DSH_HOSTS.includes(host) || pkg?.version !== host) throw reason('version-unsupported', '无法核实 ' + name + ' 与受支持的宿主版本一致，已禁用永久删除');
   }
   const p = ctx.get('sessionPersistence'), w = ctx.get('workspaceRegistry');
   const sessions = ctx.get('sessions'), agents = ctx.get('agents');

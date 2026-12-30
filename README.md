@@ -1,14 +1,14 @@
 # 流眄 · DSH Desktop 综合增强套件
 
-**0.0.1-beta.2 测试版**，面向 Windows 版 DeepSeek Harness Desktop 0.4.0-rc.1。作者为 Lumi-Ember / Codex。独立包名为 `@lumi-ember/dsh-lumina`。本包使用本机 DSH 已授权的 Host，收件人无需开发仓库、Node、Python、NAS 或额外皮肤管理器。
+**0.0.1-beta.3 测试版**，面向 Windows 版 DeepSeek Harness Desktop 0.4.0-rc.1 和 0.4.0-rc.2。作者为 Lumi-Ember / Codex。独立包名为 `@lumi-ember/dsh-lumina`。本包使用本机 DSH 已授权的 Host，收件人无需开发仓库、Node、Python、NAS 或额外皮肤管理器。
 
 ## 从 GitHub 安装与接收更新
 
-从[官方预发布页](https://github.com/AAAAgent-home/lumi-ember-dsh-lumina/releases/tag/v0.0.1-beta.2)下载 Windows ZIP 和同名校验文件。请用完整的发行 ZIP。GitHub 自动附带的源码压缩包供开发使用。
+从[官方预发布页](https://github.com/AAAAgent-home/lumi-ember-dsh-lumina/releases/tag/v0.0.1-beta.3)下载 Windows ZIP 和同名校验文件。请用完整的发行 ZIP。GitHub 自动附带的源码压缩包供开发使用。
 
 **开发目录用户请先看这里。** 如果 Desktop 中流眄的来源是 `link:`、本地源码目录或目录链接，请勿直接覆盖安装、卸载或在插件页切换来源。实测换源时可能清空链接所指的目录。先单独备份源码与 Desktop 配置，保留开发环境，在独立配置中安装并验证发行版。本版三个助手都会拦截开发链接。较早的助手没有这项保护。
 
-1. 首次打开 DSH 完成初始化。保存主副窗口的草稿，等待任务结束，完全退出 DSH。升级前保留原安装包和个人配置备份。使用过 Alpha 的用户可以直接切到 0.0.1-beta.2，无需安装中间版本。
+1. 首次打开 DSH 完成初始化。保存主副窗口的草稿，等待任务结束，完全退出 DSH。升级前保留原安装包和个人配置备份。使用过 Alpha 的用户可以直接切到 0.0.1-beta.3，无需安装中间版本。
 2. **联网安装请运行 `Install-Online.cmd`**。它从 GitHub 获取本次发布的固定提交号，交给 Desktop 附带的 CLI 安装。电脑应能访问 GitHub 及其下载服务，部分环境还需要 Git。此方式不依赖开发目录。自定义安装位置可把官方 `resources\runtime\cli\bin\dsh.cmd` 拖到助手上。旧的独立皮肤应先在插件页停用。
 3. 重开 DSH，进入 **设置 → 流眄 → 版本与更新**。确认来源显示「GitHub 固定提交」，点击「检查更新」。可用版本按正式版、Beta 和 RC 的版本号排序，跳过草稿和 Alpha。正式版用户始终只接收正式版。
 
@@ -20,11 +20,11 @@
 
 更新只查询固定仓库的公开发布、标签和包清单，不发送会话、草稿和项目路径。安装期间请保持 DSH 开启，插件可能重新加载。成功后保存草稿并按提示重启。网络失效、目标变化或安装失败时，请在插件页核对版本，再决定是否重试。若 DSH 提示恢复失败，完全退出后从保留的包恢复。
 
-0.0.1-beta.2 可读取 Alpha、Alpha.1、Beta 和 Beta.1 既有的预设、开关、分区与标签。在下一次主动保存时才写入新版本标记。旧版本可能无法读取新版保存的设置，回退时请使用升级前的配套备份。未识别的配置会阻止写入，请勿重置。
+0.0.1-beta.3 可读取 Alpha、Alpha.1、Beta、Beta.1 和 Beta.2 既有的预设、开关、分区与标签。在下一次主动保存时才写入新版本标记。旧版本可能无法读取新版保存的设置，回退时请使用升级前的配套备份。未识别的配置会阻止写入，请勿重置。
 
-## 从 Beta.1 升级
+## 升级到支持 RC2 的版本
 
-已通过 GitHub 固定提交安装的用户可直接使用内置更新器。启动约一分钟后打开「设置 → 流眄 → 版本与更新」，核对目标 0.0.1-beta.2，点击「安装更新」并确认。若设置页一直开着，请重新进入查看后台检查结果。完成后保存草稿并重启 DSH，再核对版本。
+Beta.1 和 Beta.2 的内置更新器只识别单独声明 RC1 的安装包。升级到 RC2 后，旧插件也可能已被宿主停用。请先保存工作并正常退出 DSH，使用本版 `Install-Online.cmd` 从 GitHub 更新一次。不要添加兼容豁免。重新启动后进入「设置 → 流眄 → 版本与更新」核对版本和来源。之后内置更新器会按当前宿主匹配版本。
 
 ## 这版先试什么
 
@@ -50,10 +50,10 @@
 ```powershell
 $cli = Join-Path $env:LOCALAPPDATA 'Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd'
 & $cli --version
-& $cli plugin --profile desktop add (Resolve-Path '.\lumi-ember-dsh-lumina-0.0.1-beta.2.tgz').Path --offline --ignore-scripts
+& $cli plugin --profile desktop add (Resolve-Path '.\lumi-ember-dsh-lumina-0.0.1-beta.3.tgz').Path --offline --ignore-scripts
 ```
 
-仅在版本返回 `0.4.0-rc.1` 时执行添加。遇到依赖缺失、组织策略或用户目录权限错误时停止安装，保存终端输出。不要改执行策略、放宽目录权限、替换 DSH 文件或重复提交操作。启动后若插件无法加载，请退出 DSH 后按下方卸载。
+仅在版本返回 `0.4.0-rc.1` 或 `0.4.0-rc.2` 时执行添加。遇到依赖缺失、组织策略或用户目录权限错误时停止安装，保存终端输出。不要改执行策略、放宽目录权限、替换 DSH 文件或重复提交操作。启动后若插件无法加载，请退出 DSH 后按下方卸载。
 
 ## 自由开启和管理窗口
 

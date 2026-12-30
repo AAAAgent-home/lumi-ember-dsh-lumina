@@ -47,6 +47,11 @@ test('discovery verifies the release, ref, bundle identity and host before offer
    return {type:'file',encoding:'base64',path:'package.json',content:Buffer.from(JSON.stringify(meta)).toString('base64')};
  };
  assert.deepEqual(await discover(SUITE_VERSION,get),target);
+ const rc2='0.4.0-rc.2', both='0.4.0-rc.1 || 0.4.0-rc.2';
+ await assert.rejects(discover(SUITE_VERSION,get,undefined,rc2),/安装要求/);
+ meta.engines.dsh=meta.peerDependencies['@deepseek-ai/dsh']=both;
+ for(const host of both.split(' || '))assert.deepEqual(await discover(SUITE_VERSION,get,undefined,host),target);
+ await assert.rejects(discover(SUITE_VERSION,get,undefined,'0.4.0-rc.3'),/安装要求/);
  meta.scripts={prepare:'unexpected'};await assert.rejects(discover(SUITE_VERSION,get),/安装要求/);
  delete meta.scripts;meta.engines.dsh='1.1';await assert.rejects(discover(SUITE_VERSION,get),/安装要求/);
  meta.name='other';await assert.rejects(discover(SUITE_VERSION,get),/不一致/);

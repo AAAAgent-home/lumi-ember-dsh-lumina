@@ -1,14 +1,14 @@
-# 流眄 DSH Desktop 0.0.1-beta.2
+# 流眄 DSH Desktop 0.0.1-beta.3
 
-当前版本使用 [GitHub 预发布](https://github.com/AAAAgent-home/lumi-ember-dsh-lumina/releases/tag/v0.0.1-beta.2) 的 `Lumina-DSH-0.0.1-beta.2-Windows.zip`，按同名 `.sha256` 文件核对。Windows x64 适配 DSH Desktop 0.4.0-rc.1。
+当前版本使用 [GitHub 预发布](https://github.com/AAAAgent-home/lumi-ember-dsh-lumina/releases/tag/v0.0.1-beta.3) 的 `Lumina-DSH-0.0.1-beta.3-Windows.zip`，按同名 `.sha256` 文件核对。Windows x64 适配 DSH Desktop 0.4.0-rc.1 和 0.4.0-rc.2。
 
-**旧用户请直接使用 0.0.1-beta.2。** 已从 GitHub 安装的 Beta.1 可在设置里升级。本版改善连续开窗、关联删除复查和壁纸启动。联网更新请用 `Install-Online.cmd` 安装，检查来源为「GitHub 固定提交」。保留 `Install.cmd` 供离线安装。具体设置、检查频率、回退及配置注意事项见[安装指南](README.md)。
+**旧用户请直接使用 0.0.1-beta.3。** Beta.1 和 Beta.2 请用新版联网助手升级一次。本版改善连续开窗、关联删除复查和壁纸启动。联网更新请用 `Install-Online.cmd` 安装，检查来源为「GitHub 固定提交」。保留 `Install.cmd` 供离线安装。具体设置、检查频率、回退及配置注意事项见[安装指南](README.md)。
 
 开发者生成发布包用 `python tools/release.py`，使用 `python tools/reproduce.py <新标签>` 从提交独立重建。更新前应分别验证空白配置与保存过设置的旧版配置。
 
 ## 上一版 0.0.1-beta 的记录
 
-适用于 Windows x64 和 DSH Desktop 0.4.0-rc.1。本次 Beta 主要修复连续开窗和关联会话删除，同时更新外观入口和重启时的壁纸加载顺序。
+适用于 Windows x64 和 DSH Desktop 0.4.0-rc.1 和 0.4.0-rc.2。本次 Beta 主要修复连续开窗和关联会话删除，同时更新外观入口和重启时的壁纸加载顺序。
 
 ## 取得安装包
 

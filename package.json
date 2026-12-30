@@ -1,6 +1,6 @@
 {
   "name": "@lumi-ember/dsh-lumina",
-  "version": "0.0.1-beta.2",
+  "version": "0.0.1-beta.3",
   "description": "流眄 · DSH 会话管理、项目与分区、搜索、分叉和琥珀回路外观",
   "type": "module",
   "main": "./lib/index.js",
@@ -28,7 +28,7 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.3.0",
-    "@deepseek-ai/dsh": "0.4.0-rc.1"
+    "@deepseek-ai/dsh": "0.4.0-rc.1 || 0.4.0-rc.2"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {
@@ -103,7 +103,7 @@
   ],
   "author": "Lumi-Ember / Codex",
   "engines": {
-    "dsh": "0.4.0-rc.1"
+    "dsh": "0.4.0-rc.1 || 0.4.0-rc.2"
   },
   "icon": "./assets/lumina-icon.png",
   "scripts": {

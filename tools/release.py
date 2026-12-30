@@ -28,7 +28,7 @@ def helper(mode, sha):
         require(sep and 'LM_PREVIOUS' in preflight,'missing install preflight')
         operation=preflight+operation
     text=read('helper.cmd.in').replace('@OPERATION@',operation)
-    fields={'NAME':NAME,'VERSION':VERSION,'HOST':HOST,'ARCHIVE':ARCHIVE,
+    fields={'NAME':NAME,'VERSION':VERSION,'HOST':HOST,'HOST_LIST':"','".join(HOST.split(' || ')),'ARCHIVE':ARCHIVE,
         'DIGEST':sha.upper(),'SHORT':sha[:16],'ACTION':'Install' if install else 'Uninstall',
         'SUCCESS':'Installed. Restart DSH and open Settings / Lumina.' if install else 'Uninstalled. Package cache, preferences and sessions were kept.'}
     for key,value in fields.items():
@@ -39,7 +39,7 @@ def helper(mode, sha):
     require(max(map(len,text.splitlines()))<4096,'Windows helper line too long')
     return crlf(text)
 def inspect(package):
-    require(HOST==PKG['peerDependencies']['@deepseek-ai/dsh']=='0.4.0-rc.1','host range drift')
+    require(HOST==PKG['peerDependencies']['@deepseek-ai/dsh']=='0.4.0-rc.1 || 0.4.0-rc.2','host range drift')
     expected={'package.json'}
     for pattern in PKG['files']:
         require(not pattern.startswith(('/', '\\')) and '..' not in pattern,'bad whitelist path')
