@@ -20,8 +20,14 @@ def crlf(text):
 def read(name):
     return (SHARE/name).read_text(encoding='utf-8').strip()
 def helper(mode, sha):
-    install=mode=='install'
-    text=read('helper.cmd.in').replace('@OPERATION@',read(mode+'.cmd.in'))
+    install=mode in ('install','online')
+    operation=read(mode+'.cmd.in')
+    if mode=='online':
+        # Share the profile/legacy preflight, without touching the offline cache.
+        preflight,sep,_=read('install.cmd.in').partition('set "LM_INPUT=')
+        require(sep and 'LM_PREVIOUS' in preflight,'missing install preflight')
+        operation=preflight+operation
+    text=read('helper.cmd.in').replace('@OPERATION@',operation)
     fields={'NAME':NAME,'VERSION':VERSION,'HOST':HOST,'ARCHIVE':ARCHIVE,
         'DIGEST':sha.upper(),'SHORT':sha[:16],'ACTION':'Install' if install else 'Uninstall',
         'SUCCESS':'Installed. Restart DSH and open Settings / Lumina.' if install else 'Uninstalled. Package cache, preferences and sessions were kept.'}
@@ -99,7 +105,7 @@ def build():
     files=inspect(payload)
     tgz=payload.read_bytes()
     sha=digest(tgz)
-    components={ARCHIVE:tgz,'Install.cmd':helper('install',sha),'Uninstall.cmd':helper('remove',sha),
+    components={ARCHIVE:tgz,'Install.cmd':helper('install',sha),'Install-Online.cmd':helper('online',sha),'Uninstall.cmd':helper('remove',sha),
         '试用清单.html':(ROOT/'MANUAL_TEST.html').read_bytes(),
         '安装与回退.md':crlf((ROOT/'README.md').read_text(encoding='utf-8'))}
     components['SHA256SUMS.txt']=crlf('\n'.join(digest(blob)+'  '+file for file,blob in components.items()))

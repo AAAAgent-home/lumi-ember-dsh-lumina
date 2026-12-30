@@ -1,6 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 set "LM_CODE=1"
+set "PSModulePath=%SystemRoot%\System32\WindowsPowerShell\v1.0\Modules;%PSModulePath%"
 set "npm_config_offline=true"
 set "npm_config_fetch_retries=0"
 set "LM_CLI=%~1"
@@ -15,6 +16,8 @@ if not exist "%LM_PS%" goto finish
 echo Lumina @VERSION@  ^|  @ACTION@
 echo Before continuing, save all drafts, wait for tasks and quit DSH Desktop.
 "%LM_PS%" -NoLogo -NonInteractive -NoProfile -Command "$ErrorActionPreference='Stop'; $cli=Get-Item -LiteralPath $env:LM_CLI; if($cli.PSIsContainer -or $cli.Name -ine 'dsh.cmd' -or !$cli.FullName.Equals($env:LM_CLI,[StringComparison]::OrdinalIgnoreCase)){Write-Output 'Select the official dsh.cmd by its absolute path.';exit 2}; $v=(& $env:LM_CLI --version | Out-String).Trim(); if ($LASTEXITCODE -ne 0 -or $v -ne '@HOST@'){Write-Output ('Expected Desktop @HOST@. Detected '+$v);exit 2}"
+if errorlevel 1 goto finish
+"%LM_PS%" -NoLogo -NonInteractive -NoProfile -Command "$ErrorActionPreference='Stop'; $dir=$env:DSH_HOME; if([string]::IsNullOrWhiteSpace($dir)){$dir=[IO.Path]::Combine($env:USERPROFILE,'.dsh')}; $root=[IO.Path]::Combine([IO.Path]::GetFullPath($dir.Trim()),'profiles','desktop'); $profile=[IO.Path]::Combine($root,'package.json'); if(-not [IO.File]::Exists($profile)){throw 'Initialize Desktop first. No changes.'}; $doc=[IO.File]::ReadAllText($profile) | ConvertFrom-Json; $spec=[string]$doc.dependencies.'@NAME@'; if($spec -match '^\s*(link:|portal:|workspace:|file:(?!.*\.tgz$))'){throw 'Linked development source detected. Stop and back up the original project. No changes.'}; foreach($part in 'node_modules','@lumi-ember','dsh-lumina'){$root=Join-Path $root $part; if(-not [IO.Directory]::Exists($root)){break}; if(([IO.File]::GetAttributes($root) -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'Linked package directory detected. Use a separate managed Desktop installation. No changes.'}}"
 if errorlevel 1 goto finish
 @OPERATION@
 if errorlevel 1 goto finish

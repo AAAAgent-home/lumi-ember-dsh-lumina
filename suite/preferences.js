@@ -8,13 +8,19 @@ const motionModes=['auto','reduced','off'];
 const problem=(message,code='settings/invalid',status=400)=>Object.assign(new Error(message),{code,status});
 const record=value=>value!=null&&typeof value==='object'&&!Array.isArray(value);
 const count=value=>Number.isSafeInteger(value)&&value>=0;
-const switches=value=>record(value)&&MODULE_IDS.every(id=>typeof value[id]==='boolean');
+// The release stamp is not the storage format. Only these reviewed writers
+// used the same v1 shape. Never infer compatibility from a version prefix.
+const v1Writers=['0.0.1-alpha','0.0.1-alpha.1','0.0.1-beta','0.0.1-beta.1'];
+const ownStamp=v1Writers.indexOf(SUITE_VERSION);
+const readableWriters=new Set([SUITE_VERSION,...v1Writers.slice(0,ownStamp<0?v1Writers.length:ownStamp)]);
+const switches=value=>record(value)&&Object.keys(value).length===MODULE_IDS.length&&
+  MODULE_IDS.every(id=>Object.hasOwn(value,id)&&typeof value[id]==='boolean');
 const validText=value=>typeof value==='string'&&value.trim()!==''&&!/[\0-\x1f\x7f]/.test(value);
 const validName=name=>validText(name)&&[...name].length<=60;
 function validate(value) {
   const {registry:r,meta:m}=value||{};
   if(value?.format!==1||!count(value?.revision)||!count(value?.metaRevision)||!motionModes.includes(value?.motion)||
-     r?.suiteVersion!==SUITE_VERSION||!switches(r?.switches)||!switches(r?.baseline)||
+     !readableWriters.has(r?.suiteVersion)||!switches(r?.switches)||!switches(r?.baseline)||
      !Array.isArray(r?.presets)||r.presets.some(p=>!validName(p?.name)||!/^custom-[1-9]\d*$/.test(p?.id)||!switches(p?.switches))||
      new Set(r.presets.map(p=>p.id)).size!==r.presets.length||
      !record(m?.sessions)||!Array.isArray(m?.sections)||!Array.isArray(m?.collapsed)||!m.collapsed.every(validText)||
@@ -23,7 +29,9 @@ function validate(value) {
      Object.values(m.sessions).some(row=>!record(row)||row.sectionId!=null&&!validText(row.sectionId)||!Array.isArray(row.tags)||!row.tags.every(validText))){
     throw problem('流眄的设置或分类格式无效，已保留原记录并停止写入。','settings/format',409);
   }
-  return value;
+  // Opening a domain never writes. A new stamp reaches disk only alongside
+  // the next successful user edit, including classification-only changes.
+  return r.suiteVersion===SUITE_VERSION?value:{...value,registry:{...r,suiteVersion:SUITE_VERSION}};
 }
 export function initialState(){
   const r=createRegistry();applyPreset(r,'full');
@@ -90,7 +98,8 @@ export function createPreferences(ctx) {
   async function enqueue(transform,project){
     const result=tail.then(async()=>{
       const handle=await open();
-      const current=handle.global.get();
+      // Check before a transform can replace a foreign registry with defaults.
+      const current=validate(handle.global.get());
       const next=validate(await transform(current));
       if(closed)throw problem('设置服务已卸载。','settings/closed',503);
       await handle.global.set(next);

@@ -794,6 +794,6 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
     for (const view of views.values()) stop(view);
     notices.dispose();
   }
-  return { open, sync, manage, watch, dispose, isSubmitting, invalidate, includes };
+  return { open, sync, manage, watch, dispose, isSubmitting, invalidate, includes, hasOpen:()=>views.size+starting>0 };
 }
 

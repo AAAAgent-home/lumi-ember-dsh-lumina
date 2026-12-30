@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createPreferences,initialState} from '../suite/preferences.js';
+import {createPreferences,initialState,editSettings} from '../suite/preferences.js';
+import {SUITE_VERSION} from '../suite/model.js';
 import {createConfirmations} from '../suite/confirmation.js';
 const lab=()=>{
   let saved,fail=false,writes=0,closed=0;
@@ -14,7 +15,7 @@ const lab=()=>{
       }},close:async()=>{closed++;}};
     }};
   }});
-  return {create,fail:v=>fail=v,set:v=>saved=v,writes:()=>writes,closed:()=>closed};
+  return {create,fail:v=>fail=v,set:v=>saved=v,stored:()=>structuredClone(saved),writes:()=>writes,closed:()=>closed};
 };
 test('reads do not materialize the store and legacy skin selection survives first save',async()=>{
   const db=lab(),s=db.create();
@@ -71,4 +72,74 @@ test('host confirmations require exact ID order, type, lifespan, explicit yes an
   const evicted=next();next();const good=next();assert.throws(()=>guard.claim('del',evicted));
   assert.equal(guard.claim('del',good),plan);assert.throws(()=>guard.claim('del',good));
   const last=next();guard.dispose();assert.throws(()=>guard.claim('del',last));
+});
+
+function savedProfile(version) {
+  let state=editSettings(initialState(),{op:'set',revision:0,id:'worktree',value:false});
+  state=editSettings(state,{op:'motion',revision:1,value:'reduced'});
+  state=editSettings(state,{op:'save',name:'我的研究',revision:2});
+  state=editSettings(state,{op:'apply',id:'custom-1',revision:3});
+  state.registry.suiteVersion=version;
+  state.metaRevision=7;
+  state.meta={sections:[{id:'s1',name:'田野手记',collapsed:true}],collapsed:['project-1'],
+    sessions:{'session-1':{sectionId:'s1',tags:['核对','已看']}}};
+  return state;
+}
+for(const version of ['0.0.1-alpha','0.0.1-alpha.1','0.0.1-beta']){
+  for(const first of ['settings','classification']){
+    test('format 1 '+version+' preserves presets, tags and sections on '+first+' first',async()=>{
+      const db=lab(),old=savedProfile(version),original=structuredClone(old);
+      db.set(old);
+      const s=db.create(),before=await s.settings();
+      assert.equal(before.active.name,'我的研究');
+      assert.equal(before.active.modified,false);
+      assert.equal(before.modules.worktree,false);
+      assert.equal(before.modules.multiWindow,true);
+      assert.equal(before.motion,'reduced');
+      assert.deepEqual(await s.getMeta(),old.meta);
+      assert.deepEqual(await s.revisions(),{revision:4,metaRevision:7});
+      assert.deepEqual(db.stored(),original);assert.equal(db.writes(),0);
+      await assert.rejects(s.changeSettings({op:'motion',value:'off',revision:0}),{code:'settings/conflict'});
+      assert.deepEqual(db.stored(),original);assert.equal(db.writes(),0);
+      const change=()=>s.changeSettings({op:'set',revision:4,id:'sidebar',value:false});
+      const classify=()=>s.updateMeta(m=>({...m,collapsed:['project-1','project-2']}));
+      const actions=first==='settings'?[change,classify]:[classify,change];
+      db.fail(true);await assert.rejects(actions[0](),/full/);db.fail(false);
+      assert.deepEqual(db.stored(),original);assert.equal(db.writes(),0);
+      await actions[0]();assert.equal(db.stored().registry.suiteVersion,SUITE_VERSION);
+      await actions[1]();await s.close();
+      const reopened=db.create(),after=await reopened.settings();
+      assert.equal(after.modules.sidebar,false);assert.equal(after.modules.worktree,false);
+      assert.equal(after.active.name,'我的研究');assert.equal(after.active.modified,true);
+      assert.deepEqual(after.presets,before.presets);assert.equal(after.motion,'reduced');
+      assert.deepEqual(await reopened.getMeta(),{...original.meta,collapsed:['project-1','project-2']});
+      assert.deepEqual(await reopened.revisions(),{revision:5,metaRevision:8});
+      assert.equal(db.writes(),2);assert.deepEqual(old,original);
+      await reopened.close();
+    });
+  }
+}
+test('unrecognized writers and damaged format-1 records block every mutation without repair or reset',async()=>{
+  for(const change of [
+    s=>s.registry.suiteVersion='0.0.1-beta.99999',s=>s.registry.suiteVersion='9.0.0',
+    s=>s.registry.suiteVersion='other',s=>delete s.registry.suiteVersion,
+    s=>s.registry.suiteVersion=null,s=>s.format=2,s=>s.meta.sessions['session-1'].tags=[null],
+    s=>s.registry.presets[0].switches.manager=1,s=>delete s.registry.baseline.multiWindow,
+    s=>s.registry.switches.newModule=true,
+  ]){
+    const db=lab(),input=savedProfile('0.0.1-alpha');change(input);db.set(input);
+    const original=structuredClone(input),s=db.create();
+    await assert.rejects(s.settings(),{code:'settings/read'});
+    await assert.rejects(s.changeSettings({op:'apply',id:'full',revision:4}));
+    await assert.rejects(s.updateMeta(()=>{throw Error('invalid input reached transform');}),{code:'settings/read'});
+    assert.equal(db.writes(),0);assert.deepEqual(db.stored(),original);
+    await s.close();
+  }
+});
+test('an incompatible replacement after open cannot be rewritten by a settings or meta change',async()=>{
+  const db=lab(),s=db.create();await s.settings();
+  const original=savedProfile('9.0.0');db.set(structuredClone(original));
+  await assert.rejects(s.changeSettings({op:'apply',id:'full',revision:4}),{code:'settings/format'});
+  await assert.rejects(s.updateMeta(m=>m),{code:'settings/format'});
+  assert.deepEqual(db.stored(),original);assert.equal(db.writes(),0);
 });
