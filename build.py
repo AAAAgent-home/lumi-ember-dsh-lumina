@@ -24,7 +24,7 @@ browser = ['suite-pet.js','suite-manager.js','suite-sidebar.js','suite-menu.js',
 parts=[read(name) for name in browser]
 if any('node:' in part or 'import(' in part for part in parts):
     raise SystemExit('Native dependency in browser sources')
-suite = L.join(['const luminaSuiteVersion='+repr(version)+';',css('window-hub.js'),*parts])
+suite = L.join([css('window-hub.js'),*parts])
 def local_module(name):
     source=read(name)
     if source.count('})(window);')!=1:
@@ -47,7 +47,7 @@ if set(re.findall(r'"(lm-still-[a-z]+)"',native)) != {w['id'] for w in stills}:
 media=read('media-source.js')
 if media.count('/* lumina:stills */')!=1:raise SystemExit('Missing still catalogue anchor')
 media=media.replace('/* lumina:stills */',json.dumps(stills,ensure_ascii=False,indent=4))
-client = L.join(["(function(){","const luminaScope=Object.create(null);",local_module('state.js'), local_module('signals.js'), media.replace('export const luminaMedia','const luminaMedia'), read('wallpaper.js'), read('hologram.js'), local_module('runtime.js'), head + anchor + L + suite + L + boot + L + read('appearance-media.js') + L + read('standalone.js'), tail.rstrip(L),'})();']) + L
+client = L.join(["(function(){",'const luminaSuiteVersion='+repr(version)+';',"const luminaScope=Object.create(null);",local_module('state.js'), local_module('signals.js'), media.replace('export const luminaMedia','const luminaMedia'), read('wallpaper.js'), read('hologram.js'), local_module('runtime.js'), head + anchor + L + suite + L + boot + L + read('appearance-media.js') + L + read('standalone.js'), tail.rstrip(L),'})();']) + L
 outputs={P/'lib/media.js':media+L,P/'lib/client.js':client,P/'assets/skin.css':L.join([css('base-skin.css'),css('dynamic.css'),css('refinements.css'),css('redesign.css'),css('wallpaper.css')])+L}
 outputs[P/'assets/suite.css']=L.join(css(name) for name in ['suite-base.css','window-hub.css','appearance.css','intro.css','hologram.css','suite-pet.css','suite-manager.css','suite-sidebar.css','suite-dialog.css','suite-organize.css','suite-fork.css','suite-settings.css','suite-trees.css','suite-springs.css','suite-motion.css'])+L
 # The same four original, static SVG groups power the private workspace. No

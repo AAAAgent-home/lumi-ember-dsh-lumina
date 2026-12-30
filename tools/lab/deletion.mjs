@@ -3,8 +3,8 @@
 import {scenario,wait,assert} from './scenario.mjs';
 import {join} from 'node:path';
 import fs from 'node:fs';
-const phase=process.argv.find(arg=>['active','commit','verify','four','verify4','diagnose','detach','held','scope','family','familycold'].includes(arg))||'active';
-const family=['held','scope','family','familycold'].includes(phase);
+const phase=process.argv.find(arg=>['active','commit','verify','four','verify4','diagnose','detach','held','heldsave','heldresume','heldverify','scope','family','familycold'].includes(arg))||'active';
+const family=['held','heldsave','heldresume','heldverify','scope','family','familycold'].includes(phase);
 const take=process.argv.find(v=>v.startsWith('--take='))?.slice(7);
 if(take)assert.match(take,/^[a-z0-9-]{1,16}$/);
 await scenario('delete-'+phase+(take?'-'+take:''),async({page,side,manager,modal,box,fixture,ops,id,button,row,item,open,close,call,shot,pass,record})=>{
@@ -43,6 +43,23 @@ await scenario('delete-'+phase+(take?'-'+take:''),async({page,side,manager,modal
    assert.equal(res.deleteCalls,shown.length);
    pass('explicit permanent delete verified exact ids once',{ids:shown,calls:res.deleteCalls,groups:res.groupCalls});
  };
+ const heldGroup=[14,19,20,21].map(id);
+ if(phase==='heldverify'){
+    const after=await getState();record('after',after);
+    assert.deepEqual(after.filter(row=>!row.found).map(row=>row.n).sort((a,b)=>a-b),[14,19,20,21]);
+    const files=fs.readdirSync(join(box.home,'sessions'),{recursive:true});
+    for(const gone of heldGroup){
+      assert.equal((await call('source',{id:gone})).missing,true);
+      assert.ok(!files.some(p=>p.includes(gone)));
+    }
+    assert.equal((await records()).coverage.failed,0);
+    for(const query of ['第三层复测','关联删除核验'])assert.equal((await call('list',{query})).total,0);
+    assert.ok(files.some(p=>p.includes(id(16))));
+    assert.equal(await call('reviewPeek'),null);
+    await open();assert.equal(await manager.locator('.lm-saved-review:visible').count(),0);
+    await shot('01-finished');pass('cold restart: saved selection cleared, four synthetic bodies, registry entries and search hits gone; unrelated rows preserved');
+    return;
+ }
  if(phase==='familycold'){
     const after=await getState();record('after',after);
     assert.deepEqual(after.filter(x=>!x.found).map(x=>x.n).sort((a,b)=>a-b),permitted);
@@ -80,7 +97,33 @@ await scenario('delete-'+phase+(take?'-'+take:''),async({page,side,manager,modal
  assert.ok(before.every(r=>r.found),'expected intact fixture inventory');
  const attach=async n=>row(n,side).locator('.lm-side-open').click();
  const pick=n=>row(n).getByRole('checkbox');
- if(phase==='held'){
+ if(phase==='heldresume'){
+    const reviewButton=button('复查删除范围',manager);
+    await open();await reviewButton.waitFor();
+    assert.equal(ops.filter(o=>o.op==='deletePlan'||o.op==='deleteExecute').length,0);
+    assert.equal(await manager.locator('[data-pick]:checked').count(),0);
+    await shot('01-manual-review');
+    // An unrelated selection on this page must not join the saved group.
+    await pick(11).check();
+    await reviewButton.click();await modal.waitFor();
+    assert.deepEqual((await modal.locator('li code').allTextContents()).sort(),heldGroup);
+    await button('永久删除 4 条',modal).waitFor();
+    assert.match(await modal.innerText(),/复查暂存的 2 条，未合并当前勾选/);
+    await shot('02-fresh-scope');await page.keyboard.press('Escape');await modal.waitFor({state:'hidden'});
+    assert.equal(ops.filter(o=>o.op==='deleteExecute').length,0);
+    assert.deepEqual(await getState(),before);
+    assert.equal((await call('reviewPeek')).count,2);
+    assert.ok(await pick(11).isChecked());pass('no automatic plan, cancel kept saved IDs independent of current checkboxes');
+    await reviewButton.click();await modal.waitFor();
+    await accept(heldGroup);
+    await reviewButton.waitFor({state:'hidden'});
+    assert.equal(ops.filter(o=>o.op==='deleteExecute').length,1);
+    assert.ok(await pick(11).isChecked());await shot('03-retained');
+    assert.equal(await call('reviewPeek'),null);
+    assert.deepEqual((await getState()).filter(row=>!row.found).map(row=>row.n).sort((a,b)=>a-b),[14,19,20,21]);
+    pass('explicit fresh approval, exactly four rows removed, unrelated selection retained');return;
+ }
+ if(phase==='held'||phase==='heldsave'){
     await attach(19);await page.getByText('含子代理。',{exact:false}).first().waitFor();await wait(550);
     const source=await call('source',{id:id(19)});
     assert.equal(source.running,false);assert.equal(source.live,true);
@@ -94,7 +137,15 @@ await scenario('delete-'+phase+(take?'-'+take:''),async({page,side,manager,modal
     assert.equal((await call('source',{id:id(1)})).live,true);
     await button('重新检查',modal).click();await modal.waitFor();await shot('02-rechecked');
     const live=(await call('source',{id:id(19)})).live;
-    await button(live?'保留所选会话':'取消',modal).click();
+    if(phase==='heldsave'){
+      assert.ok(live,'expected the held precondition to remain true');
+      await button('暂存勾选，稍后复查',modal).click();
+      await modal.waitFor({state:'hidden'});
+      await button('复查删除范围',manager).waitFor();
+      const info=await call('reviewPeek');assert.equal(info.count,2);
+      assert.deepEqual((await call('reviewLoad',{key:info.key})).ids.sort(),[14,19].map(id));
+      await shot('03-saved');pass('manual save retained only original IDs, not attached descendants or confirmation');
+    }else await button(live?'保留所选会话':'取消',modal).click();
     assert.equal(await manager.locator('[data-pick]:checked').count(),2);
     assert.equal(ops.filter(o=>o.op==='deleteExecute').length,0);
     assert.deepEqual(await getState(),before);

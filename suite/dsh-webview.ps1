@@ -30,6 +30,32 @@ try {
     foreach ($folder in @($PSScriptRoot,$bin,$assets)) {
         if ([IO.File]::GetAttributes($folder) -band [IO.FileAttributes]::ReparsePoint) { throw 'link' }
     }
+    # Windows PowerShell 5.1 may hash long files but fail Assembly.LoadFrom
+    # with 80070002. Use only the existing package manager projection for
+    # these three pinned DLLs. Never run a script or read assets via a link.
+    if ([IO.Path]::Combine($bin,'Microsoft.Web.WebView2.WinForms.dll').Length -ge 260) {
+        $package=[IO.DirectoryInfo]::new($PSScriptRoot).Parent
+        $inner=$package.Parent.Parent
+        $store=$inner.Parent.Parent
+        if ($package.Name -ceq 'dsh-lumina' -and $package.Parent.Name -ceq '@lumi-ember' -and
+            $inner.Name -ceq 'node_modules' -and $store.Name -ceq '.pnpm' -and $store.Parent.Name -ceq 'node_modules') {
+            $scope=[IO.Path]::Combine($store.Parent.FullName,'@lumi-ember')
+            $direct=[IO.Path]::Combine($scope,'dsh-lumina')
+            $candidate=[IO.Path]::Combine($direct,'suite','webview2')
+            if ([IO.Path]::Combine($candidate,'Microsoft.Web.WebView2.WinForms.dll').Length -lt 260 -and
+                [IO.Directory]::Exists($scope) -and -not ([IO.File]::GetAttributes($scope) -band [IO.FileAttributes]::ReparsePoint)) {
+                $entry=Get-Item -LiteralPath $direct -Force -ErrorAction SilentlyContinue
+                $targets=@($entry.Target)
+                if ($entry.LinkType -cin 'Junction','SymbolicLink' -and $targets.Count -eq 1 -and $targets[0] -ceq $package.FullName) {
+                    foreach ($verified in @($store.Parent.FullName,$store.FullName,$inner.Parent.FullName,$inner.FullName,
+                        $package.Parent.FullName,$package.FullName,[IO.Path]::GetDirectoryName($candidate),$candidate)) {
+                        if ([IO.File]::GetAttributes($verified) -band [IO.FileAttributes]::ReparsePoint) { throw 'link' }
+                    }
+                    $bin=$candidate
+                }
+            }
+        }
+    }
     $hashes = @{
         'Microsoft.Web.WebView2.Core.dll' = 'E0D7CE1A7CD11F5BA3CA15986EEF8FEE405B40B72AA69D0FA98030BAA910B9E7'
         'Microsoft.Web.WebView2.WinForms.dll' = '8427511721A4CB7ADA8D0E4466A46EF34106A20F9DFDF51F3FF0B12D969EC494'

@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {EventEmitter} from 'node:events';
+import {windowRetirement} from '../suite/dsh-window.js';
 import assert from 'node:assert/strict';
 import {BUNDLE,REPO,compareVersions,candidates,discover,ownGit,createUpdater,updateService} from '../suite/updates.js';
 import {SUITE_VERSION} from '../suite/model.js';
@@ -98,4 +100,21 @@ test('an automatic retry guard blocks repeated HMR reinstallation and leaves man
  const f=fixture({reserve:async()=>false});f.state.mode='auto';
  await f.engine.tick();assert.equal(f.operations.length,0);
  await f.engine.install(target);assert.equal(f.operations.length,1);
+});
+
+test('an exiting renderer still blocks manual and automatic installation until its streams close',async()=>{
+  const group=windowRetirement(),child=new EventEmitter();
+  group.track(child);
+  const f=fixture({busy:()=>group.active()?'请等副窗进程退出。':''});
+  await f.engine.check();
+  child.emit('exit',0);
+  const pending=await f.engine.install(target);
+  assert.match(pending.message,/进程退出/);
+  f.state.mode='auto';
+  await f.engine.tick();
+  assert.equal(f.operations.length,0);
+  child.emit('close',0);
+  await f.engine.tick();
+  assert.equal(f.operations.length,1);
+  f.engine.dispose();
 });

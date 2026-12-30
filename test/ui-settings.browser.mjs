@@ -315,5 +315,35 @@ try {
   assert.ok(await button('检查更新').isDisabled());
   assert.deepEqual(errors,[]);
   pass('update panel checks, opt-in, cancel, exact confirmation and restart message');
+  await page.evaluate(state=>{
+    unmount();
+    window.updateCalls=[];
+    window.api.updates=async ({action})=>{
+      window.updateCalls.push(action);
+      return {current:luminaSuiteVersion,mode:'off',source:'local',revision:0,
+        message:action==='check'?'已检查可用版本。':''};
+    };
+    let first=true;
+    window.api.retrySettings=async()=>{
+      if(first){first=false;throw Error('暂时仍无法读取。');}
+      publish(state);
+    };
+    publish({error:'无法读取流眄设置。',revision:-1,modules:{},definitions:[],presets:[],active:{},motion:'auto'});
+    mount();
+  },snapshot());
+  await page.getByText('无法读取流眄设置。',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('switch').count(),0);
+  await click(button('检查更新'));
+  await page.getByText('已检查可用版本。',{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>updateCalls),['status','check']);
+  await click(button('重新读取设置'));
+  await page.getByText('暂时仍无法读取。',{exact:true}).waitFor();
+  await shot('preset-unavailable');
+  await click(button('重新读取设置'));
+  await select.waitFor();await applied();
+  await page.evaluate(()=>unmount());
+  assert.equal(await page.evaluate(()=>subs.size),0);
+  assert.deepEqual(errors,[]);
+  pass('unreadable startup preferences keep update checks available and can be retried without changing switches');
   console.log(JSON.stringify({checks:checks.length,changes:changes.length,errors,scope:'DSH React + settings/theme CSS + suite registry, synthetic shell, transport and storage'}));
 } finally { await browser.close(); }

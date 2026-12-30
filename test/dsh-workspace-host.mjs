@@ -180,7 +180,13 @@ async function exercise() {
     await wait(1600);
     const skip=page.locator('.lumina-boot-skip:visible').first();
     if(await skip.count())await skip.click().catch(()=>{});
-    await side(3).click();
+    // The first native workspace restore can still be in progress even
+    // after the suite launcher is visible. Wait for the host's active row,
+    // then target the actual title control rather than a decorative wrapper.
+    await page.locator('.lm-side-open[aria-current="page"]:visible').first().waitFor({timeout:42000});
+    const firstTitle=side(3).locator('button.lm-side-open');
+    await firstTitle.click();
+    await page.locator('[data-lm-session-id="'+id(3)+'"] .lm-side-open[aria-current="page"]').first().waitFor({timeout:24000});
     const main=page.getByText('访谈的开放编码怎么做？',{exact:false}).first();
     await main.waitFor({timeout:18000});
     await capture('00-main');
@@ -711,6 +717,7 @@ async function exercise() {
 }
 if(process.argv.includes('--isolated-desktop')){
   assert.equal(process.platform,'win32');
-  assert.ok(fs.existsSync(join(repo,'.astra/runtime/lib/main.js')));
+  const {runtime}=await import('../tools/lab/environment.mjs');
+  assert.ok(fs.existsSync(join(runtime,'lib/main.js')));
   await exercise();
 }

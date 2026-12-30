@@ -90,12 +90,14 @@ try {
       },
       async openSession(id) { window.calls.push(['open',id]); if(window.rejectOpen)throw new Error('导航不可用'); },
       async action(name,ids,options) {
+        window.reviewSource=options.savedReview;
         window.calls.push(['action',name,ids,options.cutoffSeq]);
         return window.reply || {changed:false};
       },
       report(message) { window.calls.push(['report',message]); },
     };
     window.calls=[];
+    window.managerApi = api;
     window.mgr = createLuminaManager(api);
     await window.mgr.open();
   });
@@ -110,7 +112,7 @@ try {
   const type = async text => { await query.fill(text); await query.press('Enter'); };
   const preview = page.locator('.lm-preview');
   const fit = async () => {
-    const bad = await page.evaluate(() => [...document.querySelectorAll('.lm-panel,.lm-header,.lm-layout,.lm-results,.lm-messages,.lm-list,.lm-filters,.lm-batch,.lm-preview,.lm-actions')]
+    const bad = await page.evaluate(() => [...document.querySelectorAll('.lm-panel,.lm-header,.lm-layout,.lm-results,.lm-messages,.lm-list,.lm-filters,.lm-batch,.lm-preview,.lm-saved-review,.lm-actions')]
       .filter(e=>e.clientWidth && e.scrollWidth>e.clientWidth+1).map(e=>[e.className,e.scrollWidth,e.clientWidth]));
     assert.deepEqual(bad,[]);
   };
@@ -205,6 +207,50 @@ try {
     }
   }
   await page.setViewportSize({width:1280,height:800});
+  const review=button('复查删除范围'),discard=button('放弃暂存');
+  await page.evaluate(async()=>{
+    window.mgr.close();
+    window.calls=[];
+    window.reply={changed:false,status:'cancelled'};
+    window.draftInfo={key:'known',count:2,expiresAt:Date.now()+86400000};
+    window.managerApi.review={
+      async peek(){return window.draftInfo;},
+      async load(key){
+        window.calls.push(['load',key]);
+        if(window.stale)throw Error('暂存清单已变化，请重新核对。');
+        return {ids:['s0','s2']};
+      },
+      async clear(key){window.calls.push(['clear',key]);window.draftInfo=null;},
+    };
+    await window.mgr.open({view:'all'});
+  });
+  await review.waitFor();
+  assert.equal(await last('action'),undefined);
+  assert.equal(await last('load'),undefined);
+  assert.equal(await last('open'),undefined);
+  assert.equal(await page.locator('.lm-row input:checked').count(),0);
+  await row('s1').getByRole('checkbox').check();
+  await page.setViewportSize({width:320,height:600});
+  await fit();await shot('review-320');
+  await review.click();
+  await page.waitForFunction(()=>document.activeElement?.textContent==='复查删除范围');
+  assert.deepEqual(await last('load'),['load','known']);
+  assert.deepEqual((await last('action')).slice(0,3),['action','delete',['s0','s2']]);
+  assert.equal(await page.evaluate(()=>window.reviewSource),true);
+  assert.ok(await row('s1').getByRole('checkbox').isChecked());
+  await page.evaluate(()=>{window.stale=true;window.calls=[];});
+  await review.click();
+  await page.getByText(/暂存清单已变化/).waitFor();
+  assert.equal(await last('action'),undefined);
+  await discard.click();
+  await review.waitFor({state:'hidden'});
+  assert.deepEqual(await last('clear'),['clear','known']);
+  assert.equal(await last('action'),undefined);
+  assert.ok(await row('s1').getByRole('checkbox').isChecked());
+  assert.ok(await query.evaluate(q=>q===document.activeElement));
+  await page.setViewportSize({width:1280,height:800});
+  await button('取消选择').click();
+  done('no implicit restore, scoped review, separate live checkboxes, stale draft and focus at 320px');
   await page.evaluate(()=>window.mgr.open({sessionId:'unregistered'}));
   assert.match(await page.locator('.lm-notice').innerText(),/找不到/);
   assert.equal(await page.locator('.lm-read[aria-current=true]').count(),0);

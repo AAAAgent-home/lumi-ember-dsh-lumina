@@ -12,6 +12,7 @@ import {createDshFork} from './dsh-fork.js';
 import {createDshDelete} from './dsh-delete.js';
 import {createConfirmations} from './confirmation.js';
 import {updateService} from './updates.js';
+import {createReviewSelection} from './review-selection.js';
 import {SUITE_VERSION} from './model.js';
 export const SUITE_ROUTE='/api/dsh/lumina-suite';
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
@@ -32,9 +33,10 @@ export async function readCommand(request){
 }
 export function createOwnerHandler(ctx){
   const prefs=createPreferences(ctx), guard=createConfirmations();
+  const reviews=createReviewSelection(ctx);
   const data=createDshData(ctx,prefs);
   const classification=createDshClassification(ctx,{...prefs,sourceFor:data.sourceFor});
-  let writing=false;
+  let writing=false,opening=0;
   const trees=createDshTrees(ctx,data);
   const archive=createDshArchive(ctx,data);
   const windows=createDshWindows(ctx,{sourceFor:data.sourceFor,snapshotFor:data.windowSnapshot,list:data.windowList,isMutating:()=>writing});
@@ -59,7 +61,7 @@ export function createOwnerHandler(ctx){
     return {sessions,sections,workspaces,collapsed,coverage};
   }
   const updater=updateService(ctx,()=>writing?'其他会话操作正在进行，请稍后再试。':
-    windows.hasOpen()?'请先保存所有副窗的草稿并关闭副窗。':'');
+    opening||windows.hasOpen()?'请保存草稿并关闭所有副窗，等窗口进程退出后再试。':'');
   updater.start();
   const ops=new Map([
     ['updates',args=>updater.call(args)],
@@ -91,8 +93,13 @@ export function createOwnerHandler(ctx){
     ['archive',({ids},signal)=>archive.archive(ids,signal)],
     ['restore',({ids},signal)=>archive.restore(ids,signal)],
     ['windowOpen',async({id,mode,appearance,home},signal)=>{
-      await ensure('multiWindow');
-      return windows.open(id,{mode,appearance,home},signal);
+      // The settings domain can be opening asynchronously. Reserve this
+      // gap as well, before open() takes its own native slot.
+      opening++;
+      try{
+        await ensure('multiWindow');
+        return await windows.open(id,{mode,appearance,home},signal);
+      }finally{opening--;}
     }],
     ['windowManage',(args,signal)=>windows.manage(args,signal)],
     ['windowWatch',(args,signal)=>windows.watch(args,signal)],
@@ -111,6 +118,12 @@ export function createOwnerHandler(ctx){
       if(options?.git)await ensure('worktree');
       return suite.forkSession(id,options,signal,expectedCutoffSeq);
     }],
+    // A saved selection can only be opened as a new review. No confirmation
+    // token or execution route is reachable through these four commands.
+    ['reviewPeek',async()=>{await ensure('manager');return reviews.peek();}],
+    ['reviewSave',async({ids})=>{await ensure('manager');return reviews.save(ids);}],
+    ['reviewLoad',async({key})=>{await ensure('manager');return reviews.load(key);}],
+    ['reviewClear',async({key})=>{await ensure('manager');return reviews.clear(key);}],
     ['deletePlan',async({ids},signal)=>{
       const plan=await suite.planDelete(ids,signal);
       const windowIds=occupied(plan);
@@ -128,11 +141,13 @@ export function createOwnerHandler(ctx){
       if(removed.size)try{
         await prefs.updateMeta(meta=>{for(const id of removed)delete meta.sessions[id];return meta;});
       }catch{result.warning='会话已删除，流眄分类未能更新。请检查设置存储。';}
+      if(removed.size)try{await reviews.forgetRemoved(removed);}
+      catch{result.warning=(result.warning||'')+'暂存清单未能同步，请刷新后放弃旧清单。';}
       return result;
     }],
     ['cancelPlan',({token})=>guard.cancel(token)],
   ]);
-  const exclusive=new Set(['moveExecute','deleteExecute','fork','archive','restore','cleanup','classify']);
+  const exclusive=new Set(['moveExecute','deleteExecute','fork','archive','restore','cleanup','classify','reviewSave','reviewClear']);
   const fetch=async request=>{
     try{
       const {op,args}=await readCommand(request);
@@ -165,7 +180,21 @@ export function createOwnerHandler(ctx){
       return Response.json({ok:false,code:e.code||'suite/error',message:String(e.message||e).slice(0,1600),...detail},{headers,status});
     }
   };
-  return Object.assign(fetch,{dispose:async()=>{windows.dispose();guard.dispose();await Promise.allSettled([updater.dispose(),prefs.close()]);}});
+  // Cordis awaits the owner cleanup for a limited time at Desktop exit.
+  // Revoke confirmations immediately, then drain window handles and storage
+  // in parallel. One failed cleanup must not leave the other unobserved.
+  let shutdown;
+  function dispose(){
+    if(!shutdown){
+      guard.dispose();
+      shutdown=Promise.allSettled([windows.dispose(),updater.dispose(),prefs.close(),reviews.close()]).then(outcomes=>{
+        const failed=outcomes.find(value=>value.status==='rejected');
+        if(failed)throw failed.reason;
+      });
+    }
+    return shutdown;
+  }
+  return Object.assign(fetch,{dispose});
 }
 export function registerSuite(ctx){
   ctx.inject(['connection','workspaceRegistry','sessionPersistence','sessionQuery','sessionSearch','agents','sessions','pluginPackages','storageDomain'],owner=>{

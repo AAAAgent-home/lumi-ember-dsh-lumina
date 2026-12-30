@@ -8,7 +8,7 @@ assert.equal(a.read().key,'a');assert.equal(a.read().effort,'high');assert.equal
 session='b';busy=false;model={provider:'local',model:'two'};for(const f of subscribed)f();assert.equal(a.read().key,'b');assert.equal(a.read().busy,false);assert.equal(a.read().effort,'');assert.equal(changed,3);
 a.dispose();assert.equal(stops,subs);for(const f of subscribed)f();assert.equal(changed,3);
 const missing=w.LuminaSignals.create({get:()=>{throw Error('absent');}},doc,()=>{});assert.equal(missing.read().key,null);assert.equal(missing.read().source,'busy-only');missing.dispose();
-const fallback=w.LuminaSignals.create({}, {querySelector:(s)=>s.includes('data-row-key')?{getAttribute:()=> 'session:real-dom-session'}:{getAttribute:()=> 'active'}},()=>{});assert.equal(fallback.read().key,'real-dom-session');assert.equal(fallback.read().busy,true);fallback.dispose();
+const fallback=w.LuminaSignals.create({}, {querySelector:(s)=>s.includes('data-row-key')?{getAttribute:()=> 'session:real-dom-session'}:{getAttribute:()=> 'active'}},()=>{});assert.equal(fallback.read().key,'real-dom-session');assert.equal(fallback.read().source,'dom-row');assert.equal(fallback.read().busy,true);fallback.dispose();
 let rows={other:{id:'other',retainedBy:{toolbar:1}},active:{id:'active',title:'走访提纲',retainedBy:{mainView:1}}};
 const list=source(()=>({byId:rows}));
 const retained=w.LuminaSignals.create({get:name=>name==='sessions'?{list}:null},{querySelector:s=>s.includes('data-row-key')?{getAttribute:()=> 'session:stale-dom-row'}:null},()=>{});

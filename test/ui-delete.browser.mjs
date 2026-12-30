@@ -30,6 +30,12 @@ try{
         return item;
       },
       desktopWindows:()=>true,
+      enabled:key=>key==='manager'&&!window.noManager,
+      review:{save:async ids=>{
+        events.push(['saved',ids]);
+        if(window.saveFailure)throw Error('请先核对已有清单。');
+        return {count:ids.length};
+      }},
       showWindowHub:()=>events.push(['hub']),
       openSession:id=>events.push(['open',id]),
       list:async()=>({sessions:['A','B','C','keep'].map(id=>({id,running:false}))}),
@@ -45,12 +51,12 @@ try{
   const modal=page.locator('dialog[open]');
   const button=name=>modal.getByRole('button',{name,exact:true});
   const events=async op=>(await page.evaluate(()=>window.events)).filter(([name])=>name===op);
-  const start=async(responses,ids=['A'])=>{
-    await page.evaluate(({responses,ids})=>{
+  const start=async(responses,ids=['A'],savedReview=false)=>{
+    await page.evaluate(({responses,ids,savedReview})=>{
       document.querySelector('#origin').focus();
       window.events=[];window.responses=responses;
-      window.done=ui.remove(ids);
-    },{responses,ids});
+      window.done=ui.remove(ids,{savedReview});
+    },{responses,ids,savedReview});
     await modal.waitFor();
   };
   const end=async()=>{
@@ -107,6 +113,29 @@ try{
   console.log('PASS changing parent during review discards expansion and returns to original selection');
   await page.setViewportSize({width:320,height:600});
   await page.evaluate(()=>document.documentElement.dataset.theme='dark');
+  await start([parent,{...blocked,attachedIds:['A'],selectedIds:['A','B']}],['B']);
+  await button('查看含父会话的删除范围').click();
+  const stash=button('暂存勾选，稍后复查');
+  await stash.waitFor();
+  await shot('02-stash-narrow');
+  assert.match(await modal.innerText(),/仅暂存原选的 1 个会话 ID/);
+  await stash.click();
+  assert.equal((await end()).status,'saved');
+  assert.deepEqual(await events('saved'),[['saved',['B']]]);
+  assert.deepEqual((await events('deletePlan')).map(([,args])=>args.ids),[['B'],['A','B']]);
+  assert.equal((await events('deleteExecute')).length,0);
+  await page.evaluate(()=>window.saveFailure=true);
+  await start([{...blocked,windowIds:['C']}]);await stash.click();
+  await modal.getByText('请先核对已有清单。',{exact:true}).waitFor();
+  assert.ok(await stash.isEnabled());
+  await button('保留所选会话').click();await end();
+  assert.equal((await events('deleteExecute')).length,0);
+  await page.evaluate(()=>window.noManager=true);
+  await start([{...blocked,attachedIds:['B']}]);
+  assert.equal(await stash.count(),0);
+  await page.keyboard.press('Escape');await end();
+  await page.evaluate(()=>{delete window.noManager;delete window.saveFailure;});
+  console.log('PASS explicit review stores only original selection, handles collisions and disabled manager without execution');
   await start([ready,{throw:true,code:'windows/in-use',windowIds:['C'],message:'独立窗口刚打开，请保存草稿并处理。'}, {...ready,token:'second'}]);
   await shot('02-review-dark-320');await confirm();
   await modal.getByText('独立窗口占用',{exact:true}).waitFor();
@@ -121,9 +150,16 @@ try{
   await shot('04-lock');await button('返回核对').click();await end();
   assert.equal((await events('deleteExecute')).length,1);
   console.log('PASS exact lock conflict remains stopped until an explicit action');
-  await start([ready,{status:'partial',deleteCalls:1,blockedReason:'index-mismatch',blockingIds:['C'],deletedIds:['C'],message:'检索索引仍保留已删会话。'}]);
+  const warning='暂存清单未能同步，请刷新后放弃旧清单。';
+  await start([ready,{status:'partial',deleteCalls:1,blockedReason:'index-mismatch',blockingIds:['C'],deletedIds:['C'],
+    message:'检索索引仍保留已删会话。',warning}],['A'],true);
+  assert.match(await modal.innerText(),/复查暂存的 1 条/);
+  assert.match(await modal.innerText(),/未合并当前勾选/);
   await confirm();await modal.getByText('仅完成部分删除',{exact:true}).waitFor();
   assert.equal(await button('重新检查').count(),0);
+  assert.equal(await modal.getByRole('alert').innerText(),warning);
+  assert.match(await modal.innerText(),/检索索引仍保留/);
+  await shot('05-partial-warning');
   await button('返回核对').click();
   const result=await end();assert.equal(result.status,'partial');assert.deepEqual(result.completedIds,['C']);
   assert.equal((await events('deleteExecute')).length,1);

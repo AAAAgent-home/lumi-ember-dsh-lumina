@@ -1,7 +1,7 @@
 // DSH 0.4.0-rc.1 JSONL 专用。禁止调用会自动 stop 的 workspaceRegistry.deleteSession。
 // 写入只使用 persistence.reserveDeletion 返回的独占句柄。复用同版 Host 的登记清理与事件通知。
 import { createSuite } from './host.js';
-import { deleteScopeKey } from './archive-safety.js';
+import { assessDeleteTargets, deleteScopeKey } from './archive-safety.js';
 
 const VERSION = '0.4.0-rc.1';
 const reason = (code, message, id) => Object.assign(new Error(message), {safeCode: code, blockingId:id});
@@ -28,9 +28,15 @@ function detect(ctx) {
       || !methods(p, ['list','stat','reserveDeletion','drainFlushed','listCheckedGenerations'])) {
     throw reason('storage-unsupported', '需要支持独占删除和完整清单校验的 JSONL 存储，当前存储不可安全删除');
   }
-  if (!methods(w, ['list','enqueueOperation','forgetDeletedSessions','announceDeletion'])
-      || !Array.isArray(w.archivedSessionIds) || !Array.isArray(w.pinnedSessionIds)
-      || !w.list().every(ws => typeof ws.id === 'string' && methods(ws,['accounts','getSessionHeaders']))) {
+  let registryReady;
+  try {
+    registryReady = methods(w, ['list','enqueueOperation','forgetDeletedSessions','announceDeletion'])
+      && Array.isArray(w.archivedSessionIds) && Array.isArray(w.pinnedSessionIds)
+      && w.list().every(ws => typeof ws.id === 'string' && methods(ws,['accounts','getSessionHeaders']));
+  } catch {
+    throw reason('registry-unavailable','工作区列表暂时无法读取。请等会话列表加载完成，再点“重新检查”。');
+  }
+  if (!registryReady) {
     throw reason('registry-unsupported', '宿主缺少已核验的登记清理方法，无法在不停止任务的情况下删除');
   }
   if (!methods(ctx, ['waterfall']) || !methods(sessions, ['list','get']) || !methods(agents, ['get'])
@@ -93,7 +99,7 @@ function explanation(plan) {
   if (plan.readFailedIds?.length) return '无法验证完整记录。请等待保存完成并核对记录是否可读，再重新检查。';
   if (plan.unknownIds?.length) return '无法核实活动状态。请确认宿主连接正常，待会话状态稳定后重新检查。';
   if (plan.queuedIds?.length) return '仍有待处理输入。请先在对应会话核对队列，处理后重新检查。';
-  if (plan.attachedIds?.length) return '会话已空闲，宿主仍保留挂接。请先保存草稿，切到待删范围外的会话，关闭相关副窗后重新检查。';
+  if (plan.attachedIds?.length) return '会话已空闲，DSH 仍保留挂接。请保存草稿、切到待删范围外并关闭相关副窗，再重新检查。若仍占用，请等全部任务结束后正常重启 DSH，先别打开待删会话。';
   if (plan.blockedReason === 'subagent-requires-parent') return '子代理需随父会话删除。可先查看包含父会话及其他关联项的范围，再决定是否删除。';
   if (plan.blockedReason === 'cyclic-association') return '关联关系出现循环。请核对会话记录，修复前不能删除。';
   if (plan.blockedReason === 'invalid-association') return '无法确定关联记录归属，请核对父子关系后重新检查。';
@@ -275,12 +281,16 @@ async function reconcile(svc, attempted) {
 
 // 每个服务实例只接受由自己生成、未修改且未消费的计划。HTTP 的显式确认与令牌由入口验证。
 export function createDshDelete(ctx, {sourceFor, inspection}) {
-  let initial, startupError, busy = false;
-  try { initial = detect(ctx).p.identity; } catch (error) { startupError = error; }
+  let initial, busy = false;
+  // 启动时工作区清单可能尚未生成。只锚定已有存储身份，每次手动预检重新核实服务能力。
+  try {
+    const identity = ctx.get('sessionPersistence')?.identity;
+    if (typeof identity === 'symbol') initial = identity;
+  } catch { /* 未取得可用存储时不生成计划。 */ }
   const reviewed = new WeakMap();
   function services() {
-    if (startupError) throw startupError;
     const current = detect(ctx);
+    initial ??= current.p.identity;
     if (current.p.identity !== initial) throw reason('store-changed', '会话存储已切换，请重新加载插件后检查');
     return current;
   }
@@ -315,12 +325,39 @@ export function createDshDelete(ctx, {sourceFor, inspection}) {
     return {host, suite, refresh};
   }
 
+  // 子代理在最后一次刷盘完成后由原持有者解绑。只在用户发起的只读预检中短暂观察；
+  // 不取得句柄、不停止任务、不等待写锁。确认后的所有路径仍遇阻立即停下。
+  async function reviewSettling(svc, {suite,refresh}, ids, signal) {
+    await refresh(ids,signal);
+    const first = suite.planDelete(ids);
+    if (first.blockedReason !== 'idle-attached' || first.issues.length) return first;
+    const pending = first.targets.filter(t => t.attached && (!t.registered || t.relation === 'subagent'));
+    if (!pending.length) return first;
+    for (let step=0;step<10;step++) {
+      const states = new Map(pending.map(t => [t.id,runtimeState(svc,t.id)]));
+      if ([...states.values()].some(s => s.running !== false || s.queued)) {
+        // 已观察到活动、排队或未知状态，不准之后的一次空闲读覆盖它。
+        const targets = first.targets.map(t => states.has(t.id) ? {...t,...states.get(t.id)} : t);
+        return {...first,targets,...assessDeleteTargets({...first,targets})};
+      }
+      if ([...states.values()].every(s => !s.attached)) break;
+      await new Promise(done=>setTimeout(done,30));
+      check(signal);
+    }
+    // 自然解绑只意味着可以重新取证。范围变化时保留原选择，要求用户另行检查。
+    await refresh(ids,signal);
+    const latest = suite.planDelete(ids);
+    if (latest.canDelete && deleteScopeKey(first.targets) !== deleteScopeKey(latest.targets)) {
+      return {...latest,canDelete:false,blockedReason:'scope-changed'};
+    }
+    return latest;
+  }
+
   async function plan(ids, signal) {
     try {
       if (!Array.isArray(ids) || !ids.length || !ids.every(validId)) throw reason('invalid-selection', '请选择有效的会话');
-      const svc = services(), {suite,refresh} = operation(svc);
-      await refresh(ids, signal);
-      const candidate = suite.planDelete(ids);
+      const svc = services();
+      const candidate = await reviewSettling(svc,operation(svc),ids,signal);
       if (candidate.requiredParentIds.length) {
         candidate.requiredParents = [];
         for (const id of candidate.requiredParentIds) {

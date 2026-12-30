@@ -81,6 +81,13 @@ body[data-lumina-theme=light] .lm-manager { color-scheme: light }
 .lm-manager .lm-views { display: flex; flex: none; background: var(--lm-subtle); padding: 3px; border-radius: 8px }
 .lm-manager .lm-views .lm-button { min-height: 30px; color: var(--lm-muted); background: transparent; border: 0; border-radius: 6px }
 .lm-manager .lm-views .lm-button[aria-pressed=true] { background: var(--lm-paper); color: var(--lm-amber); font-weight: 600; box-shadow: 0 1px 4px #11121f22 }
+.lm-manager .lm-saved-review {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; flex: none;
+  padding: 7px var(--lm-edge); background: var(--lm-selected); border-bottom: 1px solid var(--lm-line);
+}
+.lm-manager .lm-saved-review > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; flex: 1 1 190px; font-size: 13px }
+.lm-manager .lm-saved-review small { font-size: 12px }
+.lm-manager .lm-saved-review button { min-height: 30px }
 .lm-manager .lm-notice { flex: none; padding: 8px var(--lm-edge); background: var(--lm-subtle); overflow-wrap: anywhere; max-height: 20vh; overflow: auto }
 .lm-manager .lm-layout { display: grid; flex: 1; min-height: 0; grid-template-columns: clamp(300px,35%,420px) minmax(0,1fr); grid-template-rows: minmax(0,1fr) }
 .lm-manager .lm-results, .lm-manager .lm-preview { display: flex; flex-direction: column; min-height: 0 }

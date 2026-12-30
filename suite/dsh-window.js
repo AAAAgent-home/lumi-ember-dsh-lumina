@@ -41,9 +41,21 @@ function requireDesktop() {
   }
 }
 
+// Node can read a deeply nested pnpm package while Windows PowerShell 5.1
+// still fails Assembly.LoadFrom on its absolute DLL names. Only the SDK
+// loader may shorten its paths. Keep the script on its original physical path.
+function longWindowPath(script,workspace) {
+  if(process.platform!=='win32')return false;
+  if(script.length>=260||dirname(script).length>=248)return true;
+  return workspace&&Object.keys(DLLS).some(name=>join(dirname(script),'webview2',name).length>=260);
+}
+
 export async function checkWindowScript(mode='compact') {
   const workspace = mode === 'workspace';
   const script = workspace ? WEBVIEW : SCRIPT;
+  const dir = dirname(script);
+  const parent = await lstat(dir).catch(()=>null);
+  if(!parent?.isDirectory()||parent.isSymbolicLink())throw failure('missing','窗口组件目录异常。'+REPAIR);
   const stat = await lstat(script).catch(() => null);
   if (!stat?.isFile() || stat.isSymbolicLink() || stat.size > 128 * 1024) {
     throw failure('missing', '窗口脚本缺失或路径异常（'+basename(script)+'）。' + REPAIR);
@@ -56,7 +68,6 @@ export async function checkWindowScript(mode='compact') {
   if (workspace) {
     if (process.arch !== 'x64') throw failure('runtime','工作区窗口需要 Windows x64。请使用轻量窗口。');
     // Only fixed package files. No path, command or code comes from the client.
-    const dir = dirname(script);
     const assets = join(dir,'..','assets');
     const sdk = join(dir,'webview2');
     for (const path of [sdk,assets]) {
@@ -193,7 +204,13 @@ const START_ERRORS={
   initialization:'无法初始化窗口。请核对 Windows PowerShell、.NET 和临时目录后重试。',
   event:'窗口创建时出错。请稍后重试，仍失败时保存草稿并重启 DSH。',
 };
-function spawnFailure(code) {
+function pathFailure(workspace,stage='',hresult='') {
+  return failure('path','窗口组件安装路径较长，Windows PowerShell 无法加载。'+
+    (stage?'（'+stage+hresult+'）':'')+'请保存草稿、退出 DSH，检查插件安装入口并在较短的本地路径完整安装后再试。'+
+    (workspace?'已有会话也可从会话菜单打开轻量窗口。':''));
+}
+function spawnFailure(code,workspace) {
+  if(code==='ENAMETOOLONG')return pathFailure(workspace);
   if(code==='ENOENT')return failure('launch','未找到 Windows PowerShell 或窗口组件目录，请核对 Windows PowerShell 5.1 及插件安装。');
   if(code==='EACCES'||code==='EPERM')return failure('launch','系统拒绝启动 Windows PowerShell。请联系管理员核对应用运行权限，无需更改安全策略。');
   return failure('launch','未能启动 Windows PowerShell 窗口组件。请检查系统和插件安装后重试。');
@@ -201,7 +218,7 @@ function spawnFailure(code) {
 
 // Consumes only the streams of an already launched renderer. This parser
 // cannot start a process, authorize an operation or supply an IPC identity.
-export function connectWindowPipe(child,workspace,{stop,receive,retire,signal}) {
+export function connectWindowPipe(child,workspace,{stop,receive,retire,signal,script}) {
   return new Promise((resolve,reject)=>{
     let ready=false,ended=false,earlyClose=false,retiring=false,buffer='',tail='',stage='',hresult='',policy=false;
     const canceled=()=>fail(failure('closed','已取消打开独立窗口。需要时请重新点击。'));
@@ -220,6 +237,8 @@ export function connectWindowPipe(child,workspace,{stop,receive,retire,signal}) 
     function diagnose(timeout=false){
       if(policy)return failure('policy','Windows PowerShell 的安全策略阻止了窗口脚本。请保留现有策略，联系管理员核对受信任的插件包。');
       if(stage==='timeout')return failure('timeout','工作区页面初始化超时。请保持窗口可见，稍后重试或从会话菜单打开轻量窗口。');
+      if(script && !earlyClose && !timeout && longWindowPath(script,workspace) &&
+          (!stage||['dependency','compile','resource'].includes(stage)))return pathFailure(workspace,stage,hresult);
       if(stage){
         const hint=stage==='profile'&&hresult===' 0x800700B7'
           ?'本地应用数据目录中有同名文件，无法建立工作区缓存。请检查 LuminaDSH 和 WebView2 目录后重试。'
@@ -232,7 +251,7 @@ export function connectWindowPipe(child,workspace,{stop,receive,retire,signal}) 
         :'轻量窗口启动超时。请检查 Windows PowerShell 是否可用，再重新打开。');
       return failure('launch','窗口脚本在确认显示前退出。请检查 Windows PowerShell 和插件文件，再重新打开。');
     }
-    child.on('error',e=>fail(spawnFailure(e?.code)));
+    child.on('error',e=>fail(spawnFailure(e?.code,workspace)));
     for(const stream of [child.stdin,child.stdout,child.stderr])stream?.on('error',()=>fail(diagnose()));
     // 'exit' can precede the final stderr bytes. FormClosed can likewise write
     // "closed" before ready on cancellation or an initialization exception.
@@ -327,8 +346,34 @@ function timeOf(event) {
   return Number.isFinite(value) && value>0 && value<=8640000000000000 ? value : null;
 }
 
+// The Host awaits Cordis disposers but has a five-second *total* shutdown
+// deadline. Wait in parallel for owned renderers, including views already
+// removed from the UI. Never hold up the Host indefinitely or scan profiles.
+export function windowRetirement(){
+  const children=new Set();
+  let pending,finish;
+  function track(child){
+    children.add(child);
+    child.once('close',()=>{
+      children.delete(child);
+      if(!children.size)finish?.();
+    });
+  }
+  function wait(){
+    return pending??=new Promise(resolve=>{
+      if(!children.size){resolve(true);return;}
+      const timer=setTimeout(()=>{finish=null;resolve(false);},2800);
+      finish=()=>{clearTimeout(timer);finish=null;resolve(true);};
+    });
+  }
+  // A view can leave the manager before the native process releases its
+  // WebView2 DLLs. Keep updates fenced until the child's 'close' event.
+  return {track,wait,active:()=>children.size>0};
+}
+
 export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating=()=>false }) {
   const views = new Map(), claims = new Map();
+  const retirement=windowRetirement();
   let disposed = false, starting = 0, revision = 0;
   const notices=windowWatch(views,()=>layout.version);
   const layout=windowLayout(views,write,notices.notify);
@@ -711,12 +756,13 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
       const slot=workspace?nextWorkspaceSlot(views.values()):null;
       let child;
       try { child=launchView(script,group,slot,options.appearance?.theme); }
-      catch(e) { throw e?.code==='windows/launch'?e:spawnFailure(e?.code); }
+      catch(e) { throw e?.code==='windows/launch'?e:spawnFailure(e?.code,workspace); }
+      retirement.track(child);
       view = { child, group, slot, workspace,pages:[],back:[],forward:[], selected:id, key:randomUUID(), life:new AbortController(), work:Promise.resolve(),
         queueSize:0, allowed:new Set(), projects:new Set(), offset:0, query:'', pulled:Date.now(), online:false };
       views.set(view.key,view);reserved=false;starting--;
       await connectWindowPipe(child,workspace,{
-        signal,stop:()=>stop(view),
+        signal,script,stop:()=>stop(view),
         retire:()=>{view.retiring=true;},
         receive:event=>{
           if(view.closed)return;
@@ -790,10 +836,12 @@ export function createDshWindows(ctx, { sourceFor, snapshotFor, list, isMutating
     return { active:true, sessionId:view.selected, windowRevision:layout.version };
   }
   function dispose() {
+    if(disposed)return retirement.wait();
     disposed = true;
     for (const view of views.values()) stop(view);
     notices.dispose();
+    return retirement.wait();
   }
-  return { open, sync, manage, watch, dispose, isSubmitting, invalidate, includes, hasOpen:()=>views.size+starting>0 };
+  return { open, sync, manage, watch, dispose, isSubmitting, invalidate, includes, hasOpen:()=>views.size+starting>0||retirement.active() };
 }
 
