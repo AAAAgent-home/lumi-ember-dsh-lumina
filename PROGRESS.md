@@ -1,99 +1,38 @@
-# 流眄 DSH Desktop 增强套件第二轮
+# 流眄综合套件开发进度
 
-当前为本地 0.0.1 候选开发中。完整交付、人工实操和独立技术复核分别记录。
+2026-12-30 · Windows 0.0.1-alpha.1。产品源码冻结在 `d9f053c`。后续复核工具、记录和截图均与该候选分开保存。[交付说明](DELIVERY.md)给出唯一发行 ZIP 及校验值，[上一候选](docs/history/0.0.1-alpha/README.md)留作对照。
 
-## 版本与隔离
+## 接续与归并
 
-开工基线 0.8.0-dev.2 在本地 Git 提交 `bc75dd0`，第一版接入为 `b43024c`。旧文档另存 `evidence/ASTRA/previous/`，旧 ZIP 原位保留。未发布或推送。实际核验版本为 Desktop、CLI、DSH 0.4.0-rc.1，Cordis 4.3.0。开发版桌面测试使用复制的原版应用代码和匹配版本 Electron，独立 DSH_HOME、DSH_AGENTS_HOME、用户数据、项目、临时目录和账号占位。所有记录来自自动生成样本，任务推理使用本地合成适配器，未接入个人账户和真实会话。旧皮肤工程只读，未执行历史清理。
+接手 `main 2fe31e1` 时仅 `lib/runtime.js` 有未提交修改。[快照](evidence/R3/MAIN/initial.json)保留文件摘要，已续接卡片直达全局外观的修改。A3、B3、C3 在各自副本完成关联安全、外观和原生窗口工作，主线按文件合并、联调并统一生成客户端。已有视觉原画、四张动态背景、八张静景、H3 片头和旧 ZIP 留存，不重复出图或替换。上一轮工程与检查记录见[历史进度](docs/history/0.0.1-alpha/PROGRESS.md)。
 
-主线负责共享接口、构建、发行与验收。A、B、C 各自独立的 `.astra/<代号>/src` 副本、单独测试数据与证据，使用 35821–29、35831–39、35841–49，主线 35810–19。三个子代理由 Codex 调度，NAS 现有 Qwen4 35B 八槽并发协助生成测试情景，证据在 `evidence/ASTRA/MAIN/nas-*.json`。未把源码、账号或会话发送到 NAS。协作中途新增的视觉工作在并发空位释放后派发，visual 只做四屏和逐张壁纸，h3 独占离线视频生成队列，主线独自接入入口。
+## 已安装候选与旧包对照
 
-## 实际进展
+下表的 Desktop 操作发生在 0.4.0-rc.1 隔离开发壳。安装助手与官方 CLI 使用项目内的 DSH 副本，各自基于独立临时目录。运行中确实创建 Windows 顶层窗口、读取 UI Automation 并操作 DSH。未完成原版签名程序的正常桌面环境验收。
 
-以下证据路径均相对于 `evidence/ASTRA/`。
-
-| 工作 | 进度和验证范围 | 复核材料 |
+| 项目 | 复现与修改 | 已核实的结果 |
 | --- | --- | --- |
-| 基线、短路径 | 实际发现短路径回归 14/15，长路径 15/15。已修正测试规范化 | MAIN/baseline*、C/C1.md |
-| 数据与删除 | A1–A6 已合并。两例危险调用均封堵，删除令牌一次性，执行端核实完整关联、活动、锁和结果。归档保留守卫、移动、分区与标签用真实持久化验证 | A/A1.md 至 A/A6.md |
-| 界面 | B1–B7 已合并。管理器、侧栏、宿主菜单、功能预设、整理、分叉、工作树实装。浏览器合成契约测试独立记录 | B/B1.md 至 B/B7.md |
-| 分叉及独立窗口 | C1–C4 已合并。临时仓库、真实 Host、同授权主窗和两个原生轻量副窗，归档与清理分离 | C/C1.md 至 C/C4.md |
-| Desktop 删除 | 真实合成任务运行时暂停，勾选保留，无自动继续。切走后由用户动作重新核对，4 目标和 5 目标各成功一组，归档样本各 1 条，重启后普通分叉保留，搜索无命中 | MAIN/delete-*-safety2、MAIN/delete-*-fourdone |
-| 搜索、分类和移动 | 默认搜索 4 条，含工具时 5 条。归档图文只读、130 条消息分页、项目归属和执行目录两个分支重启验证 | MAIN/organize*-organize1 |
-| 菜单、复制和设置 | Web 隔离剪贴板核对 8 种结果、非当前行、原生菜单和回链。桌面验证独立关闭两个外观模块、14 次切换和重启自定义预设 | MAIN/copy-copy-web2、MAIN/settings*-ds-prefs |
-| 实际分叉与工作树 | Desktop 选中历史消息截止，切换项目及预设。Git 同文件部分暂存、选中一个未跟踪项、排除其他，源保持；单条与批量归档恢复均重启核验。关闭全部带入后另建干净检出，返回主目录后单独移除，分支、提交和会话仍保留 | MAIN/fork*-forkdesk2、MAIN/archive-*-forkdesk2、MAIN/trees*-forkdesk2 |
-| 双副窗 | 主线复测通过新建、切换、草稿、同会话、任务中关闭、重连、主窗审批一次、缺失与错版及启动失败。轻量工作区与官方完整编辑器功能有差异 | MAIN/windows-01 |
-| 动效与桌宠 | Remotion 在构建期采样弹簧曲线，用户无需安装 React 工具。全息四屏原位、深浅、OS 降低动态、独立关闭皮肤和切回原版通过 Desktop | MAIN/rig-v0a、visual-lab/r01/00-holo |
-| 首批测试清理 | 51 个标记根的 877 个 v4 会话头逐一核对，目录复查剩余 0。只处理本轮工具自建数据 | MAIN/retired-batch01.json |
+| 连续开窗 | [旧包快速按键](evidence/R3/MAIN/alpha-burst/report.json)在 120 毫秒间隔下仅出现一窗。[依次操作](evidence/R3/MAIN/alpha-serial/report.json)成功，但窗口起点完全相同。修正并发入口、初始位置、就绪检查与诊断 | [快速按键](evidence/R3/MAIN/final-burst/report.json)得到两个 PID。[窗口管理、两次快捷键和副窗新建](evidence/R3/MAIN/final-views/report.json)得到四个不同句柄、四处起点，逐一关闭和重开通过 |
+| 发送与草稿 | 检查主窗新开、非当前行右键、侧栏收放、切会话、轻量窗和重开 | [同一配置的三个回合](evidence/R3/MAIN/final-journey/report.json)通过 DSH 自带 Messages 连接到本地固定流式回复，主窗草稿保留。未调用真实外部模型 |
+| 关闭回收 | [C3 复现](evidence/R3/C/retire/C3-2.md)发现提前上报关闭和标志先被删两个问题。改为区分退出中与释放完成，核对组归属 | [快速关闭](evidence/R3/MAIN/final-quick-close/report.json)和实窗组均检查了结束后的私有目录残留。若其他进程持有文件或归属不明，保留目录 |
+| 关联删除 | 旧逻辑将已加载等同运行。区分任务、挂接、窗口、索引冲突，复核父级、租约、修订、来源与归档状态 | [范围变化](evidence/ASTRA/MAIN/delete-scope-r3-audit/report.json)和[空闲占用](evidence/ASTRA/MAIN/delete-held-r3-audit/report.json)停下。[关联组、取消、批量、归档直接删除](evidence/ASTRA/MAIN/delete-family-r3-audit/report.json)及[重启后复查](evidence/ASTRA/MAIN/delete-familycold-r3-audit/report.json)验证 3 + 4 + 1 条合成记录，留存普通分叉与无关记录。这组使用合成数据插件 |
+| 衣装与外观 | 统一侧栏、紧凑栏和副窗的入口。显示当前范围、继承、预览及保存反馈。切明暗时文字和背景同步更新 | [初次切换](evidence/R3/MAIN/final-seed/report.json)、[重拍画面](evidence/R3/MAIN/final-looks/report.json)、[重启恢复](evidence/R3/MAIN/final-restore/report.json)、[紧凑入口](evidence/R3/MAIN/final-rail/report.json)、[副窗与窄窗](evidence/R3/MAIN/final-remote/report.json)、[标题栏采样](evidence/R3/MAIN/final-theme/caption.json) |
+| 壁纸重启 | 启动前段先做同源可用性检查。已确定的目标尽早加载。会话覆盖可以先解码，等主视图确认再显示 | [六次重启](evidence/R3/MAIN/wallpaper.json)的全局静景加载相对侧栏节点均提前 89 毫秒。会话项分别晚 2562、2394、3046 毫秒，三次元素绘制时间均与浏览器首次内容绘制相同。全局没有元素绘制事件，不能据此断言提前多少毫秒可见 |
+| 动静切换 | [首次记录](evidence/R3/MAIN/final-cycle/report.json)从图库打开到切换后捕获一次旧视频请求，缺少点击时刻。测试工具新增网络与点击时间对照 | [跨循环复测](evidence/R3/MAIN/final-cycle2/report.json)与[常速复测](evidence/R3/MAIN/final-cycle3/report.json)切入静景后均零视频请求，旧播放器断开、暂停、清空来源，切回后仍为低动态。首次请求原因尚未确证 |
 
-## 已定位并复测的问题
+## 同一包配合成样本的实窗检查
 
-1. 早期合成记录缺失真实模型在重启时要求的受保护系统头。已更正生成器，重新创建全新样本验证，未修改既有历史。原错误在 MAIN/delete-diagnose-safety-run。
-2. Desktop 会重挂接上次选中的空闲会话。保持禁止删除，手动切到另一会话并重新预检。早期挂接截图保留在 MAIN/delete-commit-safety2/failure.png，与后续成功截图分开识别。
-3. 切换前台会话后，侧栏重建可能打断菜单。现在活动菜单期间推迟重建，并跳过显示数据相同的列表替换。复制联测通过。
-4. Windows 工作目录所有者权限由宿主验证。仅对该类验收使用当前用户所有的专属临时根，未改 ACL 和执行策略。真实开发壳的 mandatory-status 缺少处理器、开发 CSP 提示与退出时连接关闭的日志在审查中保留。
+- [四窗实测](evidence/ASTRA/MAIN/r3-final-hub/index.html)验证前进、后退、独立草稿、同一会话两窗同步、排布与关闭。两次计数均为 17。全景图按逐窗坐标复排，包含负坐标显示器。平铺时四个窗口各为 1920 × 1038。
+- [静景逐张保存](evidence/ASTRA/MAIN/r3-final-gallery/W-desktop.json)和[冷启动](evidence/ASTRA/MAIN/r3-final-gallery-cold/W-desktop.json)确认八幅轻量静景、深色高清星坠镜湖、857 × 1152 窄窗、恢复温室初晴和零壁纸视频请求。
+- [五阶段共存](evidence/ASTRA/MAIN/coexist-r3-neighbor/)的菜单数量为 10、18、10、18、10。测试邻插件笔记修订从 1 连续到 5，目标始终是同一条非当前记录，原生发送与历史仍可用。
+- [占用保护](evidence/ASTRA/MAIN/r3-final-guard2/W-desktop.json)重新核对窗口引用，[分叉后独立继续](evidence/ASTRA/MAIN/r3-final-fork2/W-desktop.json)核对前四条消息和源会话。先前一次[退出超时](evidence/R3/MAIN/retire-transition.md)单列。实窗关闭后需要等待 WebView2 释放，立即结束宿主可能留下临时数据。
 
-后续工作包括视觉循环与启动片的挂载和解码检查、主机与长列表性能验证、完整离线分发、干净环境安装与回退及证据冻结。用户实操和独立技术审核未签署。
+## 补充验证的范围
 
-## 09:47 UTC · 工作区、视频和搜索
-
-- C5–C8 合入工作区模式和共用 WebView2 浏览进程。每个工作区使用隔离的 InPrivate Profile，关闭窗口、刷新列表与提交任务通过原宿主处理。C8 最小化内存提示在相同 DPI 下没有稳定收益，已撤回。可信复制、剪切与粘贴策略通过 41 项模拟检查。未读写系统剪贴板。
-- ws-n7 核实两个工作区同时运行本地测试模型、互不串稿、同会话同步、停止目标核对、审批回主窗、关闭后继续任务，以及 168/96 DPI 多屏来回移动。工作区未开启时无 WebView2 进程。ws-fork1 由管理器第 4 条历史消息分叉，保留 4 条可见消息，原记录未变，独立窗提交后得到新的合成回答。桌面开发启动阶段有更新检测 IPC 警告，停止阶段有连接断开和 503 日志，原始日志保留。
-- 画廊四组循环已用真实隔离 Desktop 前台取样。视觉工程 r01 另包，保留 01–04 与 06，05 未用。H3 常服 1440p 已生成，外勤版仍在生成期。优先低占用，未在插件启动时预读影片。旧版候选包只读。
-- A8 只在 DSH 提供的已校验会话数据服务内优化冷读，保留活动复核和完整搜索。合成对照详见 A/A8，主线 a8-c8.test.log 为 38 项定向回归。尚需与真实隔离环境耗时分开判读。
-- 第 3 批清理覆盖 18 个标记隔离根、680 份测试会话头，详见 retired-batch03.json。旧版兼容性、迁移保留和中间包测试见 bundle-legacy-*。新要求纳入同一轮，C9 负责本机管理操作，V6 提取静景集 01，主线接入工作区、设置及运行包并复测。
-
-## 10:32 UTC · 自由开窗和静景集 01
-
-- 工作区支持空白开窗、从任一已开窗口再次开窗、同会话多窗、前进后退、通知主窗、按编号聚焦、最小化、恢复、关闭、平铺和层叠。空白开窗不主动建立任务。标题带窗口编号，管理清单只含草稿存在标记。C9 处理工作区原生窗口排列。C10 接入轻量布局的聚焦、最小化与取消关闭，待主线混用验证。
-- 隔离桌面 ws-hub1 在管理动作时误开新窗口。修复清单刷新重建按钮和首次焦点问题后，ws-hub2 从真实主窗和副窗打开 4 个独立工作区，逐项通过。4 个矩形平铺在 2880 × 1716 可用区，自副窗层叠后每窗位移 61 px。关闭确认可取消，已打开草稿保留。前后均为 17 个活动会话，最后一窗关闭后临时 WebView2 组归零。MAIN/ws-hub2/index.html 根据真实 HWND 坐标复排逐窗截图，操作明细 W-desktop.json。surface04 为补充模拟检查。
-- 静景集 01 保留 8 张插画、2 种画质、8 个缩略图。4 个动态选项也使用独立缩略图。图集打开仅请求 12 张小图。stills-stillweb1 和 stills-stilldesk1、stills-restored-stilldesk1 分别在隔离 DSH Web 和隔离 Desktop 检查静态资源、冷启动回读、按会话覆盖、恢复继承、窄窗、三种阅读遮罩、静景期间无视频请求以及原视频释放。ws-hub2 的 03–07 记录副窗间同步。4 张动态壁纸、3 个旧版场景与自动选项保留。
-- performance-perfdesk4 为 180 条批次数据和原 19 条样本。刷新后侧栏保留 56 个直接子元素，三次热读 129 / 189 / 127 ms，末行键盘可达。空闲 3.3 秒 397 帧，间隔 p95 为 8.5 ms，插件未轮询全表。首次正文搜索 2239 ms、换页 1121 ms、缩小范围 1803 ms，交 A9 继续查。此组数据不代表所有硬件的性能。
-- 第四批清理的 6 个标记隔离根含 301 份测试会话头。移除后复核无剩余，见 retired-batch04.json。H3 外勤超分按资源排队。独立人工操作、审美和最终审核均未签认。
-
-## 11:02 UTC · 副窗实测、窄栏与二次搜索
-
-- ws-art2 和 ws-art2-cold 在独立工作区逐一选用 8 张静景，验证主窗设置同步、工作区切换高清、完全退出重开、窄窗与恢复跟随。ws-art1 时按钮的可访问名称带勾号使脚本定位不稳，改为稳定名称。工作区未创建壁纸视频播放器，主窗另有请求及释放记录。
-- windows-mix2 混用工作区和两个轻量窗口，测试切换默认布局、管理列表、最小化和草稿恢复、关闭后任务继续、审批只处理一次、模拟组件故障时主窗仍可用。早期 C10 单窗重复测试的自动权限审核认为可能已有实例而拒绝启动。确认本次进程为零、增加单实例保护后，缩小范围的复测获准并通过。
-- A9 在安全复查通过的短会话复用比对结果，不常驻正文。桌面 performance-perfdesk5 的 199 条合成样本，3 次热读 126 / 114 / 104 ms，翻页由 1121 降到 488 ms，收窄由 1803 降到 690 ms。首次完整查询从 2239 到 2258 ms，未改善。独立 Web 4 轮每次 8 次查询，行与片段一致，索引完成状态随宿主变化。
-- B11 的 264 px 侧栏与收起焦点修正，模拟检查从 12/19 到 19/19。no-model-offline2 在无模型密钥的 Desktop 跳过欢迎页，原生 Ctrl+N 提示与插件操作不重叠，管理器检索和归档图文预览可用。
-- 试用清单已生成离线版本。常服 H3 片头的首次播放互斥、失败恢复、宽窄窗口衔接和开销见 intro-introweb3、intro-perf-playday、intro-start-perf-playday。GPU 有其他任务时掉帧，仍需空闲复测。轨道场景双编码对照运行中。第 5 批移除 8 个自建测试根和 520 个合成记录头，复查无残留。
-
-## 12:23 UTC · 回归全绿与批次提交
-
-- 升级环境回归 15/15；套件 398/399 通过，1 项为真实树探针（LUMINA_TEST_TREE_PROBE=1 时运行）。沙箱内两项失败为 junction/硬链接权限限制，升级复测确认代码全绿。属自动化测试通过，真实隔离宿主验收分列在后。
-- 644e318 提交窗口聚合优化、副窗外观同步、H3 片头资产与落地过渡、发行工具链与回归并发上限。42 个文件。
-- H3 外勤尾段 i 待提交；拼接与 1080p 交付后 staging 并记录 media-lock。随后空闲复测轨道掉帧、inspector 共存测试与最终打包。
-## 13:00 UTC · 桌面共存实测与尾段等待
-
-- desktop-insp1 通过：真实隔离桌面宿主中插件与官方会话检查器共存，12/12 检查、0 异常；首跑冷启动超时留存为对照证据。
-- 尾段 i 待提交，ComfyUI 暂停中，等待子代理回复。
-
-## 13:10 UTC · 外勤 H3 超分完成
-
-- 外勤九段全部成功，起点为 0、16、32、48、64、80、96、112 各 21 帧，尾段为索引 128 起 13 帧。总 GPU 提示时间 2436.702 秒，显卡采样最高 8599 MiB，温度最高 76.32 ℃。
-- 尾段采用索引 128–140，而不是 120–140，符合九段门槛。与 H 段重叠 5 帧，成片 141 帧。提交余量窄门槛只用于该尾窗，记录在作业状态和资源复核中。
-- 已生成 2560×1440 母版、1920×1080 日用版和无损首帧。两版 Chrome 实播均到结尾，141 帧，掉帧 0，损坏帧 0。FFmpeg 海报与第 0 帧字节差为 0。
-- 离线评审页复核通过，外勤镜头可切换 3 个版本，6 个文件链接有效，页面错误和网络请求均为 0。
-- 接缝、同时间重叠、压缩、落幅和浏览器海报对照已写入 `visual-lab/boot-r01/evidence/H4-field.md`。评审入口已列出两版母版与回放记录。
-- `assets/boot` 暂未合入新外勤文件，仍由主线处理。静景集和既有视觉任务未重复派发。
-
-## 13:15 UTC · 田野片头交付、空闲复测与 0.0.1-alpha 候选冻结
-
-- 田野尾段 i 超分完成（2560×1440、24fps、13 帧），九窗母版拼接（141 帧、5.875 秒），1080p 成片与海报经 intro-release 双套装 staging 并写入 delivery.json；media-lock --record 固化 26 项。田野片头替换原 1024×576 回退件。
-- 田野片头实测：Web 完整播放 141/141 帧、掉帧 2、对齐误差 0.006px、淡入极光、单解码器；桌面同过；启动片头掉帧 2/141、claims [true,false]。轨道空闲复测 8/1174 掉帧（0.68%），对比负载 192/1167（16.5%），确认掉帧主因 GPU 竞争。
-- 版本定名 0.0.1-alpha：package.json、SUITE_VERSION、清单模板、README、MANUAL_TEST 同步；回归复跑 15/15（398/399，1 条件探针跳过）。
-- 候选冻结：dist/Lumina-DSH-0.0.1-alpha-Windows.zip，104,732,128 字节，SHA-256 ade40c4dd565000d4ed70abdbbd0c26e3e30dcd38ada2ecb0b1b5937042fee87，141 文件；旧候选 ZIP 保留。DELIVERY/SELF_REVIEW/CODEX_REVIEW 已更新；试用清单 30 项就绪。
-- 剩余：隔离测试根清理、用户实操验收、Codex 独立复核。
-
-## 13:25 UTC · 隔离测试根清理完成
-
-- batch07 退役最后 4 个隔离测试根（lumina-insp-01、fieldweb1、fielddesk1、orbit-ab2）：1477 文件、80 条合成会话记录头，残留 0。审计记录 evidence/ASTRA/MAIN/retired-batch07.json，ROUND-LOG 同步。
-- 七批合计退役 108 个隔离测试根、2800 条合成会话记录头；均为 isolation.json 标记的合成根，日常数据、个人配置、真实会话与构建基础设施未动。
-- 剩余：用户实操验收（MANUAL_TEST.md / 包内试用清单）与 Codex 独立复核；无自动化工作遗留。
-## 13:56 UTC · GitHub 仓库上线与首个 Release
-
-- 远程 origin 指向 https://github.com/zhjr2007/lumi-ember-dsh-lumina.git（公开空仓库，当日创建）。main 推送成功（30bd570），标签 v0.0.1-alpha 同步推送。
-- Release v0.0.1-alpha（预发布）创建，候选 ZIP 附件上传并核验：state=uploaded、104,732,128 字节与本地一致。
-- 认证经 Git Credential Manager（gh CLI 令牌过期未修复，GCM 对 git 与 API 均有效）。
-- DELIVERY.md 增加 GitHub 章节。
+- [A3 隔离 Web 实测](evidence/R3/A/README.md)包含已完成仍登记的子代理、挂接与真实任务自然结束。[A3 反例](evidence/R3/A/edge/README.md)以模拟数据核验索引和租约，补丁前 110/126，补丁后 126/126。
+- [B3 全局重启](evidence/R3/B/boot-wall/README.md)和[会话恢复实验](evidence/R3/B/session-boot/README.md)使用隔离 Web。12 次会话原逻辑样本中，等身份确认的中位数为 3434.9 毫秒，绑定后赋值只需 0.8 毫秒。此数据不与 Windows 结果合并。
+- [C3 独立组件](evidence/R3/C/C3-窗口组件.md)复现相同位置与错误分类问题，独立验证 WebView2、系统策略和退出。组件测试不覆盖主窗入口。
+- 本轮开发中间包另做了[分叉与文件迁移](evidence/ASTRA/MAIN/fork-r3-seed2/report.json)、[重启回读](evidence/ASTRA/MAIN/fork-restored-r3-seed2/report.json)、[独立窗口继续](evidence/ASTRA/MAIN/r3-fork3/W-desktop.json)、[Git 工作树和清理保护](evidence/ASTRA/MAIN/trees-r3-seed2/report.json)、[工作树重启](evidence/ASTRA/MAIN/trees-restored-r3-seed2/report.json)、[归档恢复](evidence/ASTRA/MAIN/archive-verify-r3-seed2/report.json)、[窗口引用拦截](evidence/ASTRA/MAIN/r3-window-guard02/W-desktop.json)、[静景逐张切换](evidence/ASTRA/MAIN/r3-gallery6/W-desktop.json)及[冷启动](evidence/ASTRA/MAIN/r3-gallery6-cold/W-desktop.json)。这些隔离宿主结果按当时包记录。
+- 本轮冻结源码的[便携回归](evidence/R3/MAIN/package-portable.log)为 15/15 组，其中逻辑 451/451。13 组浏览器模拟共 150 个检查。单页 5000 条模拟会话的[压力记录](evidence/R3/MAIN/packageui-performance/B9-after.json)中有一项 65 毫秒长任务。性能与窗口资源占用仍要在用户实际机器上验收。
+- 本轮[批次 08–13](evidence/ASTRA/MAIN/R3.md)退役 67 个有标记的隔离环境，覆盖 863 个合成记录头，复查原目录残留为零。已将 12 份清单实移至 `.astra/archive/r3/audit/`。只按本轮归属统计，不包含其他会话的复核批次。
+- 试装和旧版回退、已签名程序阻塞、样本销毁与其他插件共存的证据从[复核材料](CODEX_REVIEW.md)进入。用户人工清单保持空白。

@@ -1,145 +1,41 @@
-# 流眄 DSH 综合增强套件 · Codex 独立审核材料（CODEX_REVIEW.md）
+# 供独立 Codex 复核 · 0.0.1-alpha.1
 
-> 供 Codex 独立复核。**开发模型不代填审核结论。** Codex 需自行审查源码并复跑关键测试，结合用户实操记录（`MANUAL_TEST.md`）给出问题等级及复测意见。
+这里列的是开发者的复现线索和实测结果。独立结论留给复核者，不预填通过。新版本需要重新记录版本、Git 提交、TGZ 和 ZIP 摘要，并用新包重跑关键路径。
 
-## 变更范围
+## 从哪开始
 
-- 开发根目录 `D:\projects\DSH-plugin`，非 git 仓库（无提交步骤；差异以各 `evidence/*.md` 清单为准）。
-- 基线来源：复制旧工程 `D:\projects\novaiel\DSH时装装饰设计\GUI\13-流眄DSH-skin` 工作树（含未提交改动，HEAD `5e1b75b`），排除 `.git`、`archive/`、`qa/`、`node_modules`、`__pycache__`。旧工程只读参考，未改动。
-- 日常安装隔离：desktop profile 以 `link:` 指向旧工程；本副本独立，未触碰日常 `.dsh`。
+- 从 `2fe31e1` 到 `d9f053c894a021e470b5c4839345032082c6d1cc` 是本轮候选的产品变更。[交付说明](DELIVERY.md)记录 ZIP 的 SHA-256。[源码比对](evidence/ASTRA/MAIN/repro-r3-verified.json)记录离线重建结果。
+- [20 轮无夹具插件的 Desktop 对照](evidence/R3/MAIN/installed-summary.json)与附加的合成样本组分开列出。[96 张实测截图](evidence/R3/MAIN/index.html)可查看原图及每步记录。[四窗对照](evidence/ASTRA/MAIN/r3-final-hub/index.html)把四扇实窗的逐窗截图按 UI Automation 读取的坐标复排，没有抓取用户桌面。
+- 本机项目才有 `dist/`、`evidence/`、`.astra/` 和完整设计源。不要提交这些目录或分享真实测试配置。只拿到源码时，下面的原始证据校验需另备相同的本地材料。
+- 首要复核是[原版签名程序在全新 Windows 测试环境正常安装并实开副窗](docs/verification/Windows-隔离复核.md)。`.astra/runtime` 配合 Electron、Playwright 只是解包开发壳对照。原版两次容器启动错误为 `0x80000003`，没有进入插件。该路径尚未闭环。
 
-新增/改动（套件）：
-- `suite/`：model.js、host.js、host-adapter.js（主代理）；search.js、classify.js、move.js、copy.js、archive-safety.js、delete.js（A）；registry.js、presets.js、manager.js、sidebar.js、context-menu.js（B）；fork.js、worktree.js、window.js（C）。
-- `test/`：fixtures.js、mock-host.js（主代理）；各模块 *.test.mjs（A/B/C）；host-adapter.test.mjs、host-integration.test.mjs（主代理）。
-- `tools/regression.mjs`（主代理）；`PROGRESS.md`、`SELF_REVIEW.md`、`MANUAL_TEST.md`、`CODEX_REVIEW.md`、`DELIVERY.md`、`evidence/`。
+## 复现与核对
 
-## 基线差异
-
-- 原皮肤 `lib/`、`assets/`、`build.py`、`package.json`、`skin.json`、`cordis.patch.yml`、原 test-*.mjs 保持基线状态（`build.py --check`=BUILD_CURRENT）。
-- 套件为新增层（`suite/`、`test/`），不改原皮肤生成物。主代理对 `suite/model.js` 做过一次重写（兼容真实 DSH v4 事件形态），A/B/C 已确认与其兼容。
-
-## 复现命令
+在已经具备项目依赖与本地证据的 Windows 开发副本执行。复现标签需为尚未使用的名称。`--portable` 不运行需要原生 Git 或文件系统链接的两个测试文件。
 
 ```powershell
-cd D:\projects\DSH-plugin
-python build.py --check          # 期望 BUILD_CURRENT
-node tools/regression.mjs        # 期望 15/15 通过（原皮肤 + 套件 + 维护工具）
-# 分模块复跑（示例）：
-node --test test/delete.test.mjs        # 期望 11/11，DELETE=PASS
-node --test test/fork.test.mjs          # 期望 16/16，FORK=PASS
-node --test test/worktree.test.mjs      # 期望 21/21，WORKTREE=PASS
-node --test test/host-integration.test.mjs  # 期望 8/8
-node --test test/host-adapter.test.mjs      # 期望 5/5
+git diff --stat 2fe31e1 d9f053c -- lib suite assets package.json tools test
+python build.py --check
+python tools/checklist.py --check
+node tools/motion/build.mjs --check
+node tools/regression.mjs --portable
+python tools/reproduce.py audit-alpha1-01 --reference final-0-0-1-alpha-1 --commit d9f053c894a021e470b5c4839345032082c6d1cc
+python tools/lab/check-installed.py
+python tools/lab/review-tour.py --check
 ```
 
-套件合计 16 个测试文件、148/148 通过。原皮肤 12 个 test-*.mjs 全部通过。
+最后两个脚本读取已有结果并校验，其中 check-installed.py 会重算摘要 JSON。它们不会启动 DSH。运行浏览器图册检查可用 `node tools/lab/tour.mjs --candidate`，需已配置 Playwright 与独立 Chrome。每批真实测试新建专属目录，禁止把临时目录指到日常配置。更多步骤见[本机复测记录](evidence/R3/MAIN/README.md)。
 
-## 关键代码位置
+## 优先尝试推翻的结论
 
-- 删除安全固定用例：`suite/delete.js` `planBatchDelete`/`executeBatchDelete`；`suite/archive-safety.js` `collectDeleteTargets`/`precheckDelete`。测试 `test/delete.test.mjs`、`test/archive-safety.test.mjs`。
-- 搜索字段隔离：`suite/search.js` `searchSessions`（includeTools 默认 false）。测试 `test/search.test.mjs`。
-- 真实事件形态适配：`suite/model.js` `parseEvents`/`parseSessionHeader`/`buildRecordFromEvents`；`suite/host-adapter.js`。
-- 分叉继承与截止：`suite/fork.js` `planFork`。测试 `test/fork.test.mjs`。
-- 工作树清理提案：`suite/worktree.js` `proposeCleanup`/`applyCleanup`。测试 `test/worktree.test.mjs`（含真实 Git 临时仓库 1 例）。
-- 多窗口协调：`suite/window.js` `coordinateWindows`。测试 `test/window.test.mjs`。
-- 集成接线：`suite/host.js` `createSuite`。测试 `test/host-integration.test.mjs`。
+| 要检查的风险 | 代码和复核要点 |
+| --- | --- |
+| 开窗被吞、重叠或错误复用 | `lib/suite-window.js`、`suite/dsh-window.js`、`suite/dsh-webview.ps1`。用安装包从主窗、快捷键两次、右键、管理面板和副窗实开，核对句柄与边界、任务、草稿、关窗重开。旧包的重叠和双击丢失不能解释所有机器的失败。记录诊断阶段、策略、资源及握手，保留宿主身份校验 |
+| 退出竞争和后台资源 | 核实 `retiring` 后不再接纳该共享组，`closed` 与异常退出的清理顺序，拒绝无归属标记目录。观察 [C3 的复现](evidence/R3/C/retire/C3-2.md)及[四窗实际记录](evidence/ASTRA/MAIN/r3-final-hub/W-desktop.json)。性能评估要包括 WebView2 子进程和不同显示器缩放 |
+| 一条关联误判造成整批误删 | `suite/dsh-delete.js`、`suite/archive-safety.js`、`suite/server.js`、`lib/suite-dialog.js`。以合成数据检查完整组、父级补选、已完成代理、侧对话、普通分叉、窗口引用、归档、异步状态改变、过期令牌、锁冲突。精确核对正文、登记、项目索引、全文搜索及未选数据。冲突或状态不明不续删 |
+| 空闲与挂接混淆 | 案例见 [A3](evidence/R3/A/README.md)。完成仍登记不等于运行。被宿主持有的可写句柄不能强抢。检查重新核对后勾选是否保留，不能自动终止任务、自动确认或拆散受阻批次 |
+| 会话切换时闪错图、范围错写 | `lib/client-base.js`、`lib/runtime.js`、`lib/standalone.js`、`lib/wallpaper.js`。验证外观模块禁用、未确认身份、旧缓存、切换前后主副窗、Esc 和焦点。静景只请求选中 WebP 与缩略图，换回动态保留档位。追查[首次旧视频请求](evidence/R3/MAIN/final-cycle/report.json)和带时间的[两轮](evidence/R3/MAIN/final-cycle2/report.json)[复测](evidence/R3/MAIN/final-cycle3/report.json) |
+| 对其他插件的干扰 | [五阶段记录](evidence/ASTRA/MAIN/coexist-r3-neighbor/)仅覆盖一个合成邻居和 DSH 原生功能。再选实际需要兼容的插件，在独立虚拟机内测试菜单顺序、焦点、首启、重启、失效与卸载。不要向日常配置装试验包 |
+| 发布内容变化 | 复查 `package.json`、`build.py`、`tools/release.py`、`tools/share/`。只保留 0.4.0-rc.1 已验证范围与 x64 WebView2 原始许可。检查包里没有实验脚本、源 PNG、用户信息或依赖外部路径的启动项 |
 
-## 失败用例（开发期间已修复，供复核是否彻底）
-
-- worktree 真实 Git 用例：git 输出路径大小写规范化导致首轮失败（退出码 1），改小写比较后通过。请复核比较逻辑是否对大小写不敏感文件系统稳健。
-- window.js 降级分支不可达 bug 已修复。请复核降级路径覆盖。
-- proposeCleanup 补入状态不明阻止。请复核阻止条件完备性。
-
-## 未解决风险（需真实宿主联调）
-
-- 真实宿主 UI/跨窗/设置服务映射/菜单重渲染/真实行点击/跨窗同步/切换失败恢复未验证（本轮仅隔离模拟 + 真实文件只读 + 真实 Git 临时仓库）。
-- `executeMove` 原地改记录；真实持久化与重开生效目录（`ctx.workingDirectory.set`/`ctx.sessions.flush`）未验证。
-- 真实 DSH 分叉生效值与原生预设锁定行为未验证（原生 `fork` 请求不能指定其他预设，带已开始轮次的历史通常锁定预设）。
-- `retainOnArchive` 为服务级设置；无法保证保留时暂停受影响归档操作，不静默改共享配置。
-- 会话 `title` 不在会话文件内，真实标题需宿主标题服务提供（适配层缺省为空串，不伪造）。
-- 部分成功依赖宿主报告 `partialIds`；真实删除接口未必提供。
-
-## 审核结论（Codex 填写）
-
-- 问题等级：________
-- 复测意见：________
-- 是否通过独立复核：________
-- 备注：________
-
----
-
-# 第二轮审核材料（接入、真实宿主验证与 0.0.1-alpha 交付）
-
-> 供 Codex 独立复核。**开发模型不代填审核结论。**
-
-## 更正与仓库状态
-
-- 首轮材料中「非 git 仓库」表述已不适用：工作区已 `git init`，本地 `main` 分支，未配置远端、未推送。提交身份为 `Codex <codex@local.invalid>`。
-- 版本：`package.json` **0.0.1-alpha**；`suite/model.js` `SUITE_VERSION=0.0.1-alpha`；包名 `@lumi-ember/dsh-lumina`；peer `@deepseek-ai/cordis ~4.3.0` 与 `@deepseek-ai/dsh 0.4.0-rc.1` 均标 optional；`engines.dsh=0.4.0-rc.1`。
-
-## 当前候选包
-
-- `dist/Lumina-DSH-0.0.1-alpha-Windows.zip`，104,732,128 字节，SHA-256 `ade40c4dd565000d4ed70abdbbd0c26e3e30dcd38ada2ecb0b1b5937042fee87`。
-- 组件：`lumi-ember-dsh-lumina-0.0.1-alpha.tgz`（141 文件）、`Install.cmd`、`Uninstall.cmd`、`试用清单.html`、`安装与回退.md`、`SHA256SUMS.txt`。
-- 逐文件摘要与安装字节数：`evidence/ASTRA/MAIN/release-final/manifest.json`。
-- 上一候选 `dist/dsh-plugin-candidate-0.8.0-dev.2-20261229.zip`（SHA-256 `A2AF64999397E463E5CCA3BFE821D6701E490DE1BBB8BD64E981EF53C933AE00`）保留对照。
-
-## Codex 首轮问题的修复状态
-
-| 问题 | 状态 | 证据 |
-| --- | --- | --- |
-| suite/ 未接入 lib/index.js、lib/client.js 与构建入口 | 已接入并经真实隔离宿主验证 | `lib/index.js`→`suite/server.js`；`build.py` 重建 client；`desktop-insp1` 等 |
-| 发布文件清单与 DSH 兼容范围 | 已核实：白名单 141 文件、peer optional、engines 0.4.0-rc.1 | `tools/release.py` inspect；`evidence/ASTRA/MAIN/release-final/manifest.json` |
-| 管理器/侧栏/右键/预设的宿主 UI 集成 | 已接入，真实隔离宿主可操作 | `desktop-insp1` 12/12、`coexist-neighbor1` 5 阶段、`windows-mix2` |
-| suite/host.js 删除目标与数组传参 | 已修复（委派 collectDeleteTargets 等） | `suite/host.js` 92–96 行；`test/host-integration.test.mjs` 8/8 |
-| suite/delete.js 无确认回调仍执行 | 已修复（无 confirm → blocked/confirmation-required） | `suite/delete.js` 87–90、110、116 行；`test/delete.test.mjs` 11/11 |
-| 分叉/Git 工作树/多窗口停留规划对象 | 分叉续跑与多窗口已真实接线；工作树真实仓库清理留用户实操 | `56745fb`、`windows-mix2`、`test/worktree.test.mjs` 21/21 |
-| Windows 临时目录短路径致工作树测试失败 | 已处理（短路径 8.3 形式经 realpath 校验） | 回归 15/15 |
-| 148 项测试不能代替真实宿主验收 | 已补真实隔离宿主验证（见下） | `desktop-insp1`、`intro-fieldweb1/fielddesk1`、`decode-orbit-ab2` |
-
-## 复现命令（第二轮）
-
-```powershell
-cd D:\projects\DSH-plugin
-# 回归（沙箱外运行：Electron 与附件持久化受沙箱限制；可设 LUMINA_TEST_CONCURRENCY 限并发）
-node tools/regression.mjs                      # 期望 15/15；套件 398/399（1 条件探针跳过）
-python build.py --check                        # 期望 BUILD_CURRENT
-python tools\checklist.py --check              # 期望 MANUAL_CHECKLIST_OK 30
-python tools\still-release.py --check          # 期望 8 图 24 WebP
-python tools\media-lock.py                     # 期望 MEDIA VERIFIED 26
-python tools\webview-sdk.py --check            # 期望 SDK 1.0.4402.50 核验
-# 真实隔离宿主测试需沙箱外运行，并设置：
-#   NODE_PATH 指向本机 playwright-core 所在 node_modules（或 .astra\pw-shim 垫片）
-#   CHROME_PATH 指向本机 chrome.exe
-node test\official-inspector.mjs --isolated-desktop <tag> --preinstalled   # 期望 report.json ok=true
-node tools\lab\intro.mjs web <name> --h3 --field        # 田野片头 Web 播放
-node tools\lab\intro.mjs desktop <name> --h3 --field   # 田野片头桌面播放
-node tools\lab\intro-start.mjs desktop <name> --h3 --field  # 启动片头（复用同名 lab）
-node tools\lab\decode.mjs desktop <name>               # 轨道壁纸解码（空闲时复测）
-python tools\release.py                               # 重建候选包并核对冻结校验值
-```
-
-## 第二轮关键证据索引
-
-- `evidence/ASTRA/MAIN/desktop-insp1/`：桌面共存 12/12（NOTE.md 说明冷启动对照）。
-- `evidence/ASTRA/MAIN/coexist-neighbor1/`：五阶段共存（before/enabled/disabled/restored/removed）。
-- `evidence/ASTRA/MAIN/intro-fieldweb1/`、`intro-fielddesk1/`、`intro-start-fielddesk1/`：田野 H3 片头播放与启动（掉帧 2/141，对齐 0.006px，claims [true,false]）。
-- `evidence/ASTRA/MAIN/decode-orbit-ab2/`：轨道空闲复测（8/1174 掉帧；负载对照 `decode-orbit-ab1` 192/1167）。
-- `evidence/ASTRA/MAIN/windows-mix2/`、`no-model-offline2/`：多窗口与无密钥 Desktop。
-- `evidence/ASTRA/MAIN/ws-art2/`、`ws-art2-cold/`：静景集主副窗选用与重启回读。
-- `evidence/ASTRA/MAIN/regression-alpha2.log`：回归 15/15。
-- `evidence/ASTRA/MAIN/intro-package/delivery.json`、`tools/share/media.json`：H3 双套装交付与媒体锁。
-
-## 剩余风险（请 Codex 重点复核）
-
-- 真实宿主分叉生效值与原生预设锁定行为；`executeMove` 真实持久化与重开生效目录；真实标题服务；删除接口 `partialIds` 未必提供。
-- Desktop 冷启动延迟（首跑可能超过常规等待）；GPU 有其他任务时壁纸掉帧上升（已记录对照数据）。
-- 沙箱限制项（Electron、硬链接、junction、附件持久化）在目标用户机器上的等价行为。
-- 用户最终实操与验收尚未完成（`MANUAL_TEST.md` / 包内试用清单待填）。
-
-## 审核结论（Codex 填写）
-
-- 问题等级：________
-- 复测意见：________
-- 是否通过独立复核：________
-- 备注：________
+**建议继续作为预发布候选。** 用户实际故障的原始错误码、正常签名环境冷启、真实模型与完整第三方组合均未验收。请独立记录能重现的失败、严重度、环境、截图及推荐处理，再由用户决定。

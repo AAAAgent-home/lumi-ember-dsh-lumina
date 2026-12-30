@@ -168,13 +168,53 @@ export async function verifyLooks({page,app,startWindow,btn,shot,ui,until,note,p
    if(phase==='cycle'){
      await inspect('40-dynamic-cold');await motion();await inspect('41-dynamic-boot');
      const video=await page.locator('#lumina-scene video').elementHandle();
-     await open();const from=images.length;
-     await choose(still2);await esc();await expect(still2);await wait(1200);
+     // The old clip is still playing while the user is browsing the picker.
+     // Keep the wide observation interval and correlate it with the actual
+     // selection. Do not classify pre-click loop requests as still playback.
+     const trace=await page.context().newCDPSession(page),requests=[];
+     trace.on('Network.requestWillBeSent',e=>{
+       const file=e.request.url.split('/skin-assets/lumina-amber/')[1]?.split(/[?#]/)[0];
+       if(file&&/^walls\/.+\.mp4$/.test(file)){
+         const range=Object.entries(e.request.headers).find(([key])=>key.toLowerCase()==='range');
+         requests.push({file,ms:e.wallTime*1000,range:range?.[1]??null,method:e.request.method});
+       }
+     });
+     await trace.send('Network.enable');
+     const from=images.length;
+     await open();
+     await page.evaluate(id=>{
+       const pick=document.querySelector('[data-lm-wall-choice="wall-'+id+'"]');
+       const el=document.querySelector('#lumina-scene');
+       const stamp=()=>performance.timeOrigin+performance.now();
+       const m=window.__lmReleaseTrace={picker:stamp()};
+       pick.addEventListener('click',()=>{m.click=stamp();},{capture:true,once:true});
+       const listener=new MutationObserver(()=>{
+          if(el.dataset.lmWall===id&&!el.querySelector('video')){
+            m.still=stamp();listener.disconnect();
+          }
+       });
+       listener.observe(el,{childList:true,subtree:true,attributes:true,attributeFilter:['data-lm-wall','data-wallpaper-status']});
+     },still2);
+     const wide=process.argv.includes('--trace-loop');
+     if(wide){
+       const duration=await video.evaluate(n=>n.duration);
+       assert.ok(duration>0&&duration<30);
+       // Hold the gallery across a real loop, without seeking the clip.
+       await wait(Math.ceil(duration*1000)+800);
+     }
+     await choose(still2);await esc();await expect(still2);await wait(wide?17400:1900);
      const status=await inspect('42-still-swap');
      const abandoned=await video.evaluate(n=>({connected:n.isConnected,paused:n.paused,src:n.hasAttribute('src')}));
      await video.dispose();
-     const extra=images.slice(from).filter(f=>/^walls\/.+\.mp4$/.test(f));
-     note('release',{...abandoned,videos:extra,mode:status.motion});
+     const interval=await page.evaluate(()=>({...window.__lmReleaseTrace,end:performance.timeOrigin+performance.now()}));
+     await trace.detach();
+     const gallery=images.slice(from).filter(f=>/^walls\/.+\.mp4$/.test(f));
+     const extra=requests.filter(q=>q.ms>=interval.click).map(q=>q.file);
+     note('release',{...abandoned,videos:extra,mode:status.motion,interval,gallery,
+       requests:requests.map(q=>({...q,afterClickMs:Math.round(q.ms-interval.click)}))});
+     assert.ok(interval.picker<=interval.click&&interval.click<=interval.still&&interval.still<interval.end);
+     assert.deepEqual(requests.map(q=>q.file),gallery,'both network observers must agree');
+     if(wide)assert.ok(interval.end-interval.still>16000);
      assert.equal(status.motion,'low');assert.equal(status.videos,0);
      assert.ok(!abandoned.connected&&abandoned.paused&&!abandoned.src);
      assert.deepEqual(extra,[]);

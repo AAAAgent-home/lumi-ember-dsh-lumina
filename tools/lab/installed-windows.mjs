@@ -91,6 +91,14 @@ try{
    }));
    if(!fresh)note('capture-frame-timeout',{label});
    await wait(380);
+   // In a background Electron window the first surface copy can still be one
+   // operation behind the DOM. Ask Chromium for its current compositor frame.
+   if(process.argv.includes('--page-shot')){
+     const bytes=await page.screenshot({type:'png',scale:'css',timeout:18000});
+     assert.ok(bytes.length>1500,'Empty DSH surface');
+     fs.writeFileSync(join(proof,label+'.png'),bytes);
+     return;
+   }
    const windowHandle=await app.browserWindow(page);
    try{
      const data=await windowHandle.evaluate(async w=>(await w.webContents.capturePage()).toPNG().toString('base64'));

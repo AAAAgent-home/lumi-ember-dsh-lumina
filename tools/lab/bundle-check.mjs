@@ -30,6 +30,19 @@ if(helpers){
  assert.equal(staging,join(project,'.astra',release==='final'?'pack-final':join('packs',release)));
  assert.equal(dirname(helpers),join(staging,'解压安装 测试'));
 }
+const rollback=opts.includes('--verify-rollback');
+const packageVersion=rollback?'0.0.1-alpha':pkg.version;
+const record=rollback?'rollback-'+mode:mode;
+if(rollback){
+ assert.ok(['manual','list','remove'].includes(mode));
+ if(mode==='manual'){
+   assert.equal(release,'final');
+   const pre=JSON.parse(fs.readFileSync(join(box.profile,'package.json')));
+   assert.ok(!pre.dependencies?.[pkg.name]&&!pre.dsh.profile.bundles.includes(pkg.name));
+   const from=JSON.parse(fs.readFileSync(join(out,'remove.json')));
+   assert.equal(from.version,pkg.version);assert.equal(from.added,false);
+ }
+}
 let command=mode==='version'||mode==='list'||mode==='manual'||seed?cli:join(helpers,mode==='remove'?'Uninstall.cmd':'Install.cmd');
 assert.ok(!/["%!\r\n]/.test(command+cli));
 const env={...box.env,npm_config_offline:'true',npm_config_fetch_retries:'0',npm_config_store_dir:join(box.lab,'store'),
@@ -91,11 +104,13 @@ if(seed){
 }
 let args=mode==='version'?'--version':mode==='list'?'plugin --profile desktop list':'"'+cli+'"';
 if(mode==='manual'){
- const archive='lumi-ember-dsh-lumina-'+pkg.version+'.tgz';
+ const archive='lumi-ember-dsh-lumina-'+packageVersion+'.tgz';
  const labCache=join(box.local,'LuminaDSH','manual');
  const original=join(helpers,archive);
  assert.match(release,/^[a-z0-9-]{1,30}$/);
  const audit=JSON.parse(fs.readFileSync(join(root,'evidence/ASTRA/MAIN/release-'+release,'manifest.json')));
+ assert.equal(audit.version,packageVersion);
+ if(rollback)assert.equal(audit.packageSha256,'8f12ad6eb9b1a85ec2ca7455913a60424cc57646dd3c21a8bb3fe6cc519f8636');
  assert.equal(hash(original),audit.packageSha256);
  fs.mkdirSync(labCache,{recursive:true});assert.equal(fs.realpathSync.native(labCache),labCache);
  const copy=join(labCache,archive);assert.ok(!/["%!\r\n]/.test(copy));
@@ -129,7 +144,7 @@ const run=spawnSync(join(process.env.SystemRoot,'System32/cmd.exe'),['/d','/s','
 const log=(String(run.stdout)+'\n'+String(run.stderr)+'\n'+String(run.error||'')).replace(/\x1b\[[\d;]*m/g,'')
  .replaceAll(box.lab,'<lab>').replaceAll(project,'<project>').replace(/https?:\/\/\S+/g,'<url>').replace(/([A-Z]:\\Users\\)[^\\]+/ig,'$1<user>');
 console.log(mode,run.status,log.slice(-780));
-fs.writeFileSync(join(out,mode+'.log'),log);
+fs.writeFileSync(join(out,record+'.log'),log);
 const manifest=JSON.parse(fs.readFileSync(join(box.profile,'package.json')));
 if(['deny','wrong-version','legacy-deny'].includes(mode)){
    if(mode==='wrong-version')assert.match(log,/Expected Desktop 0\.4\.0-rc\.1\. Detected 0\.3\.0/);
@@ -147,7 +162,7 @@ if(['install','reinstall','manual','remove'].includes(mode)){
  assert.equal(manifest.dsh.profile.bundles.includes(pkg.name),added);
  assert.equal(!!manifest.dependencies?.[pkg.name],added);
  assert.equal(fs.existsSync(dest),added);
- const data={version:pkg.version,mode,added,synthetic,code:run.status};
+ const data={version:packageVersion,mode,added,synthetic,code:run.status};
  if(added){
    const physical=fs.realpathSync.native(dest);
    const allowedVirtualStore=relative(join(box.profile,'node_modules','.pnpm'),physical).replaceAll('\\','/');
@@ -155,7 +170,7 @@ if(['install','reinstall','manual','remove'].includes(mode)){
    data.layout=physical===dest?'hoisted':'pnpm-local-virtual-store';
    assert.ok(release,'Unrecognized staging path');
    const audit=JSON.parse(fs.readFileSync(join(root,'evidence/ASTRA/MAIN/release-'+release,'manifest.json')));
-   assert.equal(audit.version,pkg.version);
+   assert.equal(audit.version,packageVersion);
    assert.equal(audit.fileCount,Object.keys(audit.contents).length);
    for(const [file,{bytes,sha256}]of Object.entries(audit.contents)){
      assert.ok(file&&!isAbsolute(file)&&!file.split(/[\\/]/).includes('..'));
@@ -192,6 +207,6 @@ if(['install','reinstall','manual','remove'].includes(mode)){
      assert.ok(fs.existsSync(join(box.profile,'node_modules',id,'package.json')));
    }
  }
- fs.writeFileSync(join(out,mode+'.json'),JSON.stringify(data,null,2));
+ fs.writeFileSync(join(out,record+'.json'),JSON.stringify(data,null,2));
 }
 console.log('PASS bundled '+mode);

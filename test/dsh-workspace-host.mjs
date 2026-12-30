@@ -134,7 +134,12 @@ async function exercise() {
     }
     if(await page.getByText('开始使用',{exact:true}).isVisible())await page.getByRole('button',{name:'关闭',exact:true}).last().click();
     assert.deepEqual(await windows(),[]);
-    note('cold',{nativeWorkspaceCount:0});
+    const privatePool=join(box.local,'LuminaDSH/WebView2');
+    const groupCount=()=>fs.existsSync(privatePool)?fs.readdirSync(privatePool).length:0;
+    note('cold',{nativeWorkspaceCount:0,privateProfiles:groupCount()});
+    if(process.argv.includes('--smoke')||process.argv.includes('--fork-window')){
+      assert.equal(groupCount(),0,'A prior private profile remains. Use a new isolated input for this run.');
+    }
     const side=n=>page.locator('[data-lm-session-id="'+id(n)+'"]:visible').first();
     const clickMenu=async n=>{
       await wait(600);
@@ -440,7 +445,8 @@ async function exercise() {
       assert.ok((await preview(info.sessionId)).some(v=>v.text==='W1 分叉后独立继续'));
       await child.shot('fork-04-continue');
       await child.call('close');await until(async()=>!(await windows()).length,'关闭新窗口');
-      await until(()=>!fs.readdirSync(join(box.local,'LuminaDSH/WebView2')).length,'释放窗口');
+      await until(()=>groupCount()===0,'释放窗口');
+      note('after-release',{privateProfiles:groupCount()});
       note('fork-in-window',{oneFork:true,sessionId:info.sessionId,cutoff:info.cutoffSeq,messages:4,agentPreset:info.agentPreset,model:info.model,sourceUnchanged:true,continuedInNewWindow:true});
       return;
     }
@@ -496,6 +502,10 @@ async function exercise() {
     if(process.argv.includes('--smoke')){
       await a.call('close');await wait(350);await a.click('丢弃并关闭');
       await until(async()=>!(await windows()).length,'关闭工作区');
+      // The HWND disappears before the WebView2 process has released its
+      // profile. Keep the owner alive for the normal bounded release.
+      await until(()=>groupCount()===0,'关闭工作区后等待释放');
+      note('after-release',{privateProfiles:groupCount()});
       note('smoke','success');return;
     }
     const b=await open(7,a);
