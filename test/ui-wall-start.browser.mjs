@@ -17,7 +17,7 @@ const html='<!doctype html><meta charset="utf-8"><body data-ds-light-theme><div 
 const images=files=>files.filter(s=>/^(?:stills|walls)\/(?!thumbs\/).*\.webp$|^(?:everyday|field)-observatory\.webp$/.test(s));
 const videos=files=>files.filter(s=>s.endsWith('.mp4'));
 function adapter({active=null,hint=null,ready=false,phase='loading',stored=true,overrides={},enabled=true,values={},denied=0,dormant=false,
-  owner=null,delay=0,headDelay=0,ownerError=0,ownerNext=null,subagent=false,hang=false}){
+  owner=null,delay=0,headDelay=0,headHang=false,ownerError=0,ownerNext=null,subagent=false,hang=false}){
  if(stored){
    localStorage.setItem('lumina:standalone:v1',JSON.stringify({enabled,values:{sceneChoice:'wall-lm-still-glasshouse',wallpaperMode:'low',...values}}));
    localStorage.setItem('lumina:session-appearance:v2',JSON.stringify(overrides));
@@ -39,6 +39,7 @@ function adapter({active=null,hint=null,ready=false,phase='loading',stored=true,
  window.fixture={
    bind:id=>{active=id;ready=true;for(const fn of [...listeners])fn();},
    dispose:()=>{for(const f of cleanups.reverse())f();return listeners.size;},
+   hint:id=>{hint=id;for(const fn of [...listeners])fn();},
    probes:0,settings:0,aborted:0,mounted:[],unexpected:[],slots:[],
  };
  const wait=ms=>new Promise(done=>setTimeout(done,ms));
@@ -51,7 +52,12 @@ function adapter({active=null,hint=null,ready=false,phase='loading',stored=true,
  }).observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['src','hidden']});
  window.fetch=denied||dormant||owner!==null?async(input,init)=>{
    if(input.endsWith('/skin.css')&&init?.method==='HEAD'){
-     window.fixture.probes++;if(headDelay)await wait(headDelay);return new Response(null,{status:denied||200});
+     window.fixture.probes++;
+     if(headHang&&window.fixture.probes===1){
+       init.signal?.addEventListener('abort',()=>window.fixture.headAborted=true,{once:true});
+       return new Promise(()=>{});
+     }
+     if(headDelay)await wait(headDelay);return new Response(null,{status:denied||200});
    }
    if(input==='/api/dsh/lumina-boot/claim')return json({play:false});
    if(input==='/api/dsh/lumina-suite'&&init?.method==='POST'&&init.credentials==='same-origin'&&init.cache==='no-store'&&init.headers['X-Lumina-Suite']){
@@ -84,6 +90,9 @@ async function run(label,opts,exercise){
      if(pathname==='/client.js')return route.fulfill({path:process.env.LM_WALL_CLIENT||join(root,'lib/client.js')});
      if(/^\/skin-assets\/lumina-amber\/(?:[a-z-]+\/)*[a-z0-9-]+\.(?:webp|png|svg|css|mp4)$/.test(pathname)){
        const file=pathname.slice(base.length);files.push(file);
+       if(file===opts.lost&&files.filter(f=>f===file).length<=(opts.losses??1)){
+         return route.fulfill({status:503,headers:{'cache-control':'no-store'},body:'synthetic transport reset'});
+       }
        if(file===opts.stall){stalled.push([route,file]);return;}
        return fulfill(route,file);
      }
@@ -111,6 +120,66 @@ async function run(label,opts,exercise){
 }
 try{
  const overrides={one:{sceneChoice:'wall-'+water,outfit:'field'}};
+ await run('stalled-guard',{owner:true,headHang:true},async({page,check})=>{
+   await page.waitForTimeout(220);
+   assert.equal(await page.locator('#lumina-scene').count(),0);
+   await check(gardenPath);
+   assert.equal(await page.evaluate(()=>window.fixture.probes),2);
+   assert.equal(await page.evaluate(()=>window.fixture.headAborted),true);
+ });
+ await run('stale-global-hint',{owner:true,overrides,hint:'two'},async({page,bind,check})=>{
+   await page.waitForTimeout(220);
+   assert.equal(await page.locator('#lumina-scene-image').getAttribute('src'),null);
+   await bind('one');await check(waterPath);
+   assert.ok((await page.evaluate(()=>window.fixture.mounted)).every(src=>src.endsWith('/'+waterPath)));
+ });
+ await run('late-hint',{owner:true,overrides},async({page,files,bind,check})=>{
+   await page.waitForTimeout(150);
+   assert.deepEqual(images(files),[]);
+   await page.evaluate(()=>window.fixture.hint('one'));
+   await page.waitForTimeout(240);
+   assert.deepEqual(images(files),[waterPath]);
+   assert.equal(await page.locator('#lumina-scene-image').getAttribute('src'),null);
+   await bind('one');await check(waterPath);
+   assert.deepEqual(images(files),[waterPath]);
+ });
+ await run('cold-preload-lost',{owner:true,lost:gardenPath},async({page,files,check})=>{
+   await check(gardenPath);
+   assert.deepEqual(images(files),[gardenPath,gardenPath]);
+   assert.deepEqual(videos(files),[]);
+   assert.equal(await page.locator('#lumina-scene').getAttribute('data-wallpaper-status'),'illustration');
+ });
+ await run('low-motion-poster-lost',{lost:'walls/aurora.webp'},async({page,files,show,set,check})=>{
+   await check(gardenPath);await show();await set('sceneChoice','wall-aurora');
+   await page.waitForFunction(()=>document.querySelector('#lumina-scene')?.dataset.wallpaperStatus==='low');
+   assert.deepEqual(images(files),[gardenPath,'walls/aurora.webp','walls/aurora.webp']);
+   const first=files.findIndex(f=>f.endsWith('.mp4'));
+   assert.ok(first>files.lastIndexOf('walls/aurora.webp'));
+   assert.ok(videos(files).every(f=>f==='walls/aurora-low.mp4'));
+ });
+ await run('transient-image',{lost:waterPath},async({page,files,show,set,check,shot})=>{
+   await check(gardenPath);await show();await set('sceneChoice','wall-'+water);
+   await check(waterPath);
+   assert.deepEqual(images(files),[gardenPath,waterPath,waterPath]);
+   assert.deepEqual(videos(files),[]);
+   assert.equal(await page.locator('#lumina-scene').getAttribute('data-poster-error'),null);
+   await shot();
+ });
+ await run('cancel-poster-retry',{lost:waterPath,losses:99},async({page,files,show,set,check})=>{
+   await check(gardenPath);await show();await set('sceneChoice','wall-'+water);
+   await page.waitForFunction(()=>document.querySelector('#lumina-scene-image')?.style.visibility==='hidden');
+   await set('sceneChoice','wall-'+garden);await check(gardenPath);
+   await page.waitForTimeout(1350);
+   assert.equal(images(files).filter(f=>f===waterPath).length,1);
+   assert.deepEqual(videos(files),[]);
+ });
+ await run('bounded-poster-retry',{lost:waterPath,losses:99},async({page,files,show,set,check})=>{
+   await check(gardenPath);await show();await set('sceneChoice','wall-'+water);
+   await check('everyday-observatory.webp');await page.waitForTimeout(1250);
+   assert.equal(images(files).filter(f=>f===waterPath).length,3);
+   assert.equal(await page.locator('#lumina-scene').getAttribute('data-poster-error'),'true');
+   assert.deepEqual(videos(files),[]);
+ });
  for(const [name,ownerNext]of [['stalled-settings',true],['stalled-settings-disabled',false]]){
    await run(name,{owner:true,hang:true,ownerNext},async({page,files,check})=>{
      await page.waitForTimeout(250);
